@@ -23,8 +23,8 @@
 
 - [ ] 4.1 Complete README (overview, screenshots/GIF, features, architecture diagram, stack, structure, local/Docker setup, env vars, migrations, testing, evals, Logfire with trace placeholder, ADR links, limitations and future work); verify every command by running it
 - [ ] 4.2 Review CLAUDE.md and docs for accuracy against the final code; verify no stale commands or paths
-- [ ] 4.3 Run full verification; push, open PR, get all CI jobs green via `gh pr checks`, squash-merge, sync `main`, tag `v0.1.0` and create a GitHub release with `gh release create`
+- [ ] 4.3 Run full verification; push, open PR, get all CI jobs green via `gh pr checks`, run `/openspec-archive-change` on the branch and push (CI green again), then squash-merge, sync `main`, tag `v0.1.0` and create a GitHub release with `gh release create`
 
 ## Workflow follow-up
 
-- Archive with `/openspec-archive-change production-hardening` after merge.
+- On the feature branch, after CI is green and before squash-merge: run `/openspec-archive-change production-hardening`, commit, push, wait for CI (see docs/development-workflow.md).

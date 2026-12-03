@@ -32,8 +32,8 @@
 ## 6. Delivery
 
 - [ ] 6.1 Document "Use your own profile" in README (copy template → `profiles/<name>.private.yaml` → set `CANDIDATE_PROFILE_PATH`); verify the steps with a copy of the synthetic profile
-- [ ] 6.2 Run full verification; push, open PR, get CI green via `gh pr checks`, squash-merge and sync `main`
+- [ ] 6.2 Run full verification; push, open PR, get CI green via `gh pr checks`, run `/openspec-archive-change` on the branch and push (CI green again), then squash-merge and sync `main`
 
 ## Workflow follow-up
 
-- Archive with `/openspec-archive-change prospect-agent` after merge.
+- On the feature branch, after CI is green and before squash-merge: run `/openspec-archive-change prospect-agent`, commit, push, wait for CI (see docs/development-workflow.md).

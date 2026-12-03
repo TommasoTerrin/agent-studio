@@ -57,9 +57,13 @@ uv run python -m evals.prospect.run
 
 ## Workflow
 
+**Follow [`docs/development-workflow.md`](docs/development-workflow.md)** for the per-change loop
+(fresh session, branch, PR, CI, archive on the branch *before* squash-merge, resuming, PR template).
+
 **OpenSpec** owns requirements and tasks. Before implementing, read the change's `proposal.md`,
-`specs/`, `design.md` and `tasks.md`. Use `/openspec-apply-change <name>` to implement,
-`/openspec-update-change` to revise a plan, `/openspec-archive-change <name>` after merge.
+`specs/`, `design.md` and `tasks.md`. Use `/openspec-apply-change <name>` to implement (tick each
+task and commit as you go, so another session can resume), `/openspec-update-change` to revise a plan,
+`/openspec-archive-change <name>` on the feature branch once CI is green, before merging.
 Do not create a competing planning system (no ad-hoc plan files).
 
 Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →

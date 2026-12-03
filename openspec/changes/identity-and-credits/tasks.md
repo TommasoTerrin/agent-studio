@@ -30,8 +30,8 @@
 ## 5. Delivery
 
 - [ ] 5.1 Update README (auth, credits, admin CLI usage) and verify the documented commands work as written
-- [ ] 5.2 Run full verification (ruff, format, pyright, unit + integration tests, frontend checks, compose up); push, open PR, get CI green via `gh pr checks`, squash-merge and sync `main`
+- [ ] 5.2 Run full verification (ruff, format, pyright, unit + integration tests, frontend checks, compose up); push, open PR, get CI green via `gh pr checks`, run `/openspec-archive-change` on the branch and push (CI green again), then squash-merge and sync `main`
 
 ## Workflow follow-up
 
-- Archive with `/openspec-archive-change identity-and-credits` after merge.
+- On the feature branch, after CI is green and before squash-merge: run `/openspec-archive-change identity-and-credits`, commit, push, wait for CI (see docs/development-workflow.md).

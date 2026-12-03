@@ -18,9 +18,9 @@
 
 ## 3. Delivery
 
-- [ ] 3.1 Run full verification; push, open PR, get CI green via `gh pr checks`, squash-merge and sync `main`
+- [ ] 3.1 Run full verification; push, open PR, get CI green via `gh pr checks`, run `/openspec-archive-change` on the branch and push (CI green again), then squash-merge and sync `main`
 
 ## Workflow follow-up
 
-- Archive with `/openspec-archive-change evaluations-and-observability` after merge.
+- On the feature branch, after CI is green and before squash-merge: run `/openspec-archive-change evaluations-and-observability`, commit, push, wait for CI (see docs/development-workflow.md).
 - The user generates a public Logfire trace link; replace the placeholder in README and `docs/observability.md`.

@@ -44,8 +44,8 @@
 ## 8. Delivery
 
 - [ ] 8.1 Update README (usage walkthrough, screenshots) and verify instructions as written
-- [ ] 8.2 Run full verification; push, open PR, get CI green via `gh pr checks`, squash-merge and sync `main`
+- [ ] 8.2 Run full verification; push, open PR, get CI green via `gh pr checks`, run `/openspec-archive-change` on the branch and push (CI green again), then squash-merge and sync `main`
 
 ## Workflow follow-up
 
-- Archive with `/openspec-archive-change chat-and-artifacts` after merge.
+- On the feature branch, after CI is green and before squash-merge: run `/openspec-archive-change chat-and-artifacts`, commit, push, wait for CI (see docs/development-workflow.md).
