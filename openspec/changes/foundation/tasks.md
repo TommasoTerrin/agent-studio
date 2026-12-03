@@ -24,7 +24,7 @@
 
 ## 4. Containers
 
-- [ ] 4.1 Write `backend/Dockerfile` (multi-stage, uv, non-root user, entrypoint runs migrations then uvicorn) and `frontend/Dockerfile` (multi-stage standalone, non-root); verify both `docker build` commands succeed
+- [x] 4.1 Write `backend/Dockerfile` (multi-stage, uv, non-root user, entrypoint runs migrations then uvicorn) and `frontend/Dockerfile` (multi-stage standalone, non-root); verify both `docker build` commands succeed
 - [ ] 4.2 Write `docker-compose.yml` (postgres:17 with healthcheck and `pgdata` volume; backend with `artifacts` volume, healthcheck on `/health/ready`, `depends_on: service_healthy`; frontend on port 3000 depending on backend health; backend not published in production profile); verify `docker compose up` brings all three to healthy
 - [ ] 4.3 Verify streaming through the full Docker topology: load the stream-check page via `http://localhost:3000` and confirm events render incrementally; record the result in the PR description
 - [ ] 4.4 Verify persistence: `docker compose down` then `up` keeps the database (migration table present) and the artifacts volume
