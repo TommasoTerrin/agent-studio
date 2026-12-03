@@ -1,24 +1,74 @@
 {
   "$schema": "https://raw.githubusercontent.com/wynainfo/pi-permission-modes/main/schemas/permission-mode.schema.json",
-  "$comment": "Agent Studio project overlay for pi-permission-modes (tighten-only). Blocks .env in every mode (file tools and bash tokens); in build and yolo also blocks file tools outside the project and destructive git/gh/docker commands. Push, PR and merge are done by the user after the final review in Claude Code. See docs/development-workflow.md.",
+  "$comment": "Agent Studio project overlay for pi-permission-modes (tighten-only). Blocks .env in every mode (file tools and bash tokens); in build and yolo also blocks file tools outside the project and destructive git/gh/docker commands. Push, PR and merge are done by the user after the final review in Claude Code. See docs/development-workflow.md. Also denies file access outside the project in every mode and bash cd/pushd to parent or absolute directories (use `cd backend` or relative paths).",
   "modes": {
     "default": {
-      "sandbox": { "denyRead": [".env"] },
+      "sandbox": {
+        "denyRead": [
+          ".env"
+        ]
+      },
       "permission": {
-        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" }
+        "path": {
+          "*": "allow",
+          "**/.env": "deny",
+          "**/.env.*": "deny",
+          "*\\.env": "deny",
+          "*\\.env.*": "deny",
+          "**/.env.example": "allow",
+          "*\\.env.example": "allow"
+        },
+        "external_directory": {
+          "*": "deny",
+          "*/.pi/agent/*": "allow",
+          "*\\.pi\u0007gent\\*": "allow"
+        }
       }
     },
     "plan": {
-      "sandbox": { "denyRead": [".env"] },
+      "sandbox": {
+        "denyRead": [
+          ".env"
+        ]
+      },
       "permission": {
-        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" }
+        "path": {
+          "*": "allow",
+          "**/.env": "deny",
+          "**/.env.*": "deny",
+          "*\\.env": "deny",
+          "*\\.env.*": "deny",
+          "**/.env.example": "allow",
+          "*\\.env.example": "allow"
+        },
+        "external_directory": {
+          "*": "deny",
+          "*/.pi/agent/*": "allow",
+          "*\\.pi\u0007gent\\*": "allow"
+        }
       }
     },
     "build": {
-      "sandbox": { "denyRead": [".env"] },
+      "sandbox": {
+        "denyRead": [
+          ".env"
+        ]
+      },
       "permission": {
-        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" },
-        "external_directory": { "*": "deny", "*/.pi/agent/*": "allow", "*\\.pi\\agent\\*": "allow" },
+        "path": {
+          "*": "allow",
+          "**/.env": "deny",
+          "**/.env.*": "deny",
+          "*\\.env": "deny",
+          "*\\.env.*": "deny",
+          "**/.env.example": "allow",
+          "*\\.env.example": "allow"
+        },
+        "external_directory": {
+          "*": "deny",
+          "*/.pi/agent/*": "allow",
+          "*\\.pi\\agent\\*": "allow"
+        },
         "bash": {
           "*": "allow",
           "git push*": "deny",
@@ -37,14 +87,34 @@
           "docker compose down*-v*": "deny",
           "docker compose down*--volumes*": "deny",
           "docker compose down*--rmi*": "deny",
-          "docker compose rm*": "deny"
+          "docker compose rm*": "deny",
+          "cd ..*": "deny",
+          "cd /*": "deny",
+          "cd ~*": "deny",
+          "cd \"..*": "deny",
+          "cd '..*": "deny",
+          "cd \"/*": "deny",
+          "pushd*": "deny",
+          "Set-Location*": "deny"
         }
       }
     },
     "yolo": {
       "permission": {
-        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" },
-        "external_directory": { "*": "deny", "*/.pi/agent/*": "allow", "*\\.pi\\agent\\*": "allow" },
+        "path": {
+          "*": "allow",
+          "**/.env": "deny",
+          "**/.env.*": "deny",
+          "*\\.env": "deny",
+          "*\\.env.*": "deny",
+          "**/.env.example": "allow",
+          "*\\.env.example": "allow"
+        },
+        "external_directory": {
+          "*": "deny",
+          "*/.pi/agent/*": "allow",
+          "*\\.pi\\agent\\*": "allow"
+        },
         "bash": {
           "*": "allow",
           "git push*": "deny",
@@ -63,7 +133,15 @@
           "docker compose down*-v*": "deny",
           "docker compose down*--volumes*": "deny",
           "docker compose down*--rmi*": "deny",
-          "docker compose rm*": "deny"
+          "docker compose rm*": "deny",
+          "cd ..*": "deny",
+          "cd /*": "deny",
+          "cd ~*": "deny",
+          "cd \"..*": "deny",
+          "cd '..*": "deny",
+          "cd \"/*": "deny",
+          "pushd*": "deny",
+          "Set-Location*": "deny"
         }
       }
     }
