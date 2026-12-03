@@ -1,0 +1,9 @@
+# Local development additions (loaded automatically by `docker compose up`).
+# Skipped in production by running: docker compose -f docker-compose.yml up -d
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+  backend:
+    ports:
+      - "127.0.0.1:8000:8000"

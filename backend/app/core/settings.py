@@ -1,0 +1,80 @@
+from functools import lru_cache
+from typing import Literal, Self
+from urllib.parse import quote
+
+from pydantic import Field, SecretStr, computed_field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """All backend configuration. Every backend variable of `.env.example` is declared here."""
+
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env"),
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Application
+    environment: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+    app_base_url: str = "http://localhost:3000"
+
+    # PostgreSQL
+    postgres_user: str = "agent_studio"
+    postgres_password: SecretStr = Field(min_length=1)
+    postgres_db: str = "agent_studio"
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+
+    # Authentication
+    jwt_secret_key: SecretStr = Field(min_length=1)
+    jwt_access_token_ttl_minutes: int = 480
+    auth_cookie_secure: bool = False
+
+    # Credits
+    credits_initial_grant: int = 10
+    credits_prospect_run_cost: int = 1
+
+    # Agent / model provider (the key is only needed when a real Anthropic run starts)
+    anthropic_api_key: SecretStr | None = None
+    agent_model: str = "anthropic:claude-opus-5-5"
+    agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+    agent_timeout_seconds: int = 240
+    candidate_profile_path: str = "profiles/example.synthetic.yaml"
+
+    # Evaluations
+    eval_judge_model: str = "anthropic:claude-haiku-5-5"
+
+    # Artifacts
+    artifact_storage_dir: str = "./var/artifacts"
+
+    # Rate limiting
+    rate_limit_auth_per_minute: int = 10
+    rate_limit_runs_per_minute: int = 5
+
+    # Observability
+    logfire_token: SecretStr | None = None
+    logfire_service_name: str = "agent-studio-backend"
+    logfire_include_content: bool = False
+
+    @computed_field(repr=False)  # type: ignore[prop-decorator]
+    @property
+    def database_url(self) -> str:
+        user = quote(self.postgres_user, safe="")
+        password = quote(self.postgres_password.get_secret_value(), safe="")
+        return (
+            f"postgresql+asyncpg://{user}:{password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
+    @model_validator(mode="after")
+    def _forbid_test_model_in_production(self) -> Self:
+        if self.environment == "production" and self.agent_model == "test":
+            raise ValueError("AGENT_MODEL=test is not allowed when ENVIRONMENT=production")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # pyright: ignore[reportCallIssue]
