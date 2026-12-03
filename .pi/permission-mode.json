@@ -1,0 +1,71 @@
+{
+  "$schema": "https://raw.githubusercontent.com/wynainfo/pi-permission-modes/main/schemas/permission-mode.schema.json",
+  "$comment": "Agent Studio project overlay for pi-permission-modes (tighten-only). Blocks .env in every mode (file tools and bash tokens); in build and yolo also blocks file tools outside the project and destructive git/gh/docker commands. Push, PR and merge are done by the user after the final review in Claude Code. See docs/development-workflow.md.",
+  "modes": {
+    "default": {
+      "sandbox": { "denyRead": [".env"] },
+      "permission": {
+        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" }
+      }
+    },
+    "plan": {
+      "sandbox": { "denyRead": [".env"] },
+      "permission": {
+        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" }
+      }
+    },
+    "build": {
+      "sandbox": { "denyRead": [".env"] },
+      "permission": {
+        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" },
+        "external_directory": { "*": "deny", "*/.pi/agent/*": "allow", "*\\.pi\\agent\\*": "allow" },
+        "bash": {
+          "*": "allow",
+          "git push*": "deny",
+          "git reset --hard*": "deny",
+          "git clean*": "deny",
+          "git rebase*": "deny",
+          "git filter-branch*": "deny",
+          "git branch -D*": "deny",
+          "gh pr*": "deny",
+          "gh repo*": "deny",
+          "gh api*": "deny",
+          "docker rm*": "deny",
+          "docker rmi*": "deny",
+          "docker * rm*": "deny",
+          "docker * prune*": "deny",
+          "docker compose down*-v*": "deny",
+          "docker compose down*--volumes*": "deny",
+          "docker compose down*--rmi*": "deny",
+          "docker compose rm*": "deny"
+        }
+      }
+    },
+    "yolo": {
+      "permission": {
+        "path": { "*": "allow", "**/.env": "deny", "**/.env.*": "deny", "*\\.env": "deny", "*\\.env.*": "deny", "**/.env.example": "allow", "*\\.env.example": "allow" },
+        "external_directory": { "*": "deny", "*/.pi/agent/*": "allow", "*\\.pi\\agent\\*": "allow" },
+        "bash": {
+          "*": "allow",
+          "git push*": "deny",
+          "git reset --hard*": "deny",
+          "git clean*": "deny",
+          "git rebase*": "deny",
+          "git filter-branch*": "deny",
+          "git branch -D*": "deny",
+          "gh pr*": "deny",
+          "gh repo*": "deny",
+          "gh api*": "deny",
+          "docker rm*": "deny",
+          "docker rmi*": "deny",
+          "docker * rm*": "deny",
+          "docker * prune*": "deny",
+          "docker compose down*-v*": "deny",
+          "docker compose down*--volumes*": "deny",
+          "docker compose down*--rmi*": "deny",
+          "docker compose rm*": "deny"
+        }
+      }
+    }
+  }
+}

@@ -94,3 +94,23 @@ Possible for a whole change, never mixed within one change. Before starting:
 3. Configure its own permission rules to deny access to `.env` — Claude Code's deny rules do not apply.
 4. The Claude Code plugin `frontend-design` and the Superpowers skills may not load in other agents;
    point the agent at `.claude/skills/<skill>/SKILL.md` manually if it supports skills.
+
+### pi (already configured)
+
+- **OpenSpec skills:** `openspec init --tools claude,pi` puts them in `.agents/skills/`, which pi
+  discovers by itself. Start with `/skill:openspec-apply-change <change>`.
+- **Other skills:** `.pi/settings.json` points to the Superpowers and library skills in `.claude/skills/`
+  (referenced, not copied, so they never drift). `frontend-design` is a Claude Code plugin and is not available in pi.
+- **Guard rails:** `.pi/permission-mode.json` is a tighten-only overlay for the `pi-permission-modes`
+  extension (installed globally). In every mode it denies `.env` / `.env.*` (except `.env.example`) for the file tools and as a
+  bash argument. In `build` and `yolo` it also denies the file tools outside the repo (except pi's own folder) and
+  `git push`, `git reset --hard`, `git clean`, `git rebase`, `git branch -D` and `gh pr|repo|api`.
+  Docker is allowed (`up`, `build`, `run`, `exec`, `logs`, plain `down`) except anything that deletes:
+  `rm`/`rmi`, `<object> rm`, `prune`, `compose rm`, `compose down -v|--volumes|--rmi`. The first start in the folder asks to trust the project: accept it.
+- **Limits of YOLO:** YOLO has no OS sandbox. The rules above are a policy on tool calls and command
+  tokens, not containment. A script can still read files it does not name on the command line. Build mode adds the
+  Windows OS sandbox (alpha, one `/sandbox install` with UAC), but sandboxed commands cannot use Docker
+  and new hosts outside the allowlist pause on a prompt.
+- **Unattended run:** start PostgreSQL first (`docker compose up -d postgres`), then `pi`, `/perm yolo`,
+  `/skill:openspec-apply-change <change>`. pi stops before the final review (AGENTS.md rule 4); then
+  continue in Claude Code: `/code-review`, fixes, archive, push.

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "skills": [
+    "../.claude/skills/test-driven-development",
+    "../.claude/skills/verification-before-completion",
+    "../.claude/skills/systematic-debugging",
+    "../.claude/skills/building-pydantic-ai-agents",
+    "../.claude/skills/logfire-evals",
+    "../.claude/skills/logfire-instrumentation",
+    "../.claude/skills/ai-sdk"
+  ]
+}
