@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { StreamCheck } from "./stream-check";
 
 export const metadata: Metadata = { title: "Streaming check" };
 
 // Temporary development page, removed once the chat UI proves streaming itself.
+// Not linked from any navigation, and hidden in production like its backend endpoint.
 export default function StreamCheckPage() {
+  if (process.env.NODE_ENV === "production") notFound();
   return (
     <section className="max-w-2xl">
       <h1 className="text-4xl sm:text-5xl">Streaming check</h1>

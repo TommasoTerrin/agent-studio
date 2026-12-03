@@ -25,7 +25,7 @@
 
 - [x] 4.1 Build sign-up and sign-in pages (frontend-design skill, shadcn form components, inline errors) posting through the `/api` proxy; verify manually against the running backend in Docker
 - [x] 4.2 Build the protected `(app)` layout with server-side session check and redirect, header with email, credit balance, repo link and sign-out; verify redirect when anonymous and the 10-credit balance after sign-up
-- [ ] 4.3 Remove the foundation stream-check demo page from navigation (keep the endpoint dev-only); verify `npm run lint`, typecheck and build pass
+- [x] 4.3 Remove the foundation stream-check demo page from navigation (keep the endpoint dev-only); verify `npm run lint`, typecheck and build pass
 
 ## 5. Delivery
 
