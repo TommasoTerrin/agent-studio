@@ -20,7 +20,7 @@
 - [x] 3.1 Scaffold `frontend/` (Next.js 16, TS, ESLint, Tailwind v4, App Router, `output: "standalone"`), init shadcn/ui; verify `npm run lint`, `npx tsc --noEmit` and `npm run build` succeed
 - [x] 3.2 Implement `src/app/api/[...path]/route.ts` streaming proxy (all methods, header forwarding, set-cookie passthrough, runtime `BACKEND_INTERNAL_URL`); verify `/api/v1/health/live` works through `npm run dev`
 - [x] 3.3 Establish visual identity with the frontend-design skill (fonts, color tokens, layout shell with header placeholder for user/credits, footer with repo link from `NEXT_PUBLIC_REPO_URL`); verify by screenshot at desktop and mobile widths
-- [ ] 3.4 Add a temporary dev page that consumes `/api/v1/system/stream-check` and renders events as they arrive; verify incremental rendering in the browser
+- [x] 3.4 Add a temporary dev page that consumes `/api/v1/system/stream-check` and renders events as they arrive; verify incremental rendering in the browser
 
 ## 4. Containers
 
