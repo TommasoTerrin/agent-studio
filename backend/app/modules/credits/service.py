@@ -185,3 +185,25 @@ class CreditService:
         ).scalar_one()
         await self.session.flush()
         return entry, created
+
+    async def history(
+        self, user_id: uuid.UUID, page: int = 1, page_size: int = 20
+    ) -> tuple[list[CreditTransaction], int]:
+        """The user's ledger entries, newest first, plus the total count."""
+        total = (
+            await self.session.execute(
+                select(func.count())
+                .select_from(CreditTransaction)
+                .where(CreditTransaction.user_id == user_id)
+            )
+        ).scalar_one()
+        rows = (
+            await self.session.execute(
+                select(CreditTransaction)
+                .where(CreditTransaction.user_id == user_id)
+                .order_by(CreditTransaction.created_at.desc(), CreditTransaction.id.desc())
+                .limit(page_size)
+                .offset((page - 1) * page_size)
+            )
+        ).scalars()
+        return list(rows), int(total)
