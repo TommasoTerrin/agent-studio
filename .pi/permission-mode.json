@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/wynainfo/pi-permission-modes/main/schemas/permission-mode.schema.json",
-  "$comment": "Agent Studio project overlay for pi-permission-modes (tighten-only). Blocks .env in every mode (file tools and bash tokens); in build and yolo also blocks file tools outside the project and destructive git/gh/docker commands. Push, PR and merge are done by the user after the final review in Claude Code. See docs/development-workflow.md. Also denies file access outside the project in every mode and bash cd/pushd to parent or absolute directories (use `cd backend` or relative paths).",
+  "$comment": "Agent Studio project overlay for pi-permission-modes (tighten-only). Every mode: deny .env (file tools and bash tokens), paths with '..', the parent folder 'programmi' (except this repo), file access outside the repo, and edits to .pi/ and .claude/settings*. build/yolo also deny cd to parent/absolute dirs and destructive git/gh/docker commands. Push, PR and merge are done by the user. See docs/development-workflow.md.",
   "modes": {
     "default": {
       "sandbox": {
@@ -11,6 +11,19 @@
       "permission": {
         "path": {
           "*": "allow",
+          "..": "deny",
+          "../*": "deny",
+          "..\\*": "deny",
+          "*/..": "deny",
+          "*/../*": "deny",
+          "*\\..": "deny",
+          "*\\..\\*": "deny",
+          "*Desktop/programmi": "deny",
+          "*Desktop/programmi/*": "deny",
+          "*Desktop\\programmi": "deny",
+          "*Desktop\\programmi\\*": "deny",
+          "*Desktop/programmi/Agent on Production*": "allow",
+          "*Desktop\\programmi\\Agent on Production*": "allow",
           "**/.env": "deny",
           "**/.env.*": "deny",
           "*\\.env": "deny",
@@ -22,6 +35,20 @@
           "*": "deny",
           "*/.pi/agent/*": "allow",
           "*\\.pi\\agent\\*": "allow"
+        },
+        "edit": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
+        },
+        "write": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
         }
       }
     },
@@ -34,6 +61,19 @@
       "permission": {
         "path": {
           "*": "allow",
+          "..": "deny",
+          "../*": "deny",
+          "..\\*": "deny",
+          "*/..": "deny",
+          "*/../*": "deny",
+          "*\\..": "deny",
+          "*\\..\\*": "deny",
+          "*Desktop/programmi": "deny",
+          "*Desktop/programmi/*": "deny",
+          "*Desktop\\programmi": "deny",
+          "*Desktop\\programmi\\*": "deny",
+          "*Desktop/programmi/Agent on Production*": "allow",
+          "*Desktop\\programmi\\Agent on Production*": "allow",
           "**/.env": "deny",
           "**/.env.*": "deny",
           "*\\.env": "deny",
@@ -45,6 +85,20 @@
           "*": "deny",
           "*/.pi/agent/*": "allow",
           "*\\.pi\\agent\\*": "allow"
+        },
+        "edit": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
+        },
+        "write": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
         }
       }
     },
@@ -57,6 +111,19 @@
       "permission": {
         "path": {
           "*": "allow",
+          "..": "deny",
+          "../*": "deny",
+          "..\\*": "deny",
+          "*/..": "deny",
+          "*/../*": "deny",
+          "*\\..": "deny",
+          "*\\..\\*": "deny",
+          "*Desktop/programmi": "deny",
+          "*Desktop/programmi/*": "deny",
+          "*Desktop\\programmi": "deny",
+          "*Desktop\\programmi\\*": "deny",
+          "*Desktop/programmi/Agent on Production*": "allow",
+          "*Desktop\\programmi\\Agent on Production*": "allow",
           "**/.env": "deny",
           "**/.env.*": "deny",
           "*\\.env": "deny",
@@ -95,7 +162,27 @@
           "cd '..*": "deny",
           "cd \"/*": "deny",
           "pushd*": "deny",
-          "Set-Location*": "deny"
+          "Set-Location*": "deny",
+          "* .pi/*": "deny",
+          "*/.pi/*": "deny",
+          "* .pi\\*": "deny",
+          "* .pi": "deny",
+          "* .pi *": "deny",
+          "* ./.pi*": "deny"
+        },
+        "edit": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
+        },
+        "write": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
         }
       }
     },
@@ -103,6 +190,19 @@
       "permission": {
         "path": {
           "*": "allow",
+          "..": "deny",
+          "../*": "deny",
+          "..\\*": "deny",
+          "*/..": "deny",
+          "*/../*": "deny",
+          "*\\..": "deny",
+          "*\\..\\*": "deny",
+          "*Desktop/programmi": "deny",
+          "*Desktop/programmi/*": "deny",
+          "*Desktop\\programmi": "deny",
+          "*Desktop\\programmi\\*": "deny",
+          "*Desktop/programmi/Agent on Production*": "allow",
+          "*Desktop\\programmi\\Agent on Production*": "allow",
           "**/.env": "deny",
           "**/.env.*": "deny",
           "*\\.env": "deny",
@@ -141,7 +241,27 @@
           "cd '..*": "deny",
           "cd \"/*": "deny",
           "pushd*": "deny",
-          "Set-Location*": "deny"
+          "Set-Location*": "deny",
+          "* .pi/*": "deny",
+          "*/.pi/*": "deny",
+          "* .pi\\*": "deny",
+          "* .pi": "deny",
+          "* .pi *": "deny",
+          "* ./.pi*": "deny"
+        },
+        "edit": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
+        },
+        "write": {
+          "*": "allow",
+          "**/.pi/*": "deny",
+          "*\\.pi\\*": "deny",
+          "**/.claude/settings*": "deny",
+          "*\\.claude\\settings*": "deny"
         }
       }
     }
