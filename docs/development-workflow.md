@@ -100,7 +100,8 @@ Possible for a whole change, never mixed within one change. Before starting:
 - **OpenSpec skills:** `openspec init --tools claude,pi` puts them in `.agents/skills/`, which pi
   discovers by itself. Start with `/skill:openspec-apply-change <change>`.
 - **Other skills:** `.pi/settings.json` points to the Superpowers and library skills in `.claude/skills/`
-  (referenced, not copied, so they never drift). `frontend-design` is a Claude Code plugin and is not available in pi.
+  (referenced, not copied, so they never drift). `frontend-design` (a Claude Code plugin) is vendored for pi
+  in `.pi/skills/frontend-design/` (Apache-2.0, see `.pi/VENDORED-SKILLS.md`).
 - **Guard rails:** `.pi/permission-mode.json` is a tighten-only overlay for the `pi-permission-modes`
   extension (installed globally). In every mode it denies `.env` / `.env.*` (except `.env.example`) for the file tools and as a
   bash argument. In `build` and `yolo` it also denies the file tools outside the repo (except pi's own folder) and
