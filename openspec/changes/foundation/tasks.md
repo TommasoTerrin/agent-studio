@@ -32,7 +32,7 @@
 ## 5. CI and repository settings
 
 - [x] 5.1 Write `.github/workflows/ci.yml` with jobs `backend`, `backend-integration` (postgres service, `alembic upgrade head`, `alembic check`, downgrade/upgrade round trip, integration tests), `frontend`, `docker`; verify locally with the same commands
-- [ ] 5.2 Update README "Getting started" and CLAUDE.md commands if they diverged from reality; verify every documented command was executed once
+- [x] 5.2 Update README "Getting started" and CLAUDE.md commands if they diverged from reality; verify every documented command was executed once
 
 ## 6. Delivery
 

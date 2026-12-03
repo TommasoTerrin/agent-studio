@@ -68,12 +68,25 @@ openspec/         specifications and change proposals (source of truth for requi
 
 ## Getting started
 
-> These steps become runnable when the `foundation` change is merged.
-
 ```bash
-cp .env.example .env     # then fill POSTGRES_PASSWORD, JWT_SECRET_KEY, ANTHROPIC_API_KEY
+cp .env.example .env     # then fill POSTGRES_PASSWORD and JWT_SECRET_KEY (ANTHROPIC_API_KEY is needed from the prospect-agent change on)
 docker compose up --build
 # open http://localhost:3000
+```
+
+`docker compose up` starts PostgreSQL, the backend (migrations run on start) and the frontend, and
+waits for each health check. Generate a JWT secret with
+`python -c "import secrets; print(secrets.token_urlsafe(64))"`.
+
+Locally, Compose also publishes PostgreSQL on `127.0.0.1:5432` and the backend on `127.0.0.1:8000`
+(`docker-compose.override.yml`). In production run `docker compose -f docker-compose.yml up -d`, which
+publishes only the frontend.
+
+Development checks (see [CLAUDE.md](CLAUDE.md) for the full list):
+
+```bash
+cd backend && uv sync && uv run pytest -m "not integration"
+cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
 ```
 
 All configuration variables are documented in [`.env.example`](.env.example).

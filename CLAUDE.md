@@ -31,12 +31,12 @@ docker compose up --build
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run pyright
 uv run pytest -m "not integration"          # unit tests, no DB, no network
-uv run pytest -m integration                # needs PostgreSQL (docker compose up -d postgres)
+uv run pytest -m integration                # needs PostgreSQL (docker compose up -d postgres) and POSTGRES_*/JWT_SECRET_KEY in the process environment; tests never read the root env file
 uv run alembic upgrade head                 # migrations; `alembic check` detects model drift
 uv run python -m app.cli create-admin --email you@example.com
 
 # Frontend (from frontend/)
-npm ci && npm run lint && npx tsc --noEmit && npm run build
+npm ci && npm run lint && npm run typecheck && npm run build
 npx playwright test                         # E2E against the running compose stack (AGENT_MODEL=test)
 
 # Evaluations (manual, real model, costs money) — from backend/
