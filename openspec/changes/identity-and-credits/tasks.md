@@ -29,7 +29,7 @@
 
 ## 5. Delivery
 
-- [ ] 5.1 Update README (auth, credits, admin CLI usage) and verify the documented commands work as written
+- [x] 5.1 Update README (auth, credits, admin CLI usage) and verify the documented commands work as written
 - [ ] 5.2 Run the full local verification (ruff, format check, pyright, unit + integration tests, frontend lint/typecheck/build, `docker compose up` smoke check) and record the outputs for the PR body; then run the final review (`/code-review` with Sonnet or Opus) on the branch diff and fix its findings; verify all checks are green locally after the fixes
 
 ## Workflow follow-up

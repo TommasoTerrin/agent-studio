@@ -91,6 +91,30 @@ cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
 
 All configuration variables are documented in [`.env.example`](.env.example).
 
+## Accounts, credits and admin
+
+- **Sign up / sign in** at `/sign-up` and `/sign-in`. The session is an `HttpOnly; SameSite=Lax` cookie set
+  by FastAPI; unsafe requests must come from `APP_BASE_URL` (CSRF origin check). A new account gets
+  `CREDITS_INITIAL_GRANT` credits (default 10), visible in the header.
+- **Credits** are a wallet plus an immutable ledger. `GET /api/v1/credits` returns the signed-in user's
+  balance and ledger entries (newest first, `?page=1&page_size=20`, max 100). Only `CreditService` moves
+  credits: debits are race-free, refunds and grants are idempotent.
+- **Admin CLI** (from the repository root; it prompts for the password, never take it as an argument):
+
+  ```bash
+  uv --directory backend run python -m app.cli create-admin --email you@example.com
+  uv --directory backend run python -m app.cli promote --email someone@example.com
+  ```
+
+  Inside the Compose stack: `docker compose exec backend python -m app.cli promote --email someone@example.com`.
+- **Grant credits** (admin only) with `POST /api/v1/admin/credit-grants`. Reusing the same
+  `idempotency_key` returns the original grant (HTTP 200) instead of crediting again; an unknown email is a 404.
+  Signed in as an admin (cookie jar `jar`):
+
+  ```bash
+  curl -b jar -H 'Origin: http://localhost:3000' -H 'content-type: application/json'     -d '{"email":"user@example.com","amount":5,"reason":"Welcome","idempotency_key":"welcome-1"}'     http://localhost:3000/api/v1/admin/credit-grants
+  ```
+
 ## Use your own profile
 
 1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/<your-name>.private.yaml`

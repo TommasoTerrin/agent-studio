@@ -11,6 +11,7 @@ from app.core.security import hash_password
 from app.core.settings import Settings, get_settings
 from app.db.session import create_engine, create_sessionmaker
 from app.models.user import User
+from app.modules.credits.service import CreditService
 
 MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 128
@@ -48,11 +49,12 @@ async def create_admin(settings: Settings, email: str, password: str) -> None:
             ).scalar_one_or_none()
             if existing is not None:
                 raise CliError("A user with that email already exists; use `promote`.")
-            session.add(
-                User(
-                    email=email.strip().lower(), password_hash=hash_password(password), role="admin"
-                )
+            user = User(
+                email=email.strip().lower(), password_hash=hash_password(password), role="admin"
             )
+            session.add(user)
+            await session.flush()
+            await CreditService(session).open_wallet(user.id, settings.credits_initial_grant)
             await session.commit()
     finally:
         await engine.dispose()
