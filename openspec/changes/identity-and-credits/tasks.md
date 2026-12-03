@@ -9,7 +9,7 @@
 - [x] 2.1 Implement password hashing and JWT helpers in `core/security.py` with unit tests (hash verify, expiry, tampering, token_version mismatch); verify tests pass
 - [x] 2.2 Implement CSRF Origin middleware with tests for allowed origin, foreign origin, missing headers and safe methods; verify tests pass
 - [x] 2.3 Implement register/login/logout/me endpoints and `AuthService` with integration tests covering every `user-auth` scenario (including duplicate email in different case and deactivated user); verify tests pass
-- [ ] 2.4 Implement `get_current_user`/`require_admin` dependencies and an ownership test helper; verify 401/403 tests pass
+- [x] 2.4 Implement `get_current_user`/`require_admin` dependencies and an ownership test helper; verify 401/403 tests pass
 - [ ] 2.5 Implement the admin CLI (`create-admin`, `promote`) with a test using an isolated database; verify the command promotes a user
 
 ## 3. Credit ledger backend (TDD)
