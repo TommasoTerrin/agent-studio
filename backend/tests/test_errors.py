@@ -67,7 +67,11 @@ async def test_trailing_slash_is_404_not_redirect(settings: Settings) -> None:
 
 async def test_validation_error_is_422_without_echoing_input(settings: Settings) -> None:
     r = await request(
-        build(settings), "POST", "/api/v1/_t/validate", json={"count": "super-secret"}
+        build(settings),
+        "POST",
+        "/api/v1/_t/validate",
+        json={"count": "super-secret"},
+        headers={"Origin": settings.app_base_url},
     )
     assert r.status_code == 422
     assert r.headers["content-type"].startswith("application/problem+json")

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.api.v1 import health, system
+from app.core.csrf import CsrfOriginMiddleware
 from app.core.errors import register_error_handlers
 from app.core.settings import Settings, get_settings
 from app.core.telemetry import configure_telemetry
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
 
     register_error_handlers(app)
+    app.add_middleware(CsrfOriginMiddleware, app_base_url=settings.app_base_url)
     if settings.environment != "test":  # tests stay quiet and hermetic
         configure_telemetry(settings, app)
 
