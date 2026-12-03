@@ -21,7 +21,7 @@
         "external_directory": {
           "*": "deny",
           "*/.pi/agent/*": "allow",
-          "*\\.pi\u0007gent\\*": "allow"
+          "*\\.pi\\agent\\*": "allow"
         }
       }
     },
@@ -44,7 +44,7 @@
         "external_directory": {
           "*": "deny",
           "*/.pi/agent/*": "allow",
-          "*\\.pi\u0007gent\\*": "allow"
+          "*\\.pi\\agent\\*": "allow"
         }
       }
     },
