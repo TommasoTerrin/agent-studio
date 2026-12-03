@@ -59,6 +59,12 @@ async def test_unknown_route_is_404_problem(settings: Settings) -> None:
     assert r.json()["code"] == "not_found"
 
 
+async def test_trailing_slash_is_404_not_redirect(settings: Settings) -> None:
+    r = await request(build(settings), "GET", "/api/v1/health/live/")
+    assert r.status_code == 404
+    assert "location" not in r.headers
+
+
 async def test_validation_error_is_422_without_echoing_input(settings: Settings) -> None:
     r = await request(
         build(settings), "POST", "/api/v1/_t/validate", json={"count": "super-secret"}

@@ -16,8 +16,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-        yield
-        await app.state.engine.dispose()
+        try:
+            yield
+        finally:
+            await app.state.engine.dispose()
 
     app = FastAPI(
         title="Agent Studio API",
@@ -25,6 +27,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
         lifespan=lifespan,
+        # A redirect would expose the internal backend host in `Location`; unknown paths are 404.
+        redirect_slashes=False,
     )
     app.state.settings = settings
     app.state.engine = create_engine(settings)  # lazy: no connection until first use

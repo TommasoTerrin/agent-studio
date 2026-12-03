@@ -8,6 +8,8 @@ const FORWARDED_REQUEST_HEADERS = [
   "origin",
   "content-type",
   "accept",
+  // Forwarded as received. It is client-controlled unless a trusted reverse proxy in front
+  // overwrites it, so the backend must not rate-limit on it without that guarantee.
   "x-forwarded-for",
 ] as const;
 
@@ -28,6 +30,10 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
   const base = process.env.BACKEND_INTERNAL_URL;
   if (!base) {
     return problem(500, "proxy_misconfigured", "Backend URL is not configured");
+  }
+
+  if (path.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    return problem(400, "bad_request", "Invalid path");
   }
 
   const incoming = new URL(request.url);
