@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.core.security import hash_password, password_needs_rehash, verify_password
 from app.models.user import User
+from app.modules.credits.service import CreditService
 
 
 def email_taken() -> AppError:
@@ -18,8 +19,9 @@ def invalid_credentials() -> AppError:
 
 
 class AuthService:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, initial_grant: int = 10) -> None:
         self.session = session
+        self.initial_grant = initial_grant
 
     async def register(self, email: str, password: str) -> User:
         email = email.strip().lower()
@@ -30,6 +32,7 @@ class AuthService:
         self.session.add(user)
         try:
             await self.session.flush()
+            await CreditService(self.session).open_wallet(user.id, self.initial_grant)
             await self.session.commit()
         except IntegrityError:  # concurrent registration of the same email
             await self.session.rollback()

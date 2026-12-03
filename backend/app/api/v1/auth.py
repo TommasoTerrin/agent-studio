@@ -54,7 +54,9 @@ def _set_session_cookie(response: Response, request: Request, user: User) -> Non
 async def register(
     body: RegisterRequest, request: Request, response: Response, session: SessionDep
 ) -> UserOut:
-    user = await AuthService(session).register(body.email, body.password)
+    settings: Settings = request.app.state.settings
+    service = AuthService(session, settings.credits_initial_grant)
+    user = await service.register(body.email, body.password)
     _set_session_cookie(response, request, user)
     return UserOut(id=user.id, email=user.email, role=user.role)
 

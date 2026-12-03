@@ -14,8 +14,8 @@
 
 ## 3. Credit ledger backend (TDD)
 
-- [ ] 3.1 Implement `CreditService.open_wallet` and wire it into registration in one transaction; verify the "New user balance" scenario test
-- [ ] 3.2 Implement `debit_for_run` (conditional update + ledger) with tests for sufficient/insufficient balance; verify nothing is written on insufficiency
+- [x] 3.1 Implement `CreditService.open_wallet` and wire it into registration in one transaction; verify the "New user balance" scenario test
+- [x] 3.2 Implement `debit_for_run` (conditional update + ledger) with tests for sufficient/insufficient balance; verify nothing is written on insufficiency
 - [ ] 3.3 Write the concurrency integration test (10 parallel debits on balance 1) and make it pass; verify it passes 20 consecutive runs (`pytest --count` or a loop)
 - [ ] 3.4 Implement `refund_run` with idempotency tests (double refund, refund without debit); verify tests pass
 - [ ] 3.5 Implement `grant` plus `POST /api/v1/admin/credit-grants` (admin only, idempotent replay, unknown email 404) with tests; verify tests pass
