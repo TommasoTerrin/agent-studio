@@ -9,7 +9,7 @@
 
 - [x] 2.1 Implement `Settings` (pydantic-settings, `SecretStr` secrets, computed `database_url`, production guard against `AGENT_MODEL=test`) with unit tests for missing secret and production guard; verify tests pass and error messages contain no secret values
 - [x] 2.2 Add the env-drift test comparing `.env.example` keys with `Settings` fields plus the documented non-backend allow-list; verify it fails when a field is added without documentation, then passes
-- [ ] 2.3 Implement problem+json error handling (`AppError`, 404, 422, 500) with tests; verify a forced exception yields a generic 500 body
+- [x] 2.3 Implement problem+json error handling (`AppError`, 404, 422, 500) with tests; verify a forced exception yields a generic 500 body
 - [ ] 2.4 Implement async engine/session dependency and Alembic (async env, naming conventions, baseline migration enabling `citext`); verify `alembic upgrade head` and `downgrade base` against local Postgres
 - [ ] 2.5 Implement `/api/v1/health/live` and `/api/v1/health/ready` with integration tests (DB up → 200; DB unreachable → 503)
 - [ ] 2.6 Configure telemetry baseline (logfire `if-token-present`, FastAPI + SQLAlchemy instrumentation, console fallback); verify app starts and logs locally with no token
