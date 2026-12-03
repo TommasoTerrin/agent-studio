@@ -31,3 +31,5 @@ operations:
       - Read the change's specs and design before editing code; use the test-driven-development skill for business logic.
       - Use the verification-before-completion skill before ticking a task or claiming CI is green.
       - Use the systematic-debugging skill for any unexpected failure instead of speculative patches.
+      - Before writing Pydantic AI, Pydantic Evals, Logfire or AI SDK code, load the matching vendored skill (building-pydantic-ai-agents, logfire-evals, logfire-instrumentation, ai-sdk); project rules in CLAUDE.md override them.
+      - Commit locally after each completed task; push only once at the end, after local verification, final review and archive (docs/development-workflow.md).

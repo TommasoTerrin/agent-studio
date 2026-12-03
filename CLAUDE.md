@@ -58,12 +58,13 @@ uv run python -m evals.prospect.run
 ## Workflow
 
 **Follow [`docs/development-workflow.md`](docs/development-workflow.md)** for the per-change loop
-(fresh session, branch, PR, CI, archive on the branch *before* squash-merge, resuming, PR template).
+(fresh session, local commits, final `/code-review`, archive locally, push once, single CI run, squash-merge,
+resuming, PR template, model escalation after two failed attempts).
 
 **OpenSpec** owns requirements and tasks. Before implementing, read the change's `proposal.md`,
 `specs/`, `design.md` and `tasks.md`. Use `/openspec-apply-change <name>` to implement (tick each
 task and commit as you go, so another session can resume), `/openspec-update-change` to revise a plan,
-`/openspec-archive-change <name>` on the feature branch once CI is green, before merging.
+`/openspec-archive-change <name>` locally on the feature branch after the final verification, before the push.
 Do not create a competing planning system (no ad-hoc plan files).
 
 Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →
@@ -75,6 +76,12 @@ Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `
 - `verification-before-completion` — before ticking a task, claiming tests/CI pass or opening a PR:
   run the command and read its output.
 - `systematic-debugging` — for any unexpected failure; find the root cause, no speculative patches.
+
+**Library skills** (official, vendored in `.claude/skills/`, see `LIBRARY_SKILLS_VENDORED.md`):
+`building-pydantic-ai-agents` (Pydantic AI v2), `logfire-evals` (Pydantic Evals), `logfire-instrumentation`,
+`pydantic-ai-harness` (reference only, runtime excluded), `ai-sdk` (AI SDK 7; reads `node_modules/ai/docs`).
+Load the relevant one before writing code against these libraries — never write their APIs from memory.
+Project rules override them: no `logfire auth`/project creation/MCP setup, no AI Gateway, no Harness runtime.
 
 **frontend-design** plugin (project scope) — use for UI and document styling. Visual identity: warm
 paper background, ink text, one deep-teal accent, serif display + clean sans; no purple gradients,
@@ -98,8 +105,9 @@ iframe); credit movements only through `CreditService` in a DB transaction with 
 
 Trunk-based: `main` is always releasable and protected. One short-lived branch and one PR per OpenSpec
 change (`feat/foundation`, `feat/auth-credits`, `feat/prospect-agent`, `feat/chat-artifacts`,
-`feat/evals-observability`, `chore/production-hardening`). Conventional commits. Run the relevant checks
-before pushing; open PRs with `gh pr create`; merge with squash only after `gh pr checks` is green.
+`feat/evals-observability`, `chore/production-hardening`). Conventional commits. Commit locally during the
+change and push once at the end after running all CI checks locally; open PRs with `gh pr create`; merge
+with squash only after `gh pr checks` is green.
 Never force-push, rewrite history, bypass checks or skip hooks.
 
 ## Explicitly excluded

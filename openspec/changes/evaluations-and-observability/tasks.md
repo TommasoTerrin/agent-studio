@@ -18,9 +18,13 @@
 
 ## 3. Delivery
 
-- [ ] 3.1 Run full verification; push, open PR, get CI green via `gh pr checks`, run `/openspec-archive-change` on the branch and push (CI green again), then squash-merge and sync `main`
+- [ ] 3.1 Run the full local verification (ruff, format check, pyright, unit + integration tests, frontend lint/typecheck/build, `docker compose up` smoke check) and record the outputs for the PR body; then run the final review (`/code-review` with Sonnet or Opus) on the branch diff and fix its findings; verify all checks are green locally after the fixes
 
 ## Workflow follow-up
 
-- On the feature branch, after CI is green and before squash-merge: run `/openspec-archive-change evaluations-and-observability`, commit, push, wait for CI (see docs/development-workflow.md).
+Single CI run per change (see docs/development-workflow.md):
+
+- Archive locally: `/openspec-archive-change evaluations-and-observability`, then commit `docs(openspec): archive evaluations-and-observability`.
+- Push once, open the PR with `gh pr create`, wait with `gh pr checks --watch`; if red, fix locally, re-run the failing check, push and wait again.
+- Squash-merge with `gh pr merge --squash --delete-branch`, then `git switch main && git pull`.
 - The user generates a public Logfire trace link; replace the placeholder in README and `docs/observability.md`.

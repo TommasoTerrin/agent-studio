@@ -36,10 +36,13 @@
 
 ## 6. Delivery
 
-- [ ] 6.1 Run the full local verification (ruff, format check, pyright, unit + integration tests, frontend lint/typecheck/build, compose up) and record outputs
-- [ ] 6.2 Push `feat/foundation`, open the PR with `gh pr create`, wait for CI, fix failures until all four jobs are green; verify with `gh pr checks`
-- [ ] 6.3 Run `/openspec-archive-change` on the branch and push (CI green again), then squash-merge, sync local `main`, then enable branch protection on `main` requiring the four CI checks via `gh api`; verify with `gh api repos/{owner}/{repo}/branches/main/protection`
+- [ ] 6.1 Run the full local verification (ruff, format check, pyright, unit + integration tests, frontend lint/typecheck/build, `docker compose up` smoke check) and record the outputs for the PR body; then run the final review (`/code-review` with Sonnet or Opus) on the branch diff and fix its findings; verify all checks are green locally after the fixes
 
 ## Workflow follow-up
 
-- On the feature branch, after CI is green and before squash-merge: run `/openspec-archive-change foundation`, commit, push, wait for CI (see docs/development-workflow.md).
+Single CI run per change (see docs/development-workflow.md):
+
+- Archive locally: `/openspec-archive-change foundation`, then commit `docs(openspec): archive foundation`.
+- Push once, open the PR with `gh pr create`, wait with `gh pr checks --watch`; if red, fix locally, re-run the failing check, push and wait again.
+- Squash-merge with `gh pr merge --squash --delete-branch`, then `git switch main && git pull`.
+- After merge, enable branch protection on `main` requiring the CI checks via `gh api`; verify with `gh api repos/{owner}/{repo}/branches/main/protection`.

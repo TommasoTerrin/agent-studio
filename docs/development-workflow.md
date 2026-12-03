@@ -13,27 +13,40 @@ How every OpenSpec change goes from plan to `main`. Agents and humans follow the
 | `evaluations-and-observability` | `feat/evals-observability` | Sonnet, medium |
 | `production-hardening` | `chore/production-hardening` | Sonnet, medium |
 
-Haiku only for mechanical docs/renames. Optional Opus `/code-review` on changes 2 and 4.
+Haiku (effort **high**) is an allowed, cheaper alternative for any change; see "Model escalation" below.
 
-## Per-change loop
+## Model escalation and final review
 
-1. **Start a fresh session** in the repo root. `/model` → Sonnet, `/effort` as above.
-2. `/openspec-apply-change <change>` — reads proposal, specs, design and tasks; creates or checks out the
-   branch; implements with TDD; ticks each `tasks.md` checkbox **and commits** as tasks complete.
-3. Before opening the PR: lint, type check, tests (verification-before-completion skill).
-4. Push, `gh pr create` (body template below), wait for CI, fix until `gh pr checks` is green.
-5. **Archive on the same branch, before merging:** `/openspec-archive-change <change>`. This moves
-   `openspec/changes/<change>/` to `openspec/changes/archive/<date>-<change>/` and merges its delta
-   specs into `openspec/specs/`. Commit (`docs(openspec): archive <change>`), push, wait for CI again.
-6. Squash-merge the PR (`gh pr merge --squash --delete-branch`), then `git switch main && git pull`.
+- **Two strikes:** if the implementing model fails twice on the same error (same failing test, same CI
+  failure, same runtime bug), switch to Sonnet (`/model`) in the same session and continue. State is in
+  `tasks.md` and git, so nothing is lost.
+- **Final review, every change:** before archiving, run `/code-review` on the branch diff with **Sonnet
+  or Opus** (Opus recommended for `identity-and-credits` and `chat-and-artifacts`), fix the findings, and
+  re-run the local checks. A review reads code; it does not replace tests.
 
-Archiving is a **local file operation**: it does not talk to GitHub. That is why it happens on the
-feature branch, so code, tick-marks and the archived spec reach `main` together in one squash commit.
+## Per-change loop (one blocking CI run)
+
+1. **Start a fresh session** in the repo root. `/model` and `/effort` as above.
+2. `/openspec-apply-change <change>` — reads proposal, specs, design and tasks; checks out the branch;
+   implements with TDD; ticks each `tasks.md` checkbox **and commits locally** as tasks complete.
+   Do not push during implementation.
+3. Last tracked task: full local verification (same commands as CI) + final review + fixes.
+4. **Archive locally:** `/openspec-archive-change <change>`. This moves `openspec/changes/<change>/` to
+   `openspec/changes/archive/<date>-<change>/` and merges its delta specs into `openspec/specs/`.
+   Commit `docs(openspec): archive <change>`.
+5. **Push once**, `gh pr create` (body template below), `gh pr checks --watch`. If red: fix locally,
+   re-run the failing check locally, push, wait again.
+6. Squash-merge (`gh pr merge --squash --delete-branch`), then `git switch main && git pull`.
+   The CI run on `main` after the merge runs in the background; nobody waits for it, but a red run
+   on `main` is fixed immediately.
+
+Archiving is a **local file operation**: it does not talk to GitHub. Doing it before the push means code,
+tick-marks and the archived spec reach `main` together in one squash commit, with a single CI run.
 
 ## Resuming
 
-Sessions are stateless; the state lives on disk and in git: `tasks.md` checkboxes, commits, the branch,
-the open PR. To resume an interrupted change, open a new session and run
+Sessions are stateless; the state lives on disk and in git: `tasks.md` checkboxes, local commits, the
+branch, the open PR. Local commits exist only on this machine until the single push. To resume an interrupted change, open a new session and run
 `/openspec-apply-change <change>` again: it continues from the first unchecked task.
 Check progress anytime with `openspec list` or `openspec status --change <change>`.
 
