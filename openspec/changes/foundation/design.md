@@ -24,9 +24,19 @@ to the user and must not be touched; the backend uses `backend/.venv`.
   `model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")`, secrets
   as `SecretStr`, `database_url` computed from `POSTGRES_*`. Cached `get_settings()`
   dependency so tests can override.
+- **`Settings` declares every backend variable in `.env.example` from day one** (JWT, credits,
+  `AGENT_*`, `EVAL_*`, rate limits, Logfire…) with typed defaults; later changes start *using*
+  fields rather than adding them. Required secrets (`JWT_SECRET_KEY`, `POSTGRES_PASSWORD`) have no
+  default. `ANTHROPIC_API_KEY` is optional at startup and only required when a real Anthropic run starts.
 - **Env drift test**: parses `.env.example` keys and compares to `Settings.model_fields`
-  (uppercased) plus an explicit allow-list of non-backend keys (`POSTGRES_*` used by Compose,
-  `BACKEND_INTERNAL_URL`, `NEXT_PUBLIC_*`). It never reads `.env`.
+  (uppercased) plus an explicit allow-list of non-backend keys (`BACKEND_INTERNAL_URL`,
+  `NEXT_PUBLIC_*`). It never reads `.env`.
+- **Hermetic tests**: tests never load the developer's `.env` (which also holds real secrets that
+  Claude Code must not access). Tests construct `Settings(_env_file=None, **values)` or use a
+  `settings` override fixture; app tests override the `get_settings` dependency. CI supplies dummy,
+  non-secret values for required settings through the job environment.
+- **`.env` access**: Claude Code is denied reading/writing `.env`; shell rules match any path
+  containing `.env`, including `.env.example`. Read `.env.example` with the Read tool.
 - **Telemetry baseline**: `logfire.configure(send_to_logfire="if-token-present",
   service_name=..., environment=...)`, `instrument_fastapi(app, capture_headers=False,
   excluded_urls="/api/v1/health/.*")`, `instrument_sqlalchemy(engine=...)`. Standard

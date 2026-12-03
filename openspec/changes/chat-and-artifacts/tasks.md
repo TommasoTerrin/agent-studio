@@ -25,7 +25,7 @@
 ## 5. Streaming
 
 - [ ] 5.1 Implement the UI Message Stream encoder with contract tests asserting exact chunk sequences for success, failure and keep-alive; verify tests pass
-- [ ] 5.2 Wire the SSE response to `POST /conversations/{id}/messages`; verify with `curl -N` through the Next.js proxy in Docker that chunks arrive incrementally and end with `[DONE]`
+- [ ] 5.2 Wire the SSE response to `POST /conversations/{id}/messages`; verify with `curl -N -H "Origin: http://localhost:3000"` (plus the session cookie; without Origin the CSRF check returns 403) through the Next.js proxy in Docker that chunks arrive incrementally and end with `[DONE]`
 
 ## 6. Chat workspace UI
 

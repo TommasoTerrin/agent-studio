@@ -48,7 +48,9 @@ uv run python -m evals.prospect.run
 - All configuration comes from the root `.env` (gitignored) via pydantic-settings `Settings`
   (`backend/app/core/settings.py`). `.env.example` documents every variable; when adding or renaming a
   variable, update `.env.example` in the same commit (a test enforces this).
-- **Never read, print, edit or copy `.env`.** Claude Code is denied access to it. If a secret is needed
+- **Never read, print, edit or copy `.env`.** Claude Code is denied access to it (shell deny rules
+  match any path containing `.env`, so read `.env.example` with the Read tool, not the shell).
+  Tests must not load `.env`: use `Settings(_env_file=None, ...)` or the settings override fixture. If a secret is needed
   (e.g. `ANTHROPIC_API_KEY`), ask the user to set it. Do not set OS environment variables.
 - Never commit secrets, private profiles, or personal data. Never log passwords, tokens, cookies, API
   keys, profile text, briefs or model outputs (Logfire content capture is off by default).

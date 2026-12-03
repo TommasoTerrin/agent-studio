@@ -2,7 +2,7 @@
 
 ## 1. Repository tooling
 
-- [ ] 1.1 Create branch `feat/foundation` from `main`; add `.gitattributes` (`* text=auto eol=lf`) and `.editorconfig`; verify `git status` shows only intended files
+- [ ] 1.1 Check out branch `feat/foundation` (already on origin, created from `main`); add `.gitattributes` (`* text=auto eol=lf`) and `.editorconfig`; verify `git status` shows only intended files
 - [ ] 1.2 Scaffold `backend/` with uv (Python 3.13, `.python-version`, `pyproject.toml` with ruff + pyright strict-ish config + pytest markers `unit`/`integration`), commit `uv.lock`; verify `uv sync` and `uv run python -V` report 3.13
 
 ## 2. Backend core
