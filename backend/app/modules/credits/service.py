@@ -3,6 +3,7 @@
 import uuid
 
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
@@ -77,3 +78,53 @@ class CreditService:
         )
         await self.session.flush()
         return new_balance
+
+    async def refund_run(self, run_id: uuid.UUID) -> bool:
+        """Credit back what the run's debit took, at most once; returns whether it refunded.
+
+        Locking the wallet row first serialises concurrent refunds; the unique idempotency key
+        (`run:<id>:refund`) is the second guard. A run without a debit entry is a no-op.
+        """
+        debit = (
+            await self.session.execute(
+                select(CreditTransaction).where(
+                    CreditTransaction.idempotency_key == f"run:{run_id}:debit"
+                )
+            )
+        ).scalar_one_or_none()
+        if debit is None:
+            return False
+        refund = -debit.amount
+        current = (
+            await self.session.execute(
+                select(CreditWallet.balance)
+                .where(CreditWallet.user_id == debit.user_id)
+                .with_for_update()
+            )
+        ).scalar_one()
+        inserted = (
+            await self.session.execute(
+                pg_insert(CreditTransaction)
+                .values(
+                    id=uuid.uuid4(),
+                    user_id=debit.user_id,
+                    type="run_refund",
+                    amount=refund,
+                    balance_after=current + refund,
+                    reason="Run failed: credit refunded",
+                    run_id=run_id,
+                    idempotency_key=f"run:{run_id}:refund",
+                )
+                .on_conflict_do_nothing(index_elements=["idempotency_key"])
+                .returning(CreditTransaction.id)
+            )
+        ).scalar_one_or_none()
+        if inserted is None:
+            return False
+        await self.session.execute(
+            update(CreditWallet)
+            .where(CreditWallet.user_id == debit.user_id)
+            .values(balance=CreditWallet.balance + refund, updated_at=func.now())
+        )
+        await self.session.flush()
+        return True
