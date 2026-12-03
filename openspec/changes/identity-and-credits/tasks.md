@@ -2,7 +2,7 @@
 
 ## 1. Data model
 
-- [ ] 1.1 Create branch `feat/auth-credits`; add SQLAlchemy models `User`, `CreditWallet`, `CreditTransaction` and an Alembic revision with the constraints and indexes from design.md; verify `alembic upgrade head`, `alembic check` and downgrade/upgrade round trip
+- [x] 1.1 Create branch `feat/auth-credits`; add SQLAlchemy models `User`, `CreditWallet`, `CreditTransaction` and an Alembic revision with the constraints and indexes from design.md; verify `alembic upgrade head`, `alembic check` and downgrade/upgrade round trip
 
 ## 2. Authentication backend (TDD)
 
