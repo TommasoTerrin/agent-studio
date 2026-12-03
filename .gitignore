@@ -1,0 +1,46 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+.claude/settings.local.json
+
+# Private candidate profiles (only the synthetic example is committed)
+backend/profiles/*.private.yaml
+backend/profiles/private/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+
+# Runtime data
+data/
+backend/var/
+evals/results/
+backend/evals/results/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Claude Code runtime files
+.claude/*.lock

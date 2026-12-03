@@ -1,0 +1,33 @@
+schema: spec-driven
+
+context: |
+  Agent Studio is a public portfolio project: a modular-monolith AI agent platform
+  (FastAPI + PostgreSQL backend, Next.js frontend) whose first agent, Prospect
+  Generator, writes grounded candidate prospect documents. Architecture decisions
+  live in docs/adr/; do not re-decide them in a change without a new ADR.
+  Hard constraints:
+  - PostgreSQL is the only datastore; generated files go to a local volume behind a storage interface.
+  - No Redis, Celery, queues, vector DBs, object storage, OAuth, Stripe or extra containers.
+  - FastAPI is the only authority for auth, credits, conversations, runs and artifacts;
+    the frontend holds no business logic and no model credentials.
+  - Unit and integration tests and CI never call a real LLM; real-model evals run manually.
+  - Candidate statements must be traceable to the structured candidate profile.
+  - Every change is delivered as one PR from a short-lived branch, merged by squash after green CI.
+
+rules:
+  proposal:
+    - Keep proposals under one page and state what is out of scope.
+  specs:
+    - Describe observable behavior (HTTP status codes, persisted state, UI behavior), not internal class names.
+  design:
+    - Reference ADRs instead of restating them.
+  tasks:
+    - Each task must be verifiable in under ~1 hour and name the check that proves it (test, command, or manual step).
+    - End every change with a verification group (lint, type check, tests, CI green) and a PR/merge task.
+
+operations:
+  apply:
+    guidance:
+      - Read the change's specs and design before editing code; use the test-driven-development skill for business logic.
+      - Use the verification-before-completion skill before ticking a task or claiming CI is green.
+      - Use the systematic-debugging skill for any unexpected failure instead of speculative patches.

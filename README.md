@@ -1,0 +1,119 @@
+# Agent Studio
+
+> A production-oriented AI agent platform. Its first agent, **Prospect Generator**, turns a job
+> description into a grounded, printable report explaining why a candidate fits an opportunity —
+> and where they don't.
+
+**Status: design complete, implementation in progress.** The architecture, ADRs and OpenSpec changes
+are in place; features land as one pull request per change (see [Roadmap](#roadmap)). This README is
+updated as each slice is merged — nothing below claims to work before it does.
+
+## What it does
+
+1. A user signs up and receives 10 credits.
+2. They open a Prospect Generator conversation and submit an opportunity brief (company, role,
+   job description, notes).
+3. FastAPI checks and debits a credit, then runs a Pydantic AI agent against a structured candidate
+   profile. Progress streams live into the chat.
+4. The agent returns a validated structured report; every claimed match must cite evidence ids that
+   exist in the profile, otherwise the model is asked to correct itself.
+5. The report is rendered deterministically to HTML (Jinja2), stored, previewed inline, downloadable,
+   and printable to PDF from the browser.
+6. Failed runs are refunded exactly once.
+
+The candidate profile is deployment configuration. This repository ships a **fictional** profile;
+see [Use your own profile](#use-your-own-profile).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] -- HTTPS, cookies, SSE --> F[Next.js frontend<br/>UI + /api proxy]
+  F -- /api/v1 --> A[FastAPI backend<br/>auth · credits · runs · artifacts]
+  A --> P[(PostgreSQL)]
+  A --> V[[Artifact volume]]
+  A -- Pydantic AI --> M[Anthropic API<br/>pluggable provider]
+  A -. OTel .-> L[Logfire]
+```
+
+- Modular monolith: thin routers, business services, isolated `agents/` package ([ADR 0001](docs/adr/0001-modular-monolith.md)).
+- Pydantic AI with a pluggable model provider; Anthropic is the default ([ADR 0002](docs/adr/0002-pydantic-ai-pluggable-provider.md)).
+- PostgreSQL only; HTML artifacts on a volume behind a storage interface ([ADR 0003](docs/adr/0003-postgres-and-local-artifact-storage.md)).
+- Transactional credit wallet + immutable ledger, race-free debits, idempotent refunds ([ADR 0004](docs/adr/0004-transactional-credit-ledger.md)).
+- Same-origin topology, HttpOnly cookie auth, runs decoupled from the SSE stream ([ADR 0005](docs/adr/0005-same-origin-topology-and-run-streaming.md)).
+
+Details and diagrams: [docs/architecture.md](docs/architecture.md).
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Backend | Python 3.13, FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), Alembic, Jinja2 |
+| Agents | Pydantic AI, Pydantic Evals, Anthropic (`claude-opus-5-5` default, configurable) |
+| Data | PostgreSQL 17, local Docker volume for artifacts |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Vercel AI SDK 7 |
+| Observability | Pydantic Logfire (optional) |
+| Quality | Pytest, Ruff, Pyright, ESLint, Playwright, GitHub Actions |
+| Dev workflow | OpenSpec (specs/changes), Claude Code with selected Superpowers skills |
+
+## Repository layout
+
+```
+backend/          FastAPI app, agents, migrations, tests, evals
+frontend/         Next.js app
+docs/             architecture, ADRs, evaluation and observability notes
+openspec/         specifications and change proposals (source of truth for requirements)
+.claude/          project-scoped Claude Code skills and settings
+```
+
+## Getting started
+
+> These steps become runnable when the `foundation` change is merged.
+
+```bash
+cp .env.example .env     # then fill POSTGRES_PASSWORD, JWT_SECRET_KEY, ANTHROPIC_API_KEY
+docker compose up --build
+# open http://localhost:3000
+```
+
+All configuration variables are documented in [`.env.example`](.env.example).
+
+## Use your own profile
+
+1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/<your-name>.private.yaml`
+   (`*.private.yaml` is gitignored).
+2. Fill in experiences, projects, achievements and evidence; give each item a stable id.
+3. Set `CANDIDATE_PROFILE_PATH=profiles/<your-name>.private.yaml` in `.env` and restart.
+
+The backend validates the profile at startup and refuses to start on dangling references.
+
+## Observability and evaluation
+
+- Logfire traces every request and agent run (model, latency, tokens, retries) with prompt and profile
+  content excluded by default. Example public trace: _placeholder — link will be added after a real run._
+- Agent quality is measured with a Pydantic Evals dataset and mostly deterministic evaluators
+  (grounding, gap detection, forbidden claims, completeness) plus one LLM judge. Real-model evals are run
+  manually, never in CI.
+
+## Roadmap
+
+| # | OpenSpec change | Delivers |
+|---|---|---|
+| 1 | `foundation` | Backend/frontend skeleton, Docker Compose, migrations, CI |
+| 2 | `identity-and-credits` | Auth (cookie JWT, CSRF), credit wallet + ledger, sign-in UI |
+| 3 | `prospect-agent` | Candidate profile, agent registry, Prospect Generator, HTML document |
+| 4 | `chat-and-artifacts` | Conversations, run lifecycle + refunds, SSE streaming, chat UI, preview/download/print |
+| 5 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
+| 6 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
+
+## Known limitations (by design, v1)
+
+- Single backend instance: live streams and rate limits are in-process.
+- Logout clears the cookie; a copied token stays valid until expiry (short TTL, token versioning).
+- One candidate profile per deployment.
+
+## License
+
+[MIT](LICENSE). Portions of the frontend are adapted from
+[vercel/chatbot](https://github.com/vercel/chatbot) (Apache-2.0); vendored Claude Code skills from
+[obra/superpowers](https://github.com/obra/superpowers) (MIT). See notices in the respective folders.

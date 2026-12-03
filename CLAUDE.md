@@ -1,0 +1,104 @@
+# CLAUDE.md — Agent Studio
+
+Agent Studio is a production-oriented AI agent platform and public portfolio project. Users sign in,
+spend credits to run agents through a chat UI, and receive generated documents. The first agent,
+**Prospect Generator**, compares an opportunity (company + job description) with a structured candidate
+profile and produces a grounded, printable HTML report. It is a candidate-side tool, not a hiring/ranking system.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Requirements (source of truth) | `openspec/specs/` (current) and `openspec/changes/<name>/` (in flight) |
+| Why decisions were made | `docs/adr/` — read before changing architecture; supersede with a new ADR |
+| Architecture overview, diagrams | `docs/architecture.md` |
+| Backend (FastAPI, Python 3.13, uv) | `backend/app/{core,db,models,api,modules,agents}`, tests in `backend/tests`, evals in `backend/evals` |
+| Frontend (Next.js 16, React 19, AI SDK 7) | `frontend/src` |
+| Candidate profile | `backend/profiles/example.synthetic.yaml` (committed, fictional); real profiles `*.private.yaml` (gitignored) |
+
+Module rules: routers in `api/` are thin; business logic and transactions live in `modules/*` services;
+`agents/` contains only AI-specific code and never imports `modules/`; only `agents/model_factory.py`
+knows about model providers. The frontend has no business logic: it talks to FastAPI through the
+same-origin proxy `frontend/src/app/api/[...path]/route.ts`.
+
+## Commands
+
+```bash
+# Full stack (needs a filled .env at the repo root)
+docker compose up --build
+
+# Backend (from backend/)
+uv sync
+uv run ruff check . && uv run ruff format --check . && uv run pyright
+uv run pytest -m "not integration"          # unit tests, no DB, no network
+uv run pytest -m integration                # needs PostgreSQL (docker compose up -d postgres)
+uv run alembic upgrade head                 # migrations; `alembic check` detects model drift
+uv run python -m app.cli create-admin --email you@example.com
+
+# Frontend (from frontend/)
+npm ci && npm run lint && npx tsc --noEmit && npm run build
+npx playwright test                         # E2E against the running compose stack (AGENT_MODEL=test)
+
+# Evaluations (manual, real model, costs money) — from backend/
+uv run python -m evals.prospect.run
+```
+
+## Configuration and secrets
+
+- All configuration comes from the root `.env` (gitignored) via pydantic-settings `Settings`
+  (`backend/app/core/settings.py`). `.env.example` documents every variable; when adding or renaming a
+  variable, update `.env.example` in the same commit (a test enforces this).
+- **Never read, print, edit or copy `.env`.** Claude Code is denied access to it. If a secret is needed
+  (e.g. `ANTHROPIC_API_KEY`), ask the user to set it. Do not set OS environment variables.
+- Never commit secrets, private profiles, or personal data. Never log passwords, tokens, cookies, API
+  keys, profile text, briefs or model outputs (Logfire content capture is off by default).
+
+## Workflow
+
+**OpenSpec** owns requirements and tasks. Before implementing, read the change's `proposal.md`,
+`specs/`, `design.md` and `tasks.md`. Use `/openspec-apply-change <name>` to implement,
+`/openspec-update-change` to revise a plan, `/openspec-archive-change <name>` after merge.
+Do not create a competing planning system (no ad-hoc plan files).
+
+Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →
+`evaluations-and-observability` → `production-hardening`.
+
+**Superpowers skills** (vendored in `.claude/skills/`, only these three):
+- `test-driven-development` — for business logic and behavior (red → green → refactor). Not for trivial
+  config or docs.
+- `verification-before-completion` — before ticking a task, claiming tests/CI pass or opening a PR:
+  run the command and read its output.
+- `systematic-debugging` — for any unexpected failure; find the root cause, no speculative patches.
+
+**frontend-design** plugin (project scope) — use for UI and document styling. Visual identity: warm
+paper background, ink text, one deep-teal accent, serif display + clean sans; no purple gradients,
+robot imagery or decorative AI effects.
+
+## Testing rules
+
+- Unit/integration tests and CI never call a real LLM: use `TestModel`/`FunctionModel`, set
+  `pydantic_ai.models.ALLOW_MODEL_REQUESTS = False` in test setup.
+- Integration tests use real PostgreSQL (credit concurrency, partial indexes, JSONB). No SQLite.
+- Real-model runs (CLI, evals) only when explicitly needed; report actual results only.
+
+## Security requirements
+
+Argon2id passwords; JWT only in `HttpOnly; SameSite=Lax` cookie; CSRF `Origin` check on unsafe methods;
+every user-owned query filters by owner and returns 404 for foreign resources; brief text is untrusted
+data for the model; model output is never rendered as raw HTML (Jinja2 autoescape, artifact CSP, sandboxed
+iframe); credit movements only through `CreditService` in a DB transaction with idempotency keys.
+
+## Git and PRs
+
+Trunk-based: `main` is always releasable and protected. One short-lived branch and one PR per OpenSpec
+change (`feat/foundation`, `feat/auth-credits`, `feat/prospect-agent`, `feat/chat-artifacts`,
+`feat/evals-observability`, `chore/production-hardening`). Conventional commits. Run the relevant checks
+before pushing; open PRs with `gh pr create`; merge with squash only after `gh pr checks` is green.
+Never force-push, rewrite history, bypass checks or skip hooks.
+
+## Explicitly excluded
+
+Redis, Celery/queues, vector DBs/RAG, MinIO/S3, Kubernetes, microservices, OAuth/social login, Stripe or
+any payment, LiteLLM proxy container, server-side PDF (Playwright/Chromium), multi-agent orchestration,
+Auth.js/Neon/Vercel Blob/AI Gateway from the chatbot template, extra state-management libraries.
+Adding any of these requires a real requirement and a new ADR.
