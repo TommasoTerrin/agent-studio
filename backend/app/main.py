@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from app.api.v1 import health, system
+from app.api.v1 import auth, health, system
 from app.core.csrf import CsrfOriginMiddleware
 from app.core.errors import register_error_handlers
 from app.core.settings import Settings, get_settings
@@ -42,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api_v1 = APIRouter(prefix="/api/v1")
     api_v1.include_router(health.router)
+    api_v1.include_router(auth.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
     app.include_router(api_v1)

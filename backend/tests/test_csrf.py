@@ -15,7 +15,7 @@ async def client(settings: Settings):
         yield c
 
 
-URL = "/api/v1/auth/logout"  # any path under /api/v1/; 404/405 means the middleware passed
+URL = "/api/v1/_csrf_probe"  # unknown path: a 404 problem means the middleware let it through
 
 
 async def test_foreign_origin_rejected(client: httpx.AsyncClient) -> None:
