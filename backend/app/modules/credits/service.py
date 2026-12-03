@@ -6,8 +6,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError
+from app.core.errors import AppError, NotFoundError
 from app.models.credits import CreditTransaction, CreditWallet
+from app.models.user import User
 
 
 class InsufficientCredits(AppError):
@@ -128,3 +129,59 @@ class CreditService:
         )
         await self.session.flush()
         return True
+
+    async def grant_by_email(
+        self, email: str, amount: int, reason: str, key: str, actor_id: uuid.UUID
+    ) -> tuple[CreditTransaction, bool]:
+        """Admin grant to the user with `email`; returns (entry, created).
+
+        Replaying the same idempotency key returns the original entry without crediting again.
+        An unknown email raises 404 and writes nothing.
+        """
+        user_id = (
+            await self.session.execute(select(User.id).where(User.email == email.strip().lower()))
+        ).scalar_one_or_none()
+        if user_id is None:
+            raise NotFoundError(title="User not found", detail="No user has that email.")
+        ledger_key = f"admin_grant:{key}"
+        # The wallet row lock serialises concurrent grants for the same user.
+        current = (
+            await self.session.execute(
+                select(CreditWallet.balance)
+                .where(CreditWallet.user_id == user_id)
+                .with_for_update()
+            )
+        ).scalar_one()
+        inserted = (
+            await self.session.execute(
+                pg_insert(CreditTransaction)
+                .values(
+                    id=uuid.uuid4(),
+                    user_id=user_id,
+                    type="admin_grant",
+                    amount=amount,
+                    balance_after=current + amount,
+                    reason=reason,
+                    actor_id=actor_id,
+                    idempotency_key=ledger_key,
+                )
+                .on_conflict_do_nothing(index_elements=["idempotency_key"])
+                .returning(CreditTransaction.id)
+            )
+        ).scalar_one_or_none()
+        created = inserted is not None
+        if created:
+            await self.session.execute(
+                update(CreditWallet)
+                .where(CreditWallet.user_id == user_id)
+                .values(balance=CreditWallet.balance + amount, updated_at=func.now())
+            )
+        entry = (
+            await self.session.execute(
+                select(CreditTransaction)
+                .where(CreditTransaction.idempotency_key == ledger_key)
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one()
+        await self.session.flush()
+        return entry, created
