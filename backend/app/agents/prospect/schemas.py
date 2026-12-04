@@ -43,6 +43,9 @@ class Recommendation(_Output):
 
 class ProspectReport(_Output):
     opportunity_summary: str = Field(min_length=1, max_length=1500)
+    # Short BCP 47 code of the language the document is written in (e.g. "en", "it").
+    # Deliberately lenient here: the renderer falls back to "en" for an invalid code.
+    language: str = Field(default="en", max_length=35)
     candidate_headline: str = Field(min_length=1, max_length=300)
     matches: list[RequirementMatch] = Field(default_factory=list[RequirementMatch], max_length=12)
     gaps: list[Gap] = Field(default_factory=list[Gap], max_length=10)
