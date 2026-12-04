@@ -21,7 +21,7 @@
 - [x] 4.4 Add `language` (short BCP 47 code) to `ProspectReport` and use it for `<html lang>` in the renderer with an `en` fallback; tests for `it`, `en` and an invalid code; verify tests pass
 - [x] 4.5 Add the client-disconnect test (stream cancelled mid-run, run still succeeds and persists); verify it passes
 - [x] 4.6 Implement startup recovery of interrupted runs with an integration test; verify refund and failure message are written once even if recovery runs twice
-- [ ] 4.7 Implement `GET /api/v1/runs/{id}` with ownership and no-internal-details tests; verify tests pass
+- [x] 4.7 Implement `GET /api/v1/runs/{id}` with ownership and no-internal-details tests; verify tests pass
 
 ## 5. Streaming
 

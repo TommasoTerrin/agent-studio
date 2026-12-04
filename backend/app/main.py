@@ -15,6 +15,7 @@ from app.api.v1 import (
     credits,
     health,
     profile,
+    runs,
     system,
 )
 from app.core.csrf import CsrfOriginMiddleware
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(agents.router)
     api_v1.include_router(conversations.router)
     api_v1.include_router(artifacts.router)
+    api_v1.include_router(runs.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
     app.include_router(api_v1)
