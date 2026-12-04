@@ -24,6 +24,7 @@ from app.modules.artifacts.storage import ArtifactStorage
 from app.modules.conversations.service import ConversationService
 from app.modules.credits.service import CreditService
 from app.modules.runs.schemas import SendMessageIn
+from app.modules.runs.texts import failure_text
 
 ACTIVE_STATUSES = ("pending", "running")
 ACTIVE_RUN_INDEX = "ux_agent_runs_active_user"
@@ -172,7 +173,7 @@ class RunService:
         await CreditService(self.session).refund_run(run.id)
         conversations = ConversationService(self.session)
         conversation = await conversations.get_owned(run.user_id, run.conversation_id)
-        text = f"{message} ({code}) Your credit has been refunded."
+        text = failure_text(message, code)
         await conversations.append_message(
             conversation, "assistant", [{"type": "text", "text": text}], run_id=run.id
         )
