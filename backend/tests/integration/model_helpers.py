@@ -8,7 +8,9 @@ from pydantic_ai import ModelResponse, TextPart
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from app.agents.model_factory import _last_user_prompt, make_test_report  # pyright: ignore[reportPrivateUsage]
 from app.agents.prospect import definition
+from app.agents.prospect.profile import load_profile
 
 
 def failing_model(
@@ -41,3 +43,18 @@ def use_model(monkeypatch: pytest.MonkeyPatch, model: FunctionModel) -> None:
         return model, None
 
     monkeypatch.setattr(definition, "build_model", build)
+
+
+def gated_success_model(gate: asyncio.Event) -> FunctionModel:
+    """Like the `test` model (grounded report from the synthetic profile) but waits for `gate`."""
+    profile = load_profile("profiles/example.synthetic.yaml")
+
+    def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        report = make_test_report(profile, _last_user_prompt(messages))
+        return ModelResponse(parts=[TextPart(report.model_dump_json())])
+
+    async def stream(messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
+        await gate.wait()
+        yield make_test_report(profile, _last_user_prompt(messages)).model_dump_json()
+
+    return FunctionModel(respond, stream_function=stream)
