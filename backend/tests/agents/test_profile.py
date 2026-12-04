@@ -90,6 +90,28 @@ def test_invalid_yaml(tmp_path: Path) -> None:
         load_profile(write(tmp_path, "a: [unclosed"))
 
 
+def test_invalid_yaml_message_reports_position_not_profile_text(tmp_path: Path) -> None:
+    text = VALID.replace(
+        "summary: Builds things.", "summary: Negotiated secret deal\n   bad: [indent"
+    )
+    with pytest.raises(ProfileError, match="line") as exc:
+        load_profile(write(tmp_path, text))
+    assert "Negotiated" not in str(exc.value)
+    assert "indent" not in str(exc.value)
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", "ftp://example.com"])
+def test_link_with_unsafe_scheme_is_rejected(tmp_path: Path, url: str) -> None:
+    text = VALID.replace('url: "https://example.com"', f'url: "{url}"')
+    with pytest.raises(ProfileError, match="url"):
+        load_profile(write(tmp_path, text))
+
+
+def test_mailto_link_is_accepted(tmp_path: Path) -> None:
+    text = VALID.replace('url: "https://example.com"', 'url: "mailto:alex@example.com"')
+    assert load_profile(write(tmp_path, text)).candidate.links[0].url.startswith("mailto:")
+
+
 def test_schema_violation_names_the_field(tmp_path: Path) -> None:
     text = VALID.replace("name: Alex Example (synthetic)\n", "")
     with pytest.raises(ProfileError, match="candidate"):

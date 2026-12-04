@@ -23,6 +23,13 @@ def unknown_ids(report: ProspectReport, index: EvidenceIndex) -> list[str]:
     return sorted({i for i in used if i not in index})
 
 
+def non_experience_ids(report: ProspectReport, index: EvidenceIndex) -> list[str]:
+    """Known ids in `relevant_experience_ids` that are not experiences (e.g. projects)."""
+    return sorted(
+        {i for i in report.relevant_experience_ids if i in index and index[i].kind != "experience"}
+    )
+
+
 prospect_agent: Agent[ProspectDeps, ProspectReport] = Agent(
     None,
     deps_type=ProspectDeps,
@@ -37,11 +44,21 @@ prospect_agent: Agent[ProspectDeps, ProspectReport] = Agent(
 def check_grounding(ctx: RunContext[ProspectDeps], report: ProspectReport) -> ProspectReport:
     if ctx.partial_output:  # streaming snapshot, not the final answer
         return report
+    problems: list[str] = []
     unknown = unknown_ids(report, ctx.deps.index)
     if unknown:
-        raise ModelRetry(
+        problems.append(
             "These ids do not exist in the candidate profile: "
             + ", ".join(unknown)
             + ". Use only ids in <candidate_profile>; move unsupported requirements to gaps."
         )
+    wrong_kind = non_experience_ids(report, ctx.deps.index)
+    if wrong_kind:
+        problems.append(
+            "relevant_experience_ids must contain experience ids only; these are not experiences: "
+            + ", ".join(wrong_kind)
+            + "."
+        )
+    if problems:
+        raise ModelRetry(" ".join(problems))
     return report

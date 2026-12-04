@@ -1,6 +1,7 @@
-"""User prompt construction. Brief text is untrusted data, so it is escaped and tag-delimited."""
+"""User prompt construction. Brief text is untrusted data, so it is tag-delimited and every `<`
+in it is written as `&lt;`: it can never open or close a block. Nothing else is escaped, so
+`R&D` or `C++ & Rust` reach the model (and come back in its output) as written."""
 
-import html
 import re
 
 from app.agents.prospect.profile import CandidateProfile
@@ -27,15 +28,19 @@ def build_user_prompt(brief: ProspectBrief, profile: CandidateProfile) -> str:
     ]
     for name in _BRIEF_FIELDS:
         value: str = getattr(brief, name)
-        parts.append(f"<{name}>\n{html.escape(value, quote=False)}\n</{name}>")
+        parts.append(f"<{name}>\n{_neutralise(value)}\n</{name}>")
     parts.append("</opportunity>")
     return "\n".join(parts)
+
+
+def _neutralise(value: str) -> str:
+    return value.replace("<", "&lt;")
 
 
 def extract_field(prompt: str, name: str) -> str:
     """Inverse of `build_user_prompt` for one opportunity field (used by the offline model)."""
     match = re.search(rf"<{name}>\n(.*?)\n</{name}>", prompt, re.DOTALL)
-    return html.unescape(match.group(1)) if match else ""
+    return match.group(1).replace("&lt;", "<") if match else ""
 
 
 def extract_profile_json(prompt: str) -> str:

@@ -32,7 +32,7 @@
 ## 6. Delivery
 
 - [x] 6.1 Document "Use your own profile" in README (copy template → `profiles/<name>.private.yaml` → set `CANDIDATE_PROFILE_PATH`); verify the steps with a copy of the synthetic profile
-- [ ] 6.2 Run the full local verification (ruff, format check, pyright, unit + integration tests, frontend lint/typecheck/build, `docker compose up` smoke check) and record the outputs for the PR body; then run the final review (`/code-review` with Sonnet or Opus) on the branch diff and fix its findings; verify all checks are green locally after the fixes
+- [x] 6.2 Run the full local verification (ruff, format check, pyright, unit + integration tests, frontend lint/typecheck/build, `docker compose up` smoke check) and record the outputs for the PR body; then run the final review (`/code-review` with Sonnet or Opus) on the branch diff and fix its findings; verify all checks are green locally after the fixes
 
 ## Workflow follow-up
 

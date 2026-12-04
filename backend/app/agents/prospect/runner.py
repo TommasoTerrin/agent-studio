@@ -7,7 +7,12 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 from pydantic_ai import Agent, ModelRetry, UnexpectedModelBehavior
-from pydantic_ai.exceptions import ContentFilterError, ModelAPIError, UsageLimitExceeded
+from pydantic_ai.exceptions import (
+    AgentRunError,
+    ContentFilterError,
+    ModelAPIError,
+    UsageLimitExceeded,
+)
 from pydantic_ai.models import Model
 from pydantic_ai.result import AgentStream
 from pydantic_ai.settings import ModelSettings
@@ -71,6 +76,10 @@ async def generate_report(
     except (UnexpectedModelBehavior, UsageLimitExceeded) as exc:
         raise AgentExecutionError(
             "agent_output_invalid", "The model did not produce a valid grounded report."
+        ) from exc
+    except AgentRunError as exc:  # any other run failure (e.g. concurrency limit)
+        raise AgentExecutionError(
+            "agent_provider_error", "The model provider returned an error."
         ) from exc
     if run.result is None:  # pragma: no cover - iteration always ends with a result
         raise AgentExecutionError("agent_output_invalid", "No report was produced.")

@@ -1,15 +1,17 @@
 """The only module that knows about model providers.
 
 `anthropic:*` builds an `AnthropicModel`; `test` is a deterministic offline model; anything else
-is passed to Pydantic AI unchanged (it resolves the `provider:model` string itself).
+is passed to Pydantic AI unchanged and resolved there (`infer_model`); a string it cannot resolve
+is `agent_not_configured`.
 """
 
 import re
 from collections.abc import AsyncIterator
 
 from pydantic_ai import ModelResponse, TextPart
+from pydantic_ai.exceptions import UserError
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
-from pydantic_ai.models import Model
+from pydantic_ai.models import Model, infer_model
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.providers.anthropic import AnthropicProvider
@@ -61,6 +63,17 @@ _STOPWORDS = frozenset(
 )
 _CAPITALISED = re.compile(r"(?<=[a-z,;:(] )[A-Z][A-Za-z+#.]{2,}")
 _MAX_CHUNK = 40
+_MAX_MATCHES = 12  # ProspectReport.matches max_length
+_MAX_EXPLANATION = 800  # RequirementMatch.explanation max_length
+
+
+def _mentions(text: str, term: str) -> bool:
+    """`term` occurs in `text` as a whole word ("Go" not in "good"; works for "C++", "C#")."""
+    return re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", text) is not None
+
+
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
 def build_model(
@@ -71,7 +84,9 @@ def build_model(
         profile = profile or load_profile(settings.candidate_profile_path)
         return _test_model(profile), None
     provider, _, model_id = name.partition(":")
-    if provider == "anthropic" and model_id:
+    if provider == "anthropic":
+        if not model_id:
+            raise AgentExecutionError("agent_not_configured", "AGENT_MODEL names no model id.")
         if settings.anthropic_api_key is None or not settings.anthropic_api_key.get_secret_value():
             raise AgentExecutionError(
                 "agent_not_configured", "ANTHROPIC_API_KEY is not set for a real model run."
@@ -81,7 +96,14 @@ def build_model(
             provider=AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value()),
         )
         return model, AnthropicModelSettings(anthropic_effort=settings.agent_effort)
-    return name, None
+    # Resolve now, so an unknown or uninstalled provider fails with a stable code instead of a
+    # raw exception in the middle of a run.
+    try:
+        return infer_model(name), None
+    except (UserError, ImportError, ValueError) as exc:
+        raise AgentExecutionError(
+            "agent_not_configured", "AGENT_MODEL names a model that cannot be used here."
+        ) from exc
 
 
 def _last_user_prompt(messages: list[ModelMessage]) -> str:
@@ -105,16 +127,20 @@ def make_test_report(profile: CandidateProfile, prompt: str) -> ProspectReport:
     matches: list[RequirementMatch] = []
     for skill in profile.skills:
         evidence = [i for i in skill.evidence if i in index][:3]
-        if skill.name.lower() in jd_lower and evidence:
+        if evidence and _mentions(jd_lower, skill.name.lower()):
+            explanation = f"The profile shows {skill.name} in: " + "; ".join(
+                index[i].label for i in evidence
+            )
             matches.append(
                 RequirementMatch(
                     requirement=skill.name,
                     strength="strong" if len(evidence) >= 2 else "partial",
-                    explanation=f"The profile shows {skill.name} in: "
-                    + "; ".join(index[i].label for i in evidence),
+                    explanation=_clip(explanation, _MAX_EXPLANATION),
                     evidence_ids=evidence,
                 )
             )
+            if len(matches) == _MAX_MATCHES:
+                break
 
     corpus = " ".join(
         [profile.candidate.summary, *(s.name for s in profile.skills)]
@@ -123,8 +149,9 @@ def make_test_report(profile: CandidateProfile, prompt: str) -> ProspectReport:
     matched = {m.requirement.lower() for m in matches}
     gaps: list[Gap] = []
     seen: set[str] = set()
-    for word in _CAPITALISED.findall(jd):
-        key = word.lower().strip(".")
+    for found in _CAPITALISED.findall(jd):
+        word = found.rstrip(".")
+        key = word.lower()
         if key in seen or key in _STOPWORDS or key in corpus or key in matched:
             continue
         seen.add(key)

@@ -5,9 +5,12 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlparse
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+SAFE_LINK_SCHEMES = frozenset({"http", "https", "mailto"})
 
 EvidenceKind = Literal["experience", "project", "achievement", "education", "certification"]
 
@@ -28,6 +31,14 @@ class Metadata(_Strict):
 class Link(_Strict):
     label: str = Field(min_length=1, max_length=100)
     url: str = Field(min_length=1, max_length=500)
+
+    @field_validator("url")
+    @classmethod
+    def _safe_scheme(cls, url: str) -> str:
+        # Links are public (GET /profile/public) and rendered as href: no javascript:, data:...
+        if urlparse(url).scheme.lower() not in SAFE_LINK_SCHEMES:
+            raise ValueError("url must use http, https or mailto")
+        return url
 
 
 class Candidate(_Strict):
@@ -153,6 +164,15 @@ class EvidenceIndex(Mapping[str, EvidenceItem]):
         return len(self._items)
 
 
+def _yaml_where(exc: yaml.YAMLError) -> str:
+    """Position and problem only: PyYAML's own message quotes the offending profile line."""
+    mark = getattr(exc, "problem_mark", None)
+    problem = getattr(exc, "problem", None) or "syntax error"
+    if mark is None:
+        return problem
+    return f"line {mark.line + 1}, column {mark.column + 1}: {problem}"
+
+
 def load_profile(path: str | Path) -> CandidateProfile:
     """Load and validate a profile. Raises `ProfileError` naming the problem."""
     file = Path(path)
@@ -165,7 +185,9 @@ def load_profile(path: str | Path) -> CandidateProfile:
     try:
         data = yaml.safe_load(raw)
     except yaml.YAMLError as exc:
-        raise ProfileError(f"candidate profile is not valid YAML: {file} ({exc})") from None
+        raise ProfileError(
+            f"candidate profile is not valid YAML: {file} ({_yaml_where(exc)})"
+        ) from None
     if not isinstance(data, dict):
         raise ProfileError(f"candidate profile must be a YAML mapping: {file}")
     try:

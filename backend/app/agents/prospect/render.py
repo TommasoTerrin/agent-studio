@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
-from app.agents.prospect.profile import CandidateProfile, EvidenceIndex
+from app.agents.prospect.profile import SAFE_LINK_SCHEMES, CandidateProfile, EvidenceIndex
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 
 _DIR = Path(__file__).parent / "templates"
@@ -17,7 +17,6 @@ _ENV = Environment(
     keep_trailing_newline=True,
 )
 _CSS = (_DIR / "prospect.css").read_text(encoding="utf-8")
-_SAFE_SCHEMES = {"http", "https", "mailto"}
 _RECOMMENDATION_LABELS = {
     "strong_fit": "Strong fit",
     "good_fit": "Good fit",
@@ -63,7 +62,8 @@ def render_report(
         {
             "label": link.label,
             "url": link.url,
-            "safe": urlparse(link.url).scheme.lower() in _SAFE_SCHEMES,
+            # Link already validates the scheme; checked again here as defence in depth.
+            "safe": urlparse(link.url).scheme.lower() in SAFE_LINK_SCHEMES,
         }
         for link in profile.candidate.links
     ]

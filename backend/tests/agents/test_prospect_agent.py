@@ -4,7 +4,13 @@ from typing import Any
 
 import pytest
 from pydantic_ai import ModelResponse, TextPart
-from pydantic_ai.exceptions import ContentFilterError, ModelAPIError, ModelHTTPError
+from pydantic_ai.exceptions import (
+    AgentRunError,
+    ConcurrencyLimitExceeded,
+    ContentFilterError,
+    ModelAPIError,
+    ModelHTTPError,
+)
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
@@ -25,7 +31,7 @@ BRIEF = ProspectBrief(
 )
 
 
-def report_json(evidence_id: str) -> str:
+def report_json(evidence_id: str, experience_ids: tuple[str, ...] = ("exp-1",)) -> str:
     data: dict[str, Any] = {
         "opportunity_summary": "Backend role.",
         "candidate_headline": "Engineer",
@@ -37,7 +43,7 @@ def report_json(evidence_id: str) -> str:
                 "evidence_ids": [evidence_id],
             }
         ],
-        "relevant_experience_ids": ["exp-1"],
+        "relevant_experience_ids": list(experience_ids),
         "value_proposition": ["Reliable"],
         "introduction": "Hello.",
         "recommendation": {"level": "good_fit", "rationale": "Aligned."},
@@ -88,6 +94,22 @@ async def test_persistent_unknown_ids_fail_with_output_invalid() -> None:
     assert exc.value.code == "agent_output_invalid"
 
 
+async def test_non_experience_id_in_relevant_experience_triggers_retry() -> None:
+    model, calls = scripted(
+        report_json("exp-1", ("proj-1", "ach-2")), report_json("exp-1", ("exp-1",))
+    )
+    result = await run(model)
+    assert len(calls) == 2
+    assert result.report.relevant_experience_ids == ["exp-1"]
+
+
+async def test_persistent_non_experience_ids_fail_with_output_invalid() -> None:
+    model, _ = scripted(report_json("exp-1", ("proj-1",)))
+    with pytest.raises(AgentExecutionError) as exc:
+        await run(model)
+    assert exc.value.code == "agent_output_invalid"
+
+
 async def test_schema_invalid_output_eventually_fails_with_output_invalid() -> None:
     model, _ = scripted('{"nope": true}')
     with pytest.raises(AgentExecutionError) as exc:
@@ -118,6 +140,8 @@ def raising(exc: Exception) -> FunctionModel:
         (ModelHTTPError(503, "claude"), "agent_provider_error"),
         (ModelAPIError("claude", "boom"), "agent_provider_error"),
         (ContentFilterError("refused"), "agent_refused"),
+        (ConcurrencyLimitExceeded("too many runs"), "agent_provider_error"),
+        (AgentRunError("other run failure"), "agent_provider_error"),
     ],
 )
 async def test_provider_failures_map_to_distinct_codes(exc: Exception, code: str) -> None:
