@@ -35,6 +35,8 @@ prospect_agent: Agent[ProspectDeps, ProspectReport] = Agent(
 
 @prospect_agent.output_validator
 def check_grounding(ctx: RunContext[ProspectDeps], report: ProspectReport) -> ProspectReport:
+    if ctx.partial_output:  # streaming snapshot, not the final answer
+        return report
     unknown = unknown_ids(report, ctx.deps.index)
     if unknown:
         raise ModelRetry(

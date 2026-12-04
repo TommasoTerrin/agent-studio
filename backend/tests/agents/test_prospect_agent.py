@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -47,12 +48,18 @@ def report_json(evidence_id: str) -> str:
 def scripted(*texts: str) -> tuple[FunctionModel, list[int]]:
     calls: list[int] = []
 
-    def respond(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+    def pick() -> str:
         text = texts[min(len(calls), len(texts) - 1)]
         calls.append(1)
-        return ModelResponse(parts=[TextPart(text)])
+        return text
 
-    return FunctionModel(respond), calls
+    def respond(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        return ModelResponse(parts=[TextPart(pick())])
+
+    async def stream(_messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
+        yield pick()
+
+    return FunctionModel(respond, stream_function=stream), calls
 
 
 async def run(model: FunctionModel) -> GenerationResult:
@@ -98,7 +105,11 @@ def raising(exc: Exception) -> FunctionModel:
     def respond(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
         raise exc
 
-    return FunctionModel(respond)
+    async def stream(_messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
+        raise exc
+        yield ""  # pragma: no cover
+
+    return FunctionModel(respond, stream_function=stream)
 
 
 @pytest.mark.parametrize(
@@ -116,10 +127,40 @@ async def test_provider_failures_map_to_distinct_codes(exc: Exception, code: str
 
 
 async def test_timeout_maps_to_agent_timeout() -> None:
-    async def slow(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+    async def slow(_messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
         await asyncio.sleep(5)
-        return ModelResponse(parts=[TextPart(report_json("exp-1"))])
+        yield report_json("exp-1")
 
     with pytest.raises(AgentExecutionError) as caught:
-        await generate_report(BRIEF, PROFILE, INDEX, FunctionModel(slow), None, 0.05)
+        await generate_report(
+            BRIEF, PROFILE, INDEX, FunctionModel(stream_function=slow), None, 0.05
+        )
     assert caught.value.code == "agent_timeout"
+
+
+async def test_progress_events_arrive_before_completion() -> None:
+    from app.agents.model_factory import build_model
+    from app.agents.registry import AgentEvent
+    from app.core.settings import Settings
+
+    settings = Settings(  # pyright: ignore[reportCallIssue]
+        _env_file=None,  # pyright: ignore[reportCallIssue]
+        environment="test",
+        agent_model="test",
+        jwt_secret_key="x",  # pyright: ignore[reportArgumentType]
+        postgres_password="x",  # pyright: ignore[reportArgumentType]
+    )
+    model, _ = build_model(settings, PROFILE)
+    events: list[AgentEvent] = []
+    finished = False
+
+    async def emit(event: AgentEvent) -> None:
+        assert not finished
+        events.append(event)
+
+    result = await generate_report(BRIEF, PROFILE, INDEX, model, None, 30, emit)
+    finished = True
+    assert events
+    assert all(e.type == "progress" for e in events)
+    assert events[-1].data["summary"] == result.report.opportunity_summary
+    assert events[-1].data["matches"] == len(result.report.matches)
