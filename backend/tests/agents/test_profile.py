@@ -99,3 +99,21 @@ def test_schema_violation_names_the_field(tmp_path: Path) -> None:
 def test_non_mapping_document(tmp_path: Path) -> None:
     with pytest.raises(ProfileError):
         load_profile(write(tmp_path, "- a\n- b\n"))
+
+
+PROFILES = Path(__file__).resolve().parents[2] / "profiles"
+
+
+@pytest.mark.parametrize("name", ["example.synthetic.yaml", "TEMPLATE.yaml"])
+def test_committed_profiles_load_and_resolve_every_id(name: str) -> None:
+    profile = load_profile(PROFILES / name)
+    index = EvidenceIndex.from_profile(profile)
+    assert len(index) == len(list(profile.items()))
+    for skill in profile.skills:
+        assert all(ref in index for ref in skill.evidence)
+
+
+def test_synthetic_example_is_marked_synthetic() -> None:
+    profile = load_profile(PROFILES / "example.synthetic.yaml")
+    assert profile.metadata.synthetic is True
+    assert "synthetic" in profile.candidate.name.lower()

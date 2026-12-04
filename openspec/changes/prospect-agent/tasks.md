@@ -4,7 +4,7 @@
 
 - [x] 1.1 Create branch `feat/prospect-agent`; add deps (`pydantic-ai-slim[anthropic,logfire]`, `pyyaml`) and confirm the installed Pydantic AI APIs named in design.md (`NativeOutput`, `output_validator`, `run_stream`, `usage` property, `FunctionModel`); verify with a short import smoke test
 - [x] 1.2 Implement `CandidateProfile` models, loader and cross-reference validation (TDD: dangling evidence, duplicate id, missing file, invalid YAML); verify tests pass
-- [ ] 1.3 Write `profiles/example.synthetic.yaml` (synthetic, with deliberate gaps) and a profile template `profiles/TEMPLATE.yaml` with comments; verify it loads and the `EvidenceIndex` resolves every id
+- [x] 1.3 Write `profiles/example.synthetic.yaml` (synthetic, with deliberate gaps) and a profile template `profiles/TEMPLATE.yaml` with comments; verify it loads and the `EvidenceIndex` resolves every id
 - [ ] 1.4 Load the profile at startup (fail fast) and add `GET /api/v1/profile/public` with tests asserting no experience data is exposed
 
 ## 2. Agent platform pieces

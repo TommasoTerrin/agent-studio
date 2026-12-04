@@ -1,0 +1,119 @@
+# SYNTHETIC EXAMPLE PROFILE. Alex Example and every employer below are fictional.
+# Deliberate gaps (used to exercise gap detection): no Rust, no Kubernetes operations,
+# no people management.
+metadata:
+  synthetic: true
+  version: 1
+
+candidate:
+  name: Alex Example (synthetic)
+  headline: Backend and AI engineer building reliable LLM-powered products
+  location: Remote (Europe)
+  summary: >-
+    Fictional backend engineer with eight years of experience in Python services, PostgreSQL
+    and, more recently, production LLM applications with structured outputs and evaluation.
+  links:
+    - label: Website
+      url: https://example.com/alex
+    - label: GitHub
+      url: https://github.com/example-alex
+    - label: LinkedIn
+      url: https://www.linkedin.com/in/example-alex
+
+skills:
+  - name: Python
+    level: expert
+    evidence: [exp-1, exp-2, exp-3, ach-1]
+  - name: FastAPI
+    level: advanced
+    evidence: [exp-2, proj-1]
+  - name: PostgreSQL
+    level: advanced
+    evidence: [exp-1, exp-2, ach-2]
+  - name: LLM applications and structured outputs
+    level: advanced
+    evidence: [exp-3, proj-1, ach-4]
+  - name: Evaluation of LLM systems
+    level: intermediate
+    evidence: [ach-4, proj-2]
+  - name: Docker and CI/CD
+    level: advanced
+    evidence: [exp-2, ach-3]
+  - name: TypeScript and React
+    level: intermediate
+    evidence: [exp-4, proj-3]
+
+experiences:
+  - id: exp-1
+    company: Northwind Data (fictional)
+    role: Backend Engineer
+    start: "2017-09"
+    end: "2020-02"
+    summary: Built and operated Python data-ingestion services backed by PostgreSQL.
+    highlights:
+      - Designed the ingestion pipeline schema and indexing strategy.
+      - Introduced automated database migrations and backup checks.
+  - id: exp-2
+    company: Contoso Logistics (fictional)
+    role: Senior Backend Engineer
+    start: "2020-03"
+    end: "2022-10"
+    summary: Led the design of FastAPI services for route planning and shipment tracking.
+    highlights:
+      - Owned the Docker-based CI/CD pipeline for four services.
+      - Tuned PostgreSQL queries on the tracking tables.
+  - id: exp-3
+    company: Fabrikam Labs (fictional)
+    role: AI Engineer
+    start: "2022-11"
+    end: "2025-03"
+    summary: Shipped LLM-powered document tools with structured outputs and offline evaluation.
+    highlights:
+      - Built a document-extraction agent with schema-validated outputs.
+      - Set up regression evaluations run before every prompt change.
+  - id: exp-4
+    company: Wingtip Studio (fictional)
+    role: Full-stack Developer
+    start: "2015-06"
+    end: "2017-08"
+    summary: Delivered customer web apps with TypeScript, React and a small Python API.
+
+projects:
+  - id: proj-1
+    name: Grounded Q&A service
+    description: >-
+      Open-source FastAPI service that answers questions with citations and rejects answers
+      whose citations cannot be resolved.
+    url: https://example.com/alex/grounded-qa
+  - id: proj-2
+    name: Eval harness for extraction agents
+    description: Small library to score extraction outputs against labelled cases and track regressions.
+  - id: proj-3
+    name: Portfolio site
+    description: Static React and TypeScript portfolio with accessible, print-friendly pages.
+
+achievements:
+  - id: ach-1
+    text: Reduced nightly ingestion runtime from 6 hours to 90 minutes by rewriting the Python batch jobs.
+    experience_id: exp-1
+  - id: ach-2
+    text: Cut p95 latency of the shipment-tracking API by 60% through PostgreSQL index and query tuning.
+    experience_id: exp-2
+  - id: ach-3
+    text: Reduced deployment time from 40 to 8 minutes with a containerised CI/CD pipeline.
+    experience_id: exp-2
+  - id: ach-4
+    text: Brought hallucinated fields in extraction outputs below 1% on the internal evaluation set.
+    experience_id: exp-3
+
+education:
+  - id: edu-1
+    institution: University of Example (fictional)
+    degree: MSc in Computer Science
+    period: "2013-2015"
+
+certifications:
+  - id: cert-1
+    name: Example Cloud Practitioner
+    issuer: Example Cloud Academy (fictional)
+    year: "2021"
