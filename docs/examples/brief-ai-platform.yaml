@@ -1,0 +1,14 @@
+# Example opportunity brief for the developer CLI (fictional company).
+# uv run python -m app.agents.prospect.cli --brief ../docs/examples/brief-ai-platform.yaml --out out.html
+company_name: Lumen Analytics (fictional)
+company_context: >-
+  Series A startup building an analytics assistant for finance teams. Small platform team,
+  remote-first, strong focus on reliability and measurable quality of LLM features.
+role_title: Senior Backend Engineer, AI Platform
+job_description: >-
+  We are looking for a senior backend engineer to own the services behind our LLM-powered
+  assistant. You will design FastAPI services backed by PostgreSQL, ship LLM applications with
+  structured outputs, build evaluation pipelines that catch regressions before release, and keep
+  deployments reliable with Docker and CI/CD. Nice to have: 5 years of Rust in production and
+  hands-on Kubernetes operations. You will mentor two junior engineers.
+additional_instructions: Keep the tone direct and concise.
