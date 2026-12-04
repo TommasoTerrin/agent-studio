@@ -6,3 +6,5 @@ __pycache__
 tests
 var
 Dockerfile
+profiles/*.private.yaml
+profiles/private

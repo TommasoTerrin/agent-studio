@@ -27,6 +27,8 @@ services:
       ARTIFACT_STORAGE_DIR: /data/artifacts
     volumes:
       - artifacts:/data/artifacts
+      # Candidate profiles (private ones are gitignored and not baked into the image).
+      - ./backend/profiles:/app/profiles:ro
     depends_on:
       postgres:
         condition: service_healthy
