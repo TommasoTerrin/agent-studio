@@ -115,6 +115,35 @@ All configuration variables are documented in [`.env.example`](.env.example).
   curl -b jar -H 'Origin: http://localhost:3000' -H 'content-type: application/json'     -d '{"email":"user@example.com","amount":5,"reason":"Welcome","idempotency_key":"welcome-1"}'     http://localhost:3000/api/v1/admin/credit-grants
   ```
 
+## Using the chat workspace
+
+After signing in you land on **New prospect** (`/c/new`):
+
+1. Fill in the company, the role and the job description (optionally company context and tone
+   instructions). Limits are enforced in the form and come from the agent's input schema; the form
+   shows the run cost and your balance.
+2. **Generate prospect** creates a conversation, charges one credit and streams the run: a status line
+   (reading the brief, writing the document), the opportunity summary as it is produced, then an
+   artifact card.
+3. Select the card to open the preview next to the chat. **Download** saves the HTML file and **Print**
+   opens the browser's print dialog for the document only, so you can save a PDF (A4). The preview is a
+   sandboxed frame without scripts.
+4. **Edit brief and run again** reopens the form prefilled with the previous brief. The sidebar lists
+   your prospects (on a phone it sits behind the *Prospects* button); reloading or revisiting a
+   conversation shows the persisted result.
+
+With no credits, or while another run is active, submitting shows a clear message and nothing is
+charged. A failed run is refunded and the chat says so.
+
+![New prospect](docs/images/new-desktop.png)
+![Run result with the document preview](docs/images/preview-desktop.png)
+
+<img src="docs/images/chat-mobile.png" alt="Chat on a 375px screen" width="240"> <img src="docs/images/402-mobile.png" alt="Insufficient credits on a 375px screen" width="240">
+
+To try the whole flow without an API key, set `AGENT_MODEL=test` in `.env` (a deterministic offline model
+that builds the report from the fictional profile; it is refused when `ENVIRONMENT=production`).
+This walkthrough was exercised in Chrome against a local backend and frontend with that setting.
+
 ## Use your own profile
 
 1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/<your-name>.private.yaml`
@@ -157,6 +186,7 @@ Open `out.html` in a browser; use the browser's print dialog (A4) to save a PDF.
 ## Known limitations (by design, v1)
 
 - Single backend instance: live streams and rate limits are in-process.
+- Reloading the page during a run shows the persisted state (the finished result), not the live stream.
 - Logout clears the cookie; a copied token stays valid until expiry (short TTL, token versioning).
 - One candidate profile per deployment.
 
