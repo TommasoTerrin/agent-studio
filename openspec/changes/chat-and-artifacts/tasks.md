@@ -2,7 +2,7 @@
 
 ## 1. Persistence
 
-- [ ] 1.1 Create branch `feat/chat-artifacts`; add models and Alembic revision for `conversations`, `messages`, `agent_runs` (incl. partial unique index), `artifacts`, and the ledger FK; verify upgrade, `alembic check` and round trip
+- [x] 1.1 Create branch `feat/chat-artifacts`; add models and Alembic revision for `conversations`, `messages`, `agent_runs` (incl. partial unique index), `artifacts`, and the ledger FK; verify upgrade, `alembic check` and round trip
 
 ## 2. Conversations backend (TDD)
 
