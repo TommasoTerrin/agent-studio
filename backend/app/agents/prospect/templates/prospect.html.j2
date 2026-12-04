@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prospect: {{ candidate.name }} for {{ role_title }} at {{ company_name }}</title>
+<style>{{ css | safe }}</style>
+</head>
+<body>
+<header class="masthead">
+  <h1>{{ candidate.name }}</h1>
+  <p class="headline">{{ report.candidate_headline }}</p>
+  <p class="target">Prospect for <strong>{{ role_title }}</strong> at <strong>{{ company_name }}</strong></p>
+  {% if synthetic %}<p class="fiction">This candidate is fictional. The profile behind this document is a synthetic example.</p>{% endif %}
+</header>
+
+<section>
+  <h2>Candidate summary</h2>
+  <p>{{ candidate.summary }}</p>
+</section>
+
+<section>
+  <h2>Opportunity context</h2>
+  <p>{{ report.opportunity_summary }}</p>
+</section>
+
+<section>
+  <h2>Requirement matching</h2>
+  {% for m in matches %}
+  <div class="block match {{ m.strength }}">
+    <div class="bar" aria-hidden="true"></div>
+    <div>
+      <h3>{{ m.requirement }}<span class="strength">{{ "Strong match" if m.strength == "strong" else "Partial match" }}</span></h3>
+      <p>{{ m.explanation }}</p>
+      <ul class="evidence">
+        {% for e in m.evidence %}<li><span class="kind">{{ e.kind }}</span>{{ e.label }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% else %}
+  <p>No requirement of this opportunity is directly supported by the profile.</p>
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Relevant experience</h2>
+  {% for x in experiences %}
+  <div class="block">
+    <h3>{{ x.role }}, {{ x.company }}</h3>
+    <p class="meta">{{ x.period }}</p>
+    <p>{{ x.summary }}</p>
+    {% if x.highlights %}<ul>{% for h in x.highlights %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% else %}
+  <p>No specific experience was selected for this opportunity.</p>
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Gaps and limitations</h2>
+  {% for g in report.gaps %}
+  <div class="block gap">
+    <h3>{{ g.requirement }}</h3>
+    <p>{{ g.explanation }}</p>
+    {% if g.mitigation %}<p class="mitigation">{{ g.mitigation }}</p>{% endif %}
+  </div>
+  {% else %}
+  <p>No gaps were identified against the stated requirements.</p>
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Value proposition</h2>
+  <ul>{% for v in report.value_proposition %}<li>{{ v }}</li>{% endfor %}</ul>
+</section>
+
+<section>
+  <h2>Professional introduction</h2>
+  <p class="intro">{{ report.introduction }}</p>
+</section>
+
+<section>
+  <h2>Recommendation</h2>
+  <div class="block recommendation">
+    <p class="level">{{ recommendation_label }}</p>
+    <p>{{ report.recommendation.rationale }}</p>
+  </div>
+</section>
+
+<footer>
+  <ul>
+    {% for link in links %}<li>{% if link.safe %}<a href="{{ link.url }}">{{ link.label }}</a>{% else %}{{ link.label }}: {{ link.url }}{% endif %}</li>{% endfor %}
+  </ul>
+  <p>Generated on {{ generated_on }}{% if synthetic %} from a synthetic example profile{% endif %}.</p>
+</footer>
+</body>
+</html>

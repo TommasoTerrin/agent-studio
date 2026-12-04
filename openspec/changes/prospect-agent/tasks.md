@@ -22,7 +22,7 @@
 
 ## 4. Document rendering
 
-- [ ] 4.1 Build the Jinja2 template and CSS with the frontend-design skill (screen + print styles); unit tests for escaping, determinism, evidence labels and synthetic label; verify tests pass
+- [x] 4.1 Build the Jinja2 template and CSS with the frontend-design skill (screen + print styles); unit tests for escaping, determinism, evidence labels and synthetic label; verify tests pass
 - [ ] 4.2 Visually verify a rendered sample in the browser and its print preview (A4, no awkward splits); save a screenshot under `docs/images/` for the README
 
 ## 5. Real-model verification

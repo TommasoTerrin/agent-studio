@@ -1,0 +1,83 @@
+"""Deterministic HTML rendering of a validated report. The model never emits HTML."""
+
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlparse
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+
+from app.agents.prospect.profile import CandidateProfile, EvidenceIndex
+from app.agents.prospect.schemas import ProspectBrief, ProspectReport
+
+_DIR = Path(__file__).parent / "templates"
+_ENV = Environment(
+    loader=FileSystemLoader(_DIR),
+    autoescape=select_autoescape(["html", "j2"]),
+    undefined=StrictUndefined,
+    keep_trailing_newline=True,
+)
+_CSS = (_DIR / "prospect.css").read_text(encoding="utf-8")
+_SAFE_SCHEMES = {"http", "https", "mailto"}
+_RECOMMENDATION_LABELS = {
+    "strong_fit": "Strong fit",
+    "good_fit": "Good fit",
+    "partial_fit": "Partial fit",
+    "weak_fit": "Weak fit",
+}
+
+
+def render_report(
+    report: ProspectReport,
+    brief: ProspectBrief,
+    profile: CandidateProfile,
+    index: EvidenceIndex,
+    generated_on: date,
+) -> str:
+    """Same inputs always produce byte-identical HTML (the date is an explicit input)."""
+    matches = [
+        {
+            "requirement": m.requirement,
+            "strength": m.strength,
+            "explanation": m.explanation,
+            "evidence": [
+                {"kind": index[i].kind.capitalize(), "label": index[i].label}
+                for i in m.evidence_ids
+                if i in index
+            ],
+        }
+        for m in report.matches
+    ]
+    experiences_by_id = {e.id: e for e in profile.experiences}
+    experiences = [
+        {
+            "role": e.role,
+            "company": e.company,
+            "period": f"{e.start} to {e.end or 'present'}",
+            "summary": e.summary,
+            "highlights": e.highlights,
+        }
+        for i in report.relevant_experience_ids
+        if (e := experiences_by_id.get(i)) is not None
+    ]
+    links = [
+        {
+            "label": link.label,
+            "url": link.url,
+            "safe": urlparse(link.url).scheme.lower() in _SAFE_SCHEMES,
+        }
+        for link in profile.candidate.links
+    ]
+    return _ENV.get_template("prospect.html.j2").render(
+        lang="en",
+        css=_CSS,
+        candidate=profile.candidate,
+        synthetic=profile.metadata.synthetic,
+        company_name=brief.company_name,
+        role_title=brief.role_title,
+        report=report,
+        matches=matches,
+        experiences=experiences,
+        links=links,
+        recommendation_label=_RECOMMENDATION_LABELS[report.recommendation.level],
+        generated_on=generated_on.isoformat(),
+    )
