@@ -15,7 +15,7 @@
 ## 3. Prospect Generator
 
 - [x] 3.1 Implement `ProspectBrief`/`ProspectReport` schemas with validation tests (limits, enums, no score fields); verify tests pass
-- [ ] 3.2 Write `instructions.md` and the agent with the grounding output validator; test with FunctionModel: valid output passes, unknown id triggers retry then success, persistent invalid output → `agent_output_invalid`; verify tests pass
+- [x] 3.2 Write `instructions.md` and the agent with the grounding output validator; test with FunctionModel: valid output passes, unknown id triggers retry then success, persistent invalid output → `agent_output_invalid`; verify tests pass
 - [ ] 3.3 Implement error mapping (timeout, provider error, refusal) with FunctionModel/fault-injection tests; verify each code is produced
 - [ ] 3.4 Implement streaming progress via `run_stream`/`stream_output` and `ctx.emit`; test with a streaming FunctionModel that progress events arrive before completion; verify tests pass
 - [ ] 3.5 Implement `prospect/definition.py` and register it with `credit_cost` from settings; verify `GET /api/v1/agents` lists it
