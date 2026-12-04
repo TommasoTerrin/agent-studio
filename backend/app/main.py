@@ -23,6 +23,7 @@ from app.core.settings import Settings, get_settings
 from app.core.telemetry import configure_telemetry
 from app.db.session import create_engine, create_sessionmaker
 from app.modules.artifacts.storage import LocalArtifactStorage
+from app.modules.runs.executor import RunExecutor
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            await app.state.run_executor.shutdown()
             await app.state.engine.dispose()
 
     app = FastAPI(
@@ -54,8 +56,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ProspectGeneratorAgent(settings, app.state.profile, app.state.evidence_index)
     )
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
-    app.state.artifact_storage = LocalArtifactStorage(settings.artifact_storage_dir)
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
+    app.state.artifact_storage = LocalArtifactStorage(settings.artifact_storage_dir)
+    app.state.run_executor = RunExecutor(
+        app.state.sessionmaker,
+        app.state.agent_registry,
+        app.state.artifact_storage,
+        settings,
+    )
 
     register_error_handlers(app)
     app.add_middleware(CsrfOriginMiddleware, app_base_url=settings.app_base_url)

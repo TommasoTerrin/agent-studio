@@ -12,6 +12,7 @@ from app.agents.registry import AgentRegistry
 from app.api.deps import CurrentUser, SessionDep
 from app.models.chat import Conversation, Message
 from app.modules.conversations.service import ConversationService
+from app.modules.runs.executor import RunExecutor
 from app.modules.runs.schemas import SendMessageIn
 from app.modules.runs.service import RunService
 
@@ -121,6 +122,8 @@ async def send_message(
     registry: AgentRegistry = request.app.state.agent_registry
     started = await RunService(session, registry).start(user, conversation_id, body)
     await session.commit()
+    executor: RunExecutor = request.app.state.run_executor
+    executor.launch(started.run_id)
 
     async def events() -> AsyncIterator[str]:
         message_id = str(uuid.uuid4())

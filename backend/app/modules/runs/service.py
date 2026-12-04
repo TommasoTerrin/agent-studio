@@ -4,20 +4,23 @@ Methods run inside the caller's session; `start` leaves the commit to the caller
 rejected submission (404/409/422/402) never persists anything.
 """
 
+import asyncio
 import uuid
 from dataclasses import dataclass
 from typing import Any
 
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.registry import AgentRegistry
+from app.agents.registry import AgentRegistry, AgentResult
 from app.core.errors import AppError
-from app.models.chat import AgentRun
+from app.models.chat import AgentRun, Artifact
 from app.models.user import User
+from app.modules.artifacts.service import ArtifactService, artifact_filename
+from app.modules.artifacts.storage import ArtifactStorage
 from app.modules.conversations.service import ConversationService
 from app.modules.credits.service import CreditService
 from app.modules.runs.schemas import SendMessageIn
@@ -109,3 +112,82 @@ class RunService:
             conversation, "user", _user_parts(payload, brief_data), run_id=run.id
         )
         return StartedRun(run_id=run.id, conversation_id=conversation.id, agent_id=agent.id)
+
+    # ---- finalisation (own session and transaction per call; the caller commits) ----
+
+    async def complete_success(
+        self, run_id: uuid.UUID, result: AgentResult, storage: ArtifactStorage
+    ) -> Artifact | None:
+        """Mark the run succeeded, store its artifact and append the assistant message.
+
+        Returns None (and writes nothing) when the run is no longer active, e.g. because
+        recovery already failed and refunded it.
+        """
+        run = await self._lock_active(run_id)
+        if run is None:
+            return None
+        artifact = await ArtifactService(self.session, storage).create(
+            user_id=run.user_id,
+            run_id=run.id,
+            data=result.artifact_bytes,
+            mime_type=result.artifact_mime,
+            title=result.artifact_title,
+            filename=artifact_filename(
+                str(run.input.get("role_title", "")), str(run.input.get("company_name", ""))
+            ),
+        )
+        try:
+            run.status = "succeeded"
+            run.output = result.output.model_dump(mode="json")
+            run.model = result.model_name
+            run.usage = dict(result.usage)
+            run.ended_at = func.now()  # pyright: ignore[reportAttributeAccessIssue]
+            parts: list[dict[str, Any]] = []
+            if result.summary:
+                parts.append({"type": "text", "text": result.summary})
+            parts.append({"type": "data-artifact", "data": artifact_part(artifact)})
+            conversations = ConversationService(self.session)
+            conversation = await conversations.get_owned(run.user_id, run.conversation_id)
+            await conversations.append_message(conversation, "assistant", parts, run_id=run.id)
+        except BaseException:
+            await asyncio.to_thread(storage.delete, artifact.storage_key)
+            raise
+        return artifact
+
+    async def fail(self, run_id: uuid.UUID, code: str, message: str) -> bool:
+        """Mark the run failed, refund its debit and append a failure message, exactly once.
+
+        Returns False (and writes nothing) when the run is not active any more, so running the
+        failure path twice (executor + recovery) yields one refund and one message.
+        """
+        run = await self._lock_active(run_id)
+        if run is None:
+            return False
+        run.status = "failed"
+        run.error_code = code
+        run.error_message = message[:500]
+        run.ended_at = func.now()  # pyright: ignore[reportAttributeAccessIssue]
+        await self.session.flush()
+        await CreditService(self.session).refund_run(run.id)
+        conversations = ConversationService(self.session)
+        conversation = await conversations.get_owned(run.user_id, run.conversation_id)
+        text = f"{message} ({code}) Your credit has been refunded."
+        await conversations.append_message(
+            conversation, "assistant", [{"type": "text", "text": text}], run_id=run.id
+        )
+        return True
+
+    async def _lock_active(self, run_id: uuid.UUID) -> AgentRun | None:
+        return (
+            await self.session.execute(
+                select(AgentRun)
+                .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE_STATUSES))
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+
+
+def artifact_part(artifact: Artifact) -> dict[str, Any]:
+    """The `data-artifact` payload shared by the stream and the stored message."""
+    return {"id": str(artifact.id), "title": artifact.title, "mime_type": artifact.mime_type}

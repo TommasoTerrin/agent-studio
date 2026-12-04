@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.credits import CreditTransaction
 from tests.integration.helpers import make_run, register
+from tests.integration.model_helpers import failing_model, use_model
 from tests.integration.runs_helpers import (
     balance,
     messages_of,
@@ -63,8 +64,12 @@ async def test_second_submission_while_active_is_409(
 
 @pytest.mark.parametrize("same_conversation", [True, False])
 async def test_concurrent_double_submit_creates_and_debits_exactly_one_run(
-    app: FastAPI, client: httpx.AsyncClient, same_conversation: bool
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    same_conversation: bool,
 ) -> None:
+    use_model(monkeypatch, failing_model(sleep=30))  # the first run stays active
     await register(client)
     uid = await user_id(client)
     first = await new_conversation(client)

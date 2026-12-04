@@ -9,7 +9,7 @@ from app.agents.prospect.profile import CandidateProfile, EvidenceIndex
 from app.agents.prospect.render import render_report
 from app.agents.prospect.runner import generate_report
 from app.agents.prospect.schemas import ProspectBrief
-from app.agents.registry import AgentResult, AgentRunContext
+from app.agents.registry import AgentEvent, AgentResult, AgentRunContext
 from app.core.settings import Settings
 
 AGENT_ID = "prospect-generator"
@@ -42,6 +42,7 @@ class ProspectGeneratorAgent:
             settings.agent_timeout_seconds,
             ctx.emit,
         )
+        await ctx.emit(AgentEvent("rendering"))
         html = render_report(
             generation.report, brief, self._profile, self._index, datetime.now(UTC).date()
         )
@@ -52,4 +53,5 @@ class ProspectGeneratorAgent:
             artifact_title=f"Prospect - {brief.role_title} at {brief.company_name}",
             model_name=settings.agent_model,
             usage={**generation.usage, "duration_ms": generation.duration_ms},
+            summary=generation.report.opportunity_summary,
         )

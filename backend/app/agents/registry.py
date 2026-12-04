@@ -51,6 +51,8 @@ class AgentResult:
     artifact_title: str
     model_name: str
     usage: dict[str, int] = field(default_factory=dict[str, int])
+    # Plain-text answer shown in the chat next to the artifact card.
+    summary: str = ""
 
 
 @runtime_checkable
