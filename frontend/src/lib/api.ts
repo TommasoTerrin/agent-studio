@@ -14,7 +14,7 @@ type Problem = {
 const MESSAGES: Record<string, string> = {
   email_taken: "An account with this email already exists. Sign in instead.",
   invalid_credentials: "Email or password is incorrect.",
-  forbidden: "This request was blocked. Reload the page and try again.",
+  csrf_failed: "This request was blocked. Reload the page and try again.",
   bad_gateway: "The service is unavailable right now. Try again in a moment.",
 };
 
