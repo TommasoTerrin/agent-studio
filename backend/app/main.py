@@ -6,12 +6,23 @@ from fastapi import APIRouter, FastAPI
 from app.agents.prospect.definition import ProspectGeneratorAgent
 from app.agents.prospect.profile import EvidenceIndex, load_profile
 from app.agents.registry import AgentRegistry
-from app.api.v1 import admin, agents, auth, conversations, credits, health, profile, system
+from app.api.v1 import (
+    admin,
+    agents,
+    artifacts,
+    auth,
+    conversations,
+    credits,
+    health,
+    profile,
+    system,
+)
 from app.core.csrf import CsrfOriginMiddleware
 from app.core.errors import register_error_handlers
 from app.core.settings import Settings, get_settings
 from app.core.telemetry import configure_telemetry
 from app.db.session import create_engine, create_sessionmaker
+from app.modules.artifacts.storage import LocalArtifactStorage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -43,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ProspectGeneratorAgent(settings, app.state.profile, app.state.evidence_index)
     )
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
+    app.state.artifact_storage = LocalArtifactStorage(settings.artifact_storage_dir)
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
 
     register_error_handlers(app)
@@ -58,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(profile.router)
     api_v1.include_router(agents.router)
     api_v1.include_router(conversations.router)
+    api_v1.include_router(artifacts.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
     app.include_router(api_v1)

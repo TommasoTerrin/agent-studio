@@ -3,6 +3,7 @@
 The schema must already be migrated (`alembic upgrade head`)."""
 
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import httpx
 import pytest
@@ -18,8 +19,13 @@ PASSWORD = "correct-horse-battery"
 
 
 @pytest.fixture
-def db_settings() -> Settings:
-    return Settings(_env_file=None, environment="test", agent_model="test")  # pyright: ignore[reportCallIssue]
+def db_settings(tmp_path: Path) -> Settings:
+    return Settings(  # pyright: ignore[reportCallIssue]
+        _env_file=None,  # pyright: ignore[reportCallIssue]
+        environment="test",
+        agent_model="test",
+        artifact_storage_dir=str(tmp_path / "artifacts"),
+    )
 
 
 @pytest.fixture
