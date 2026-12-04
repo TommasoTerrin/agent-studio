@@ -76,3 +76,12 @@ async def test_test_model_makes_no_network_calls(settings: Settings) -> None:
     agent = Agent(model, output_type=NativeOutput(ProspectReport))
     result = await agent.run(build_user_prompt(brief("x" * 60), profile))
     assert result.output.recommendation.level == "weak_fit"
+
+
+def test_blank_api_key_counts_as_missing(settings: Settings) -> None:
+    s = settings.model_copy(
+        update={"agent_model": "anthropic:claude-opus-5-5", "anthropic_api_key": SecretStr("")}
+    )
+    with pytest.raises(AgentExecutionError) as exc:
+        build_model(s)
+    assert exc.value.code == "agent_not_configured"

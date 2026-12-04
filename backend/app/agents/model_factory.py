@@ -72,7 +72,7 @@ def build_model(
         return _test_model(profile), None
     provider, _, model_id = name.partition(":")
     if provider == "anthropic" and model_id:
-        if settings.anthropic_api_key is None:
+        if settings.anthropic_api_key is None or not settings.anthropic_api_key.get_secret_value():
             raise AgentExecutionError(
                 "agent_not_configured", "ANTHROPIC_API_KEY is not set for a real model run."
             )
