@@ -23,7 +23,7 @@ from app.core.settings import Settings
 from app.models.chat import AgentRun
 from app.modules.artifacts.storage import ArtifactStorage
 from app.modules.runs.channel import RunChannel
-from app.modules.runs.service import RunService, artifact_part
+from app.modules.runs.service import INTERRUPTED_CODE, RunService, artifact_part
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +81,7 @@ class RunExecutor:
             except asyncio.CancelledError:
                 await asyncio.shield(
                     self._fail(
-                        run_id, channel, "run_interrupted", "The run was interrupted by a shutdown."
+                        run_id, channel, INTERRUPTED_CODE, "The run was interrupted by a shutdown."
                     )
                 )
                 raise

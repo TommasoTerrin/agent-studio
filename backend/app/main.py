@@ -24,6 +24,7 @@ from app.core.telemetry import configure_telemetry
 from app.db.session import create_engine, create_sessionmaker
 from app.modules.artifacts.storage import LocalArtifactStorage
 from app.modules.runs.executor import RunExecutor
+from app.modules.runs.service import RunService
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,6 +33,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        async with app.state.sessionmaker() as session:
+            await RunService(session, app.state.agent_registry).recover_interrupted()
         try:
             yield
         finally:

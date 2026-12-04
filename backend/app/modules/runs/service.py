@@ -27,6 +27,7 @@ from app.modules.runs.schemas import SendMessageIn
 
 ACTIVE_STATUSES = ("pending", "running")
 ACTIVE_RUN_INDEX = "ux_agent_runs_active_user"
+INTERRUPTED_CODE = "run_interrupted"
 _MAX_TEXT = 2000
 
 
@@ -176,6 +177,27 @@ class RunService:
             conversation, "assistant", [{"type": "text", "text": text}], run_id=run.id
         )
         return True
+
+    async def recover_interrupted(self) -> int:
+        """Fail and refund every run left active by a crash; returns how many were recovered.
+
+        Commits after each run so one bad row cannot undo the others; safe to run repeatedly.
+        """
+        run_ids = list(
+            (
+                await self.session.execute(
+                    select(AgentRun.id).where(AgentRun.status.in_(ACTIVE_STATUSES))
+                )
+            ).scalars()
+        )
+        recovered = 0
+        for run_id in run_ids:
+            if await self.fail(
+                run_id, INTERRUPTED_CODE, "The run was interrupted by a server restart."
+            ):
+                recovered += 1
+            await self.session.commit()
+        return recovered
 
     async def _lock_active(self, run_id: uuid.UUID) -> AgentRun | None:
         return (
