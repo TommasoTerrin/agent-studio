@@ -27,7 +27,7 @@
 
 ## 5. Real-model verification
 
-- [ ] 5.1 Implement the developer CLI; ask the user to fill `ANTHROPIC_API_KEY` in `.env` if missing (never read `.env`), then run one real generation with an example brief from `backend/evals/` or `docs/examples/`; verify the report is grounded (validator passed) and record model, tokens and latency in the PR description
+- [x] 5.1 Implement the developer CLI; ask the user to fill `ANTHROPIC_API_KEY` in `.env` if missing (never read `.env`), then run one real generation with an example brief from `backend/evals/` or `docs/examples/`; verify the report is grounded (validator passed) and record model, tokens and latency in the PR description
 
 ## 6. Delivery
 
