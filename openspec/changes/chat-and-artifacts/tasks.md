@@ -6,7 +6,7 @@
 
 ## 2. Conversations backend (TDD)
 
-- [ ] 2.1 Implement `ConversationService` and endpoints (create, list, get with messages) with integration tests for ownership (404), ordering, pagination and title rules; verify tests pass
+- [x] 2.1 Implement `ConversationService` and endpoints (create, list, get with messages) with integration tests for ownership (404), ordering, pagination and title rules; verify tests pass
 
 ## 3. Artifacts backend (TDD)
 
