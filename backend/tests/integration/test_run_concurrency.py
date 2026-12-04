@@ -1,4 +1,5 @@
 import asyncio
+import json
 import uuid
 
 import httpx
@@ -9,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.credits import CreditTransaction
 from tests.integration.helpers import make_run, register
-from tests.integration.model_helpers import failing_model, use_model
+from tests.integration.model_helpers import gated_success_model, use_model
 from tests.integration.runs_helpers import (
     balance,
     messages_of,
@@ -17,6 +18,7 @@ from tests.integration.runs_helpers import (
     post_brief,
     runs_of,
 )
+from tests.integration.stream_helpers import open_stream
 
 pytestmark = pytest.mark.integration
 
@@ -69,15 +71,21 @@ async def test_concurrent_double_submit_creates_and_debits_exactly_one_run(
     monkeypatch: pytest.MonkeyPatch,
     same_conversation: bool,
 ) -> None:
-    use_model(monkeypatch, failing_model(sleep=30))  # the first run stays active
+    gate = asyncio.Event()
+    use_model(monkeypatch, gated_success_model(gate))  # the winning run stays active
     await register(client)
     uid = await user_id(client)
     first = await new_conversation(client)
     second = first if same_conversation else await new_conversation(client)
-    responses = await asyncio.gather(post_brief(client, first), post_brief(client, second))
-    assert sorted(r.status_code for r in responses) == [200, 409]
-    loser = next(r for r in responses if r.status_code == 409)
-    assert loser.json()["code"] == "run_in_progress"
+    streams = await asyncio.gather(
+        open_stream(app, client, first), open_stream(app, client, second)
+    )
+    assert sorted(s.status for s in streams) == [200, 409]
+    loser = next(s for s in streams if s.status == 409)
+    assert json.loads(await loser.read_text())["code"] == "run_in_progress"
+    gate.set()
+    await next(s for s in streams if s.status == 200).read_all()
+    await app.state.run_executor.wait_idle()
     all_runs = [*await runs_of(app, first)]
     if not same_conversation:
         all_runs += await runs_of(app, second)
