@@ -1,6 +1,4 @@
-import json
 import uuid
-from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -15,6 +13,7 @@ from app.modules.conversations.service import ConversationService
 from app.modules.runs.executor import RunExecutor
 from app.modules.runs.schemas import SendMessageIn
 from app.modules.runs.service import RunService
+from app.modules.runs.stream import STREAM_HEADERS, sse_stream
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -104,13 +103,6 @@ async def get_conversation(
     )
 
 
-STREAM_HEADERS = {
-    "Cache-Control": "no-cache, no-transform",
-    "X-Accel-Buffering": "no",
-    "x-vercel-ai-ui-message-stream": "v1",
-}
-
-
 @router.post("/{conversation_id}/messages")
 async def send_message(
     conversation_id: uuid.UUID,
@@ -123,16 +115,9 @@ async def send_message(
     started = await RunService(session, registry).start(user, conversation_id, body)
     await session.commit()
     executor: RunExecutor = request.app.state.run_executor
-    executor.launch(started.run_id)
-
-    async def events() -> AsyncIterator[str]:
-        message_id = str(uuid.uuid4())
-        for chunk in (
-            {"type": "start", "messageId": message_id},
-            {"type": "data-run", "data": {"run_id": str(started.run_id), "status": "running"}},
-            {"type": "finish"},
-        ):
-            yield f"data: {json.dumps(chunk)}\n\n"
-        yield "data: [DONE]\n\n"
-
-    return StreamingResponse(events(), media_type="text/event-stream", headers=STREAM_HEADERS)
+    channel = executor.launch(started.run_id)
+    return StreamingResponse(
+        sse_stream(channel, str(started.run_id), str(uuid.uuid4())),
+        media_type="text/event-stream",
+        headers=STREAM_HEADERS,
+    )
