@@ -1,4 +1,10 @@
-export default function Home() {
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { buttonVariants } from "@/components/ui/button";
+import { getSession } from "@/lib/session";
+
+export default async function Home() {
+  if (await getSession()) redirect("/studio");
   return (
     <section className="max-w-3xl">
       <h1 className="text-5xl leading-[1.05] sm:text-7xl">
@@ -8,9 +14,12 @@ export default function Home() {
         Prospect Generator compares a company and job description with a structured candidate
         profile, and writes a printable report where every claim traces back to that profile.
       </p>
-      <p className="mt-10 border-t border-border pt-5 text-sm text-muted-foreground">
-        Sign-in and credits are not available yet.
-      </p>
+      <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-border pt-6">
+        <Link href="/sign-up" className={buttonVariants({ size: "lg" }) + " px-4 no-underline"}>
+          Create account
+        </Link>
+        <p className="text-sm text-muted-foreground">New accounts start with 10 credits.</p>
+      </div>
     </section>
   );
 }
