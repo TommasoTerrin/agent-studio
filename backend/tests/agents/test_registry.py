@@ -63,3 +63,31 @@ async def test_listing_includes_registered_agents_without_other_changes(
     by_id = {a["id"]: a for a in response.json()}
     assert by_id["echo"]["credit_cost"] == 7
     assert by_id["echo"]["input_schema"]["properties"]["text"]["type"] == "string"
+
+
+async def test_prospect_generator_is_listed_with_configured_cost(settings: Settings) -> None:
+    s = settings.model_copy(update={"credits_prospect_run_cost": 3})
+    app = create_app(s)
+    app.dependency_overrides[get_current_user] = lambda: object()
+    async with client(app) as c:
+        response = await c.get("/api/v1/agents")
+    by_id = {a["id"]: a for a in response.json()}
+    assert by_id["prospect-generator"]["credit_cost"] == 3
+    assert "job_description" in by_id["prospect-generator"]["input_schema"]["properties"]
+
+
+async def test_prospect_generator_executes_offline(settings: Settings) -> None:
+    from app.agents.prospect.schemas import ProspectBrief
+
+    app = create_app(settings)
+    agent = app.state.agent_registry.get("prospect-generator")
+    brief = ProspectBrief(
+        company_name="Acme",
+        role_title="Backend Engineer",
+        job_description="We need a backend engineer with Python and PostgreSQL experience.",
+    )
+    result = await agent.execute(brief, AgentRunContext(run_id="r1", settings=settings))
+    assert result.artifact_mime == "text/html"
+    assert b"Acme" in result.artifact_bytes
+    assert result.model_name == "test"
+    assert "duration_ms" in result.usage
