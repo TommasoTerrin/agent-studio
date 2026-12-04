@@ -126,6 +126,14 @@
   }
 }
 
+/* The chat workspace fills the viewport between header and bottom edge and scrolls inside. */
+body:has([data-workspace]) {
+  height: 100dvh;
+}
+body:has([data-workspace]) > footer {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -41,7 +41,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <SiteHeader />
-        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-5 py-12 sm:px-8 sm:py-20">
+        {/* The chat workspace (data-workspace) uses the full width; other pages stay centred. */}
+        <main
+          id="main"
+          className="mx-auto w-full max-w-5xl flex-1 px-5 py-12 has-[[data-workspace]]:flex has-[[data-workspace]]:min-h-0 has-[[data-workspace]]:max-w-none has-[[data-workspace]]:flex-col has-[[data-workspace]]:p-0 sm:px-8 sm:py-20"
+        >
           {children}
         </main>
         <SiteFooter />
