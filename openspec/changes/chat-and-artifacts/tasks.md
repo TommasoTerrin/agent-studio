@@ -30,7 +30,7 @@
 
 ## 6. Chat workspace UI
 
-- [ ] 6.1 Add `ai@7`/`@ai-sdk/react@4`, `streamdown`; port selected vercel/chatbot components with attribution (`THIRD_PARTY_NOTICES.md`); verify lint/typecheck/build pass
+- [x] 6.1 Add `ai@7`/`@ai-sdk/react@4`, `streamdown`; port selected vercel/chatbot components with attribution (`THIRD_PARTY_NOTICES.md`); verify lint/typecheck/build pass
 - [ ] 6.2 Build the sidebar with conversation history and "New prospect"; verify navigation between conversations with persisted messages
 - [ ] 6.3 Build the brief composer (validation, cost and balance display, prefill from previous brief) and wire `useChat` with the custom request body; verify a run streams in the browser using `AGENT_MODEL=test`
 - [ ] 6.4 Render assistant messages with status phases, streamed text and artifact cards; handle 402/409/422/failure states with clear copy; refresh balance after runs; verify each state manually
