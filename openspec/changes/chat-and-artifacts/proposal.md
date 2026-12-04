@@ -33,11 +33,12 @@ Depends on: `identity-and-credits`, `prospect-agent`.
 - `chat-workspace`: the browser experience of running the agent and using its documents.
 
 ### Modified Capabilities
-(none)
+- `prospect-document`: the document's root `lang` follows a new `language` field of the report.
 
 ## Impact
 
-New tables `conversations`, `messages`, `agent_runs`, `artifacts` and FK
+`ProspectReport` gains a `language` field (`backend/app/agents/prospect/schemas.py`) and the renderer
+sets `<html lang>` from it. New tables `conversations`, `messages`, `agent_runs`, `artifacts` and FK
 `credit_transactions.run_id → agent_runs.id`; new endpoints under `/api/v1/conversations`,
 `/api/v1/runs`, `/api/v1/artifacts`; frontend deps `ai`, `@ai-sdk/react`; components adapted from
 vercel/chatbot (Apache-2.0) and shadcn AI Elements patterns.
