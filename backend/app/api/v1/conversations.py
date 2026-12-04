@@ -1,14 +1,19 @@
+import json
 import uuid
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.agents.registry import AgentRegistry
 from app.api.deps import CurrentUser, SessionDep
 from app.models.chat import Conversation, Message
 from app.modules.conversations.service import ConversationService
+from app.modules.runs.schemas import SendMessageIn
+from app.modules.runs.service import RunService
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -96,3 +101,35 @@ async def get_conversation(
         **ConversationOut.of(conversation).model_dump(),
         messages=[MessageOut.of(m) for m in messages],
     )
+
+
+STREAM_HEADERS = {
+    "Cache-Control": "no-cache, no-transform",
+    "X-Accel-Buffering": "no",
+    "x-vercel-ai-ui-message-stream": "v1",
+}
+
+
+@router.post("/{conversation_id}/messages")
+async def send_message(
+    conversation_id: uuid.UUID,
+    body: SendMessageIn,
+    request: Request,
+    user: CurrentUser,
+    session: SessionDep,
+) -> StreamingResponse:
+    registry: AgentRegistry = request.app.state.agent_registry
+    started = await RunService(session, registry).start(user, conversation_id, body)
+    await session.commit()
+
+    async def events() -> AsyncIterator[str]:
+        message_id = str(uuid.uuid4())
+        for chunk in (
+            {"type": "start", "messageId": message_id},
+            {"type": "data-run", "data": {"run_id": str(started.run_id), "status": "running"}},
+            {"type": "finish"},
+        ):
+            yield f"data: {json.dumps(chunk)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers=STREAM_HEADERS)

@@ -15,7 +15,7 @@
 
 ## 4. Run lifecycle (TDD)
 
-- [ ] 4.1 Implement `RunService.start` (single transaction: validate, user message, run, debit, title) with tests for accepted run (200 stream), 402, 404, 422 and nothing persisted on failure; verify tests pass
+- [x] 4.1 Implement `RunService.start` (single transaction: validate, user message, run, debit, title) with tests for accepted run (200 stream), 402, 404, 422 and nothing persisted on failure; verify tests pass
 - [ ] 4.2 Implement the one-active-run rule (409 `run_in_progress`) with a concurrent double-submit test; verify exactly one debit
 - [ ] 4.3 Implement `RunExecutor` with channels and finalisation (success persistence; failure + refund) using the `test` model and a failing FunctionModel; verify success and each failure code leave consistent run, ledger, artifact and messages
 - [ ] 4.4 Add `language` (short BCP 47 code) to `ProspectReport` and use it for `<html lang>` in the renderer with an `en` fallback; tests for `it`, `en` and an invalid code; verify tests pass
