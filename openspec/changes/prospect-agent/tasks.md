@@ -9,7 +9,7 @@
 
 ## 2. Agent platform pieces
 
-- [ ] 2.1 Implement `registry.py` (contract, registry, `AgentNotFound`) and `GET /api/v1/agents` with tests including a test-only extra agent; verify tests pass
+- [x] 2.1 Implement `registry.py` (contract, registry, `AgentNotFound`) and `GET /api/v1/agents` with tests including a test-only extra agent; verify tests pass
 - [ ] 2.2 Implement `model_factory.py` (anthropic with effort settings, `test` deterministic FunctionModel, passthrough) with unit tests that never touch the network (`ALLOW_MODEL_REQUESTS=False`); verify tests pass
 
 ## 3. Prospect Generator

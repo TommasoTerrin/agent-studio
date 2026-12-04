@@ -1,0 +1,65 @@
+import httpx
+import pytest
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+from app.agents.registry import AgentNotFound, AgentRegistry, AgentResult, AgentRunContext
+from app.api.deps import get_current_user
+from app.core.settings import Settings
+from app.main import create_app
+
+pytestmark = pytest.mark.unit
+
+
+class EchoInput(BaseModel):
+    text: str
+
+
+class EchoAgent:
+    id = "echo"
+    name = "Echo"
+    description = "Echoes text."
+    credit_cost = 7
+    input_model = EchoInput
+
+    async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        assert isinstance(input, EchoInput)
+        return AgentResult(input, input.text.encode(), "text/plain", "Echo", "none")
+
+
+def client(app: FastAPI) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+
+def test_registry_get_unknown_raises_agent_not_found() -> None:
+    with pytest.raises(AgentNotFound) as exc:
+        AgentRegistry().get("does-not-exist")
+    assert exc.value.code == "agent_not_found"
+    assert exc.value.status == 404
+
+
+def test_registry_rejects_duplicate_ids() -> None:
+    registry = AgentRegistry()
+    registry.register(EchoAgent())
+    with pytest.raises(ValueError, match="echo"):
+        registry.register(EchoAgent())
+
+
+async def test_anonymous_listing_is_401(settings: Settings) -> None:
+    async with client(create_app(settings)) as c:
+        response = await c.get("/api/v1/agents")
+    assert response.status_code == 401
+
+
+async def test_listing_includes_registered_agents_without_other_changes(
+    settings: Settings,
+) -> None:
+    app = create_app(settings)
+    app.dependency_overrides[get_current_user] = lambda: object()
+    app.state.agent_registry.register(EchoAgent())
+    async with client(app) as c:
+        response = await c.get("/api/v1/agents")
+    assert response.status_code == 200
+    by_id = {a["id"]: a for a in response.json()}
+    assert by_id["echo"]["credit_cost"] == 7
+    assert by_id["echo"]["input_schema"]["properties"]["text"]["type"] == "string"
