@@ -10,7 +10,7 @@
 
 ## 3. Artifacts backend (TDD)
 
-- [ ] 3.1 Implement `ArtifactStorage` protocol and `LocalArtifactStorage` (atomic writes, containment check) with unit tests including traversal attempts; verify tests pass
+- [x] 3.1 Implement `ArtifactStorage` protocol and `LocalArtifactStorage` (atomic writes, containment check) with unit tests including traversal attempts; verify tests pass
 - [ ] 3.2 Implement artifact metadata/content/download endpoints with tests for headers (CSP, nosniff, disposition, filename sanitising) and ownership; verify tests pass
 
 ## 4. Run lifecycle (TDD)
