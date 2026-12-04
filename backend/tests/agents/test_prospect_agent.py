@@ -1,7 +1,9 @@
+import asyncio
 from typing import Any
 
 import pytest
 from pydantic_ai import ModelResponse, TextPart
+from pydantic_ai.exceptions import ContentFilterError, ModelAPIError, ModelHTTPError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
@@ -90,3 +92,34 @@ def test_instructions_state_grounding_and_injection_rules() -> None:
     assert "untrusted" in INSTRUCTIONS
     assert "<opportunity>" in INSTRUCTIONS
     assert "GAP" in INSTRUCTIONS
+
+
+def raising(exc: Exception) -> FunctionModel:
+    def respond(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        raise exc
+
+    return FunctionModel(respond)
+
+
+@pytest.mark.parametrize(
+    ("exc", "code"),
+    [
+        (ModelHTTPError(503, "claude"), "agent_provider_error"),
+        (ModelAPIError("claude", "boom"), "agent_provider_error"),
+        (ContentFilterError("refused"), "agent_refused"),
+    ],
+)
+async def test_provider_failures_map_to_distinct_codes(exc: Exception, code: str) -> None:
+    with pytest.raises(AgentExecutionError) as caught:
+        await run(raising(exc))
+    assert caught.value.code == code
+
+
+async def test_timeout_maps_to_agent_timeout() -> None:
+    async def slow(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        await asyncio.sleep(5)
+        return ModelResponse(parts=[TextPart(report_json("exp-1"))])
+
+    with pytest.raises(AgentExecutionError) as caught:
+        await generate_report(BRIEF, PROFILE, INDEX, FunctionModel(slow), None, 0.05)
+    assert caught.value.code == "agent_timeout"

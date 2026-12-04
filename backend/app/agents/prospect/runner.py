@@ -5,6 +5,7 @@ import time
 from dataclasses import dataclass
 
 from pydantic_ai import UnexpectedModelBehavior
+from pydantic_ai.exceptions import ContentFilterError, ModelAPIError, UsageLimitExceeded
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import UsageLimits
@@ -44,7 +45,15 @@ async def generate_report(
                 deps=ProspectDeps(index=index),
                 usage_limits=UsageLimits(request_limit=REQUEST_LIMIT),
             )
-    except UnexpectedModelBehavior as exc:
+    except TimeoutError as exc:
+        raise AgentExecutionError("agent_timeout", "The generation timed out.") from exc
+    except ContentFilterError as exc:
+        raise AgentExecutionError("agent_refused", "The model refused the request.") from exc
+    except ModelAPIError as exc:
+        raise AgentExecutionError(
+            "agent_provider_error", "The model provider returned an error."
+        ) from exc
+    except (UnexpectedModelBehavior, UsageLimitExceeded) as exc:
         raise AgentExecutionError(
             "agent_output_invalid", "The model did not produce a valid grounded report."
         ) from exc
