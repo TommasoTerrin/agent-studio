@@ -1,0 +1,101 @@
+from pathlib import Path
+
+import pytest
+
+from app.agents.prospect.profile import (
+    CandidateProfile,
+    EvidenceIndex,
+    ProfileError,
+    load_profile,
+)
+
+VALID = """
+metadata: {synthetic: true}
+candidate:
+  name: Alex Example (synthetic)
+  headline: Backend engineer
+  location: Remote
+  summary: Builds things.
+  links: [{label: Site, url: "https://example.com"}]
+skills:
+  - {name: Python, evidence: [exp-1, ach-1]}
+experiences:
+  - {id: exp-1, company: Acme, role: Engineer, start: "2020-01", end: "2023-01", summary: Did work.}
+projects:
+  - {id: proj-1, name: Tool, description: A tool.}
+achievements:
+  - {id: ach-1, text: Cut latency, experience_id: exp-1}
+education:
+  - {id: edu-1, institution: Uni, degree: BSc}
+certifications:
+  - {id: cert-1, name: Cert, issuer: Org}
+"""
+
+
+def write(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "profile.yaml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_valid_profile_loads_and_index_resolves_every_id(tmp_path: Path) -> None:
+    profile = load_profile(write(tmp_path, VALID))
+    assert isinstance(profile, CandidateProfile)
+    assert profile.metadata.synthetic is True
+    index = EvidenceIndex.from_profile(profile)
+    for item_id, kind in [
+        ("exp-1", "experience"),
+        ("proj-1", "project"),
+        ("ach-1", "achievement"),
+        ("edu-1", "education"),
+        ("cert-1", "certification"),
+    ]:
+        assert index[item_id].kind == kind
+        assert index[item_id].label
+    assert index["ach-1"].label == "Cut latency"
+    assert "exp-999" not in index
+
+
+def test_dangling_evidence_reference_names_the_id(tmp_path: Path) -> None:
+    text = VALID.replace("[exp-1, ach-1]", "[exp-999]")
+    with pytest.raises(ProfileError, match="exp-999"):
+        load_profile(write(tmp_path, text))
+
+
+def test_dangling_achievement_experience_names_the_id(tmp_path: Path) -> None:
+    text = VALID.replace("experience_id: exp-1", "experience_id: exp-404")
+    with pytest.raises(ProfileError, match="exp-404"):
+        load_profile(write(tmp_path, text))
+
+
+def test_duplicate_id_names_the_id(tmp_path: Path) -> None:
+    text = VALID.replace("achievements:\n", "achievements:\n  - {id: ach-1, text: Other}\n")
+    with pytest.raises(ProfileError, match="ach-1"):
+        load_profile(write(tmp_path, text))
+
+
+def test_id_shared_across_kinds_is_duplicate(tmp_path: Path) -> None:
+    text = VALID.replace("id: proj-1", "id: exp-1")
+    with pytest.raises(ProfileError, match="exp-1"):
+        load_profile(write(tmp_path, text))
+
+
+def test_missing_file(tmp_path: Path) -> None:
+    with pytest.raises(ProfileError, match="not found"):
+        load_profile(tmp_path / "nope.yaml")
+
+
+def test_invalid_yaml(tmp_path: Path) -> None:
+    with pytest.raises(ProfileError, match="YAML"):
+        load_profile(write(tmp_path, "a: [unclosed"))
+
+
+def test_schema_violation_names_the_field(tmp_path: Path) -> None:
+    text = VALID.replace("name: Alex Example (synthetic)\n", "")
+    with pytest.raises(ProfileError, match="candidate"):
+        load_profile(write(tmp_path, text))
+
+
+def test_non_mapping_document(tmp_path: Path) -> None:
+    with pytest.raises(ProfileError):
+        load_profile(write(tmp_path, "- a\n- b\n"))
