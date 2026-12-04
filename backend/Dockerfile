@@ -8,6 +8,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY alembic.ini entrypoint.sh ./
 COPY alembic ./alembic
 COPY app ./app
+COPY profiles ./profiles
 
 FROM python:3.13-slim
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

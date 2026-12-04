@@ -1,0 +1,56 @@
+# Candidate profile template.
+# Copy to `profiles/<name>.private.yaml` (gitignored) and point CANDIDATE_PROFILE_PATH at it.
+# The backend refuses to start on schema errors, duplicate ids, or dangling evidence references.
+# Every id must be unique across experiences, projects, achievements, education, certifications.
+# Only write true statements: every claim in a generated document traces back to this file.
+
+metadata:
+  synthetic: false # true only for fictional example profiles (documents then say "fictional")
+  version: 1
+
+candidate:
+  name: Your Name
+  headline: One line describing what you do
+  location: City, Country
+  summary: Two or three sentences about your background.
+  links: # shown in the public card and in the document footer
+    - label: Website
+      url: https://example.com
+
+skills:
+  - name: Python
+    level: advanced # free text, optional
+    evidence: [exp-1] # ids of experiences/projects/achievements/... that prove this skill
+
+experiences:
+  - id: exp-1
+    company: Company
+    role: Role title
+    start: "2020-01"
+    end: "2023-06" # omit for a current role
+    summary: What you did, in one or two sentences.
+    highlights:
+      - A concrete responsibility or result.
+
+projects:
+  - id: proj-1
+    name: Project name
+    description: What it is and what you built.
+    url: https://example.com/project # optional
+
+achievements:
+  - id: ach-1
+    text: A concrete, verifiable result (with numbers when true).
+    experience_id: exp-1 # optional, must exist
+
+education:
+  - id: edu-1
+    institution: University
+    degree: Degree
+    period: "2012-2015"
+
+certifications:
+  - id: cert-1
+    name: Certification name
+    issuer: Issuer
+    year: "2022"

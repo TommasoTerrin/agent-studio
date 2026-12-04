@@ -1,0 +1,32 @@
+from typing import Any
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from app.agents.registry import AgentRegistry
+from app.api.deps import CurrentUser
+
+router = APIRouter(prefix="/agents", tags=["agents"])
+
+
+class AgentInfo(BaseModel):
+    id: str
+    name: str
+    description: str
+    credit_cost: int
+    input_schema: dict[str, Any]
+
+
+@router.get("")
+async def list_agents(request: Request, _user: CurrentUser) -> list[AgentInfo]:
+    registry: AgentRegistry = request.app.state.agent_registry
+    return [
+        AgentInfo(
+            id=a.id,
+            name=a.name,
+            description=a.description,
+            credit_cost=a.credit_cost,
+            input_schema=a.input_model.model_json_schema(),
+        )
+        for a in registry.all()
+    ]

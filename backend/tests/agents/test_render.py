@@ -1,0 +1,115 @@
+import re
+from datetime import date
+
+import pytest
+
+from app.agents.prospect.profile import EvidenceIndex, load_profile
+from app.agents.prospect.render import render_report
+from app.agents.prospect.schemas import ProspectBrief, ProspectReport
+
+pytestmark = pytest.mark.unit
+
+PROFILE = load_profile("profiles/example.synthetic.yaml")
+INDEX = EvidenceIndex.from_profile(PROFILE)
+DAY = date(2026, 1, 15)
+BRIEF = ProspectBrief(
+    company_name="Acme",
+    role_title="Backend Engineer",
+    job_description="We need a backend engineer with Python and PostgreSQL experience.",
+)
+
+
+def make_report(**over: object) -> ProspectReport:
+    data: dict[str, object] = {
+        "opportunity_summary": "A backend platform role.",
+        "candidate_headline": "Backend and AI engineer",
+        "matches": [
+            {
+                "requirement": "Python",
+                "strength": "strong",
+                "explanation": "Deep Python experience.",
+                "evidence_ids": ["ach-1", "exp-2"],
+            }
+        ],
+        "gaps": [{"requirement": "Rust", "explanation": "None.", "mitigation": "Learns fast."}],
+        "relevant_experience_ids": ["exp-2"],
+        "value_proposition": ["Reliable services"],
+        "introduction": "Hello Acme.",
+        "recommendation": {"level": "good_fit", "rationale": "Mostly aligned."},
+    }
+    return ProspectReport.model_validate(data | over)
+
+
+def render(report: ProspectReport | None = None, brief: ProspectBrief = BRIEF) -> str:
+    return render_report(report or make_report(), brief, PROFILE, INDEX, DAY)
+
+
+def test_rendering_is_deterministic() -> None:
+    assert render() == render()
+
+
+def test_sections_appear_in_order() -> None:
+    html = render()
+    headings = re.findall(r"<h2>(.*?)</h2>", html)
+    assert headings == [
+        "Candidate summary",
+        "Opportunity context",
+        "Requirement matching",
+        "Relevant experience",
+        "Gaps and limitations",
+        "Value proposition",
+        "Professional introduction",
+        "Recommendation",
+    ]
+    assert html.index("<header") < html.index("Candidate summary") < html.index("<footer")
+
+
+def test_evidence_is_shown_by_label_not_only_id() -> None:
+    html = render()
+    assert INDEX["ach-1"].label in html
+    assert "ach-1" not in html
+
+
+def test_synthetic_profile_is_labelled_fictional() -> None:
+    html = render()
+    assert "fictional" in html
+    assert DAY.isoformat() in html
+
+
+def test_markup_in_company_name_is_escaped() -> None:
+    brief = BRIEF.model_copy(update={"company_name": "<script>alert(1)</script>"})
+    html = render(brief=brief)
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    assert "<script" not in html.lower()
+
+
+def test_markup_in_report_text_is_escaped() -> None:
+    html = render(make_report(introduction='<img src=x onerror="alert(1)">'))
+    assert "<img" not in html
+    assert "&lt;img" in html
+
+
+def test_document_is_self_contained() -> None:
+    html = render().lower()
+    assert "<script" not in html
+    assert not re.search(r"\son[a-z]+\s*=", html)
+    assert "<link" not in html
+    assert "@import" not in html
+    assert "url(" not in html
+    assert "<style>" in html
+
+
+def test_print_styles_are_present() -> None:
+    html = render()
+    assert "@page { size: A4;" in html
+    assert "print-color-adjust: exact" in html
+    assert "break-inside: avoid" in html
+    assert ".no-print { display: none; }" in html
+
+
+def test_unsafe_link_schemes_are_not_rendered_as_links() -> None:
+    profile = PROFILE.model_copy(deep=True)
+    profile.candidate.links[0].url = "javascript:alert(1)"
+    html = render_report(make_report(), BRIEF, profile, INDEX, DAY)
+    assert 'href="javascript:' not in html
+    assert "javascript:alert(1)" in html  # shown as inert text

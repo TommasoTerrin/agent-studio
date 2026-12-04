@@ -3,7 +3,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from app.api.v1 import admin, auth, credits, health, system
+from app.agents.prospect.definition import ProspectGeneratorAgent
+from app.agents.prospect.profile import EvidenceIndex, load_profile
+from app.agents.registry import AgentRegistry
+from app.api.v1 import admin, agents, auth, credits, health, profile, system
 from app.core.csrf import CsrfOriginMiddleware
 from app.core.errors import register_error_handlers
 from app.core.settings import Settings, get_settings
@@ -32,6 +35,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redirect_slashes=False,
     )
     app.state.settings = settings
+    # Fail fast: a missing or invalid candidate profile stops startup with a clear message.
+    app.state.profile = load_profile(settings.candidate_profile_path)
+    app.state.evidence_index = EvidenceIndex.from_profile(app.state.profile)
+    app.state.agent_registry = AgentRegistry()
+    app.state.agent_registry.register(
+        ProspectGeneratorAgent(settings, app.state.profile, app.state.evidence_index)
+    )
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
 
@@ -45,6 +55,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(auth.router)
     api_v1.include_router(admin.router)
     api_v1.include_router(credits.router)
+    api_v1.include_router(profile.router)
+    api_v1.include_router(agents.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
     app.include_router(api_v1)
