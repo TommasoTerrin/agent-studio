@@ -122,7 +122,18 @@ All configuration variables are documented in [`.env.example`](.env.example).
 2. Fill in experiences, projects, achievements and evidence; give each item a stable id.
 3. Set `CANDIDATE_PROFILE_PATH=profiles/<your-name>.private.yaml` in `.env` and restart.
 
-The backend validates the profile at startup and refuses to start on dangling references.
+The backend validates the profile at startup and refuses to start on dangling references
+(missing file, invalid YAML, duplicate ids, a skill citing an id that does not exist). To try it without a
+real model, from `backend/`:
+
+```bash
+AGENT_MODEL=test CANDIDATE_PROFILE_PATH=profiles/<your-name>.private.yaml \
+  uv run python -m app.agents.prospect.cli --brief ../docs/examples/brief-ai-platform.yaml --out out.html
+```
+
+Open `out.html` in a browser; use the browser's print dialog (A4) to save a PDF.
+
+![Generated prospect document](docs/images/prospect-document.png)
 
 ## Observability and evaluation
 
