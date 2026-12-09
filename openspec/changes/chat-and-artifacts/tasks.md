@@ -39,7 +39,7 @@
 
 ## 7. End-to-end verification
 
-- [ ] 7.1 With a real `ANTHROPIC_API_KEY` configured by the user, run the full critical journey in Docker (register → 10 credits → brief → streaming → artifact preview/download/print → balance 9); verify and record in the PR
+- [x] 7.1 With a real `ANTHROPIC_API_KEY` configured by the user, run the full critical journey in Docker (register → 10 credits → brief → streaming → artifact preview/download/print → balance 9); verify and record in the PR
 - [ ] 7.2 Verify persistence across `docker compose restart` (conversation, messages, run, artifact) and that a second user cannot access the first user's conversation, run or artifact (404)
 
 ## 8. Delivery
