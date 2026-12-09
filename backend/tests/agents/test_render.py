@@ -113,3 +113,23 @@ def test_unsafe_link_schemes_are_not_rendered_as_links() -> None:
     html = render_report(make_report(), BRIEF, profile, INDEX, DAY)
     assert 'href="javascript:' not in html
     assert "javascript:alert(1)" in html  # shown as inert text
+
+
+@pytest.mark.parametrize("language", ["it", "en", "pt-BR", "EN"])
+def test_html_lang_follows_the_report_language(language: str) -> None:
+    html = render(make_report(language=language))
+    assert f'<html lang="{language}">' in html
+
+
+def test_language_defaults_to_english() -> None:
+    assert make_report().language == "en"
+    assert '<html lang="en">' in render()
+
+
+@pytest.mark.parametrize(
+    "invalid", ["", "x", "italiano!!", 'it"><script>', "english-language-code", "it_IT", " it"]
+)
+def test_invalid_language_falls_back_to_english(invalid: str) -> None:
+    html = render(make_report(language=invalid))
+    assert '<html lang="en">' in html
+    assert "<script>" not in html

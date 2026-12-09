@@ -1,0 +1,73 @@
+"""Helpers shared by the run lifecycle integration tests."""
+
+import uuid
+from typing import Any
+
+import httpx
+from fastapi import FastAPI
+from sqlalchemy import select
+
+from app.models.chat import AgentRun, Message
+
+BRIEF: dict[str, Any] = {
+    "company_name": "Acme",
+    "company_context": "Acme builds data platforms.",
+    "role_title": "AI Engineer",
+    "job_description": (
+        "We are looking for an AI engineer with strong Python and PostgreSQL experience "
+        "to build reliable LLM-powered products."
+    ),
+    "additional_instructions": "",
+}
+
+
+def payload(
+    brief: dict[str, Any] | None = None, text: str = "AI Engineer at Acme"
+) -> dict[str, Any]:
+    return {
+        "id": str(uuid.uuid4()),
+        "message": {
+            "id": str(uuid.uuid4()),
+            "role": "user",
+            "parts": [{"type": "text", "text": text}],
+        },
+        "input": BRIEF if brief is None else brief,
+    }
+
+
+async def new_conversation(client: httpx.AsyncClient) -> str:
+    r = await client.post("/api/v1/conversations", json={"agent_id": "prospect-generator"})
+    assert r.status_code == 201
+    return r.json()["id"]
+
+
+async def post_brief(
+    client: httpx.AsyncClient,
+    conversation_id: str,
+    brief: dict[str, Any] | None = None,
+) -> httpx.Response:
+    return await client.post(
+        f"/api/v1/conversations/{conversation_id}/messages", json=payload(brief)
+    )
+
+
+async def balance(client: httpx.AsyncClient) -> int:
+    return (await client.get("/api/v1/credits")).json()["balance"]
+
+
+async def runs_of(app: FastAPI, conversation_id: str) -> list[AgentRun]:
+    async with app.state.sessionmaker() as session:
+        result = await session.execute(
+            select(AgentRun).where(AgentRun.conversation_id == uuid.UUID(conversation_id))
+        )
+        return list(result.scalars())
+
+
+async def messages_of(app: FastAPI, conversation_id: str) -> list[Message]:
+    async with app.state.sessionmaker() as session:
+        result = await session.execute(
+            select(Message)
+            .where(Message.conversation_id == uuid.UUID(conversation_id))
+            .order_by(Message.seq)
+        )
+        return list(result.scalars())

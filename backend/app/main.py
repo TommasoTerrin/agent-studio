@@ -6,12 +6,26 @@ from fastapi import APIRouter, FastAPI
 from app.agents.prospect.definition import ProspectGeneratorAgent
 from app.agents.prospect.profile import EvidenceIndex, load_profile
 from app.agents.registry import AgentRegistry
-from app.api.v1 import admin, agents, auth, credits, health, profile, system
+from app.api.v1 import (
+    admin,
+    agents,
+    artifacts,
+    auth,
+    conversations,
+    credits,
+    health,
+    profile,
+    runs,
+    system,
+)
 from app.core.csrf import CsrfOriginMiddleware
 from app.core.errors import register_error_handlers
 from app.core.settings import Settings, get_settings
 from app.core.telemetry import configure_telemetry
 from app.db.session import create_engine, create_sessionmaker
+from app.modules.artifacts.storage import LocalArtifactStorage
+from app.modules.runs.executor import RunExecutor
+from app.modules.runs.service import RunService
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -20,9 +34,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        async with app.state.sessionmaker() as session:
+            await RunService(session, app.state.agent_registry).recover_interrupted()
         try:
             yield
         finally:
+            await app.state.run_executor.shutdown()
             await app.state.engine.dispose()
 
     app = FastAPI(
@@ -44,6 +61,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
+    app.state.artifact_storage = LocalArtifactStorage(settings.artifact_storage_dir)
+    app.state.run_executor = RunExecutor(
+        app.state.sessionmaker,
+        app.state.agent_registry,
+        app.state.artifact_storage,
+        settings,
+    )
 
     register_error_handlers(app)
     app.add_middleware(CsrfOriginMiddleware, app_base_url=settings.app_base_url)
@@ -57,6 +81,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(credits.router)
     api_v1.include_router(profile.router)
     api_v1.include_router(agents.router)
+    api_v1.include_router(conversations.router)
+    api_v1.include_router(artifacts.router)
+    api_v1.include_router(runs.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
     app.include_router(api_v1)

@@ -1,5 +1,6 @@
 """Deterministic HTML rendering of a validated report. The model never emits HTML."""
 
+import re
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
@@ -23,6 +24,14 @@ _RECOMMENDATION_LABELS = {
     "partial_fit": "Partial fit",
     "weak_fit": "Weak fit",
 }
+
+
+_LANG_CODE = re.compile(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*")
+
+
+def _html_lang(language: str) -> str:
+    """The report language when it is a short BCP 47 code, otherwise `en`."""
+    return language if _LANG_CODE.fullmatch(language) else "en"
 
 
 def render_report(
@@ -68,7 +77,7 @@ def render_report(
         for link in profile.candidate.links
     ]
     return _ENV.get_template("prospect.html.j2").render(
-        lang="en",
+        lang=_html_lang(report.language),
         css=_CSS,
         candidate=profile.candidate,
         synthetic=profile.metadata.synthetic,

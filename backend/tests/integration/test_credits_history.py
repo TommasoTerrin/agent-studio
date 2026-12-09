@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from app.modules.credits.service import CreditService, InsufficientCredits
 from tests.integration.conftest import new_client
-from tests.integration.helpers import make_user, register
+from tests.integration.helpers import make_run, make_user, register
 
 pytestmark = pytest.mark.integration
 
@@ -16,7 +16,8 @@ async def test_history_lists_newest_first(app: FastAPI, client: httpx.AsyncClien
     await register(client)
     me = (await client.get("/api/v1/auth/me")).json()
     async with app.state.sessionmaker() as session:
-        await CreditService(session).debit_for_run(uuid.UUID(me["id"]), uuid.uuid4(), 1)
+        uid = uuid.UUID(me["id"])
+        await CreditService(session).debit_for_run(uid, await make_run(app, uid), 1)
         await session.commit()
     r = await client.get("/api/v1/credits")
     assert r.status_code == 200
@@ -32,7 +33,7 @@ async def test_pagination(app: FastAPI, client: httpx.AsyncClient) -> None:
     uid = uuid.UUID((await client.get("/api/v1/auth/me")).json()["id"])
     for _ in range(4):
         async with app.state.sessionmaker() as session:
-            await CreditService(session).debit_for_run(uid, uuid.uuid4(), 1)
+            await CreditService(session).debit_for_run(uid, await make_run(app, uid), 1)
             await session.commit()
     first = (await client.get("/api/v1/credits", params={"page_size": 2})).json()
     second = (await client.get("/api/v1/credits", params={"page_size": 2, "page": 2})).json()
@@ -61,7 +62,7 @@ async def test_never_includes_other_users_entries(app: FastAPI, client: httpx.As
     await register(client, "ada@example.com")
     other = await make_user(app, "other@example.com", balance=7)
     async with app.state.sessionmaker() as session:
-        await CreditService(session).debit_for_run(other, uuid.uuid4(), 1)
+        await CreditService(session).debit_for_run(other, await make_run(app, other), 1)
         await session.commit()
     data = (await client.get("/api/v1/credits")).json()
     assert data["total"] == 1
@@ -78,7 +79,7 @@ async def test_ledger_reconciles_over_random_operations(app: FastAPI) -> None:
             svc = CreditService(session)
             try:
                 if op == "debit":
-                    run_id = uuid.uuid4()
+                    run_id = await make_run(app, uid)
                     await svc.debit_for_run(uid, run_id, rng.randint(1, 3))
                     debited.append(run_id)
                 elif op == "grant":

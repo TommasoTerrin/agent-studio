@@ -2,11 +2,13 @@
 
 The schema must already be migrated (`alembic upgrade head`)."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import httpx
 import pytest
 from fastapi import FastAPI
+from pydantic_ai import models
 from sqlalchemy import delete
 
 from app.core.settings import Settings
@@ -18,14 +20,20 @@ PASSWORD = "correct-horse-battery"
 
 
 @pytest.fixture
-def db_settings() -> Settings:
-    return Settings(_env_file=None, environment="test", agent_model="test")  # pyright: ignore[reportCallIssue]
+def db_settings(tmp_path: Path) -> Settings:
+    return Settings(  # pyright: ignore[reportCallIssue]
+        _env_file=None,  # pyright: ignore[reportCallIssue]
+        environment="test",
+        agent_model="test",
+        artifact_storage_dir=str(tmp_path / "artifacts"),
+    )
 
 
 @pytest.fixture
 async def app(db_settings: Settings) -> AsyncIterator[FastAPI]:
     application = create_app(db_settings)
     yield application
+    await application.state.run_executor.shutdown()
     async with application.state.engine.begin() as conn:
         await conn.execute(delete(User))  # wallets/transactions cascade
     await application.state.engine.dispose()
@@ -47,3 +55,11 @@ def new_client(app: FastAPI) -> httpx.AsyncClient:
         base_url="http://test",
         headers={"Origin": ORIGIN},
     )
+
+
+@pytest.fixture(autouse=True)
+def _block_real_model_requests() -> Iterator[None]:  # pyright: ignore[reportUnusedFunction]
+    previous = models.ALLOW_MODEL_REQUESTS
+    models.ALLOW_MODEL_REQUESTS = False
+    yield
+    models.ALLOW_MODEL_REQUESTS = previous

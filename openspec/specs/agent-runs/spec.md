@@ -1,0 +1,73 @@
+# agent-runs Specification
+
+## Purpose
+
+Defines how an agent execution is started, billed, completed, failed, refunded and recovered so that
+users are charged exactly once for successful work and never for failures.
+
+## Requirements
+
+### Requirement: Starting a run
+`POST /api/v1/conversations/{id}/messages` with a brief SHALL, in one transaction: validate the brief
+against the agent's input schema, store the user message, create a run in state `running`, and debit the
+agent's credit cost. Validation errors SHALL return 422 and insufficient credits 402
+(`insufficient_credits`); in both cases nothing SHALL be persisted.
+
+#### Scenario: Run accepted
+- **WHEN** a user with 10 credits submits a valid brief to their conversation
+- **THEN** a run exists in state `running`, the balance is 9 and the response starts streaming
+
+#### Scenario: No credits
+- **WHEN** a user with 0 credits submits a valid brief
+- **THEN** the response is 402 with code `insufficient_credits`, and no message or run is created
+
+#### Scenario: Someone else's conversation
+- **WHEN** a user submits a brief to a conversation owned by another user
+- **THEN** the response is 404 and nothing is debited
+
+### Requirement: One active run per user
+A user SHALL have at most one run in `pending` or `running` state at any time, enforced by the database.
+A second submission while one is active SHALL return 409 with code `run_in_progress` and debit nothing.
+
+#### Scenario: Double submit
+- **WHEN** a user submits two briefs concurrently
+- **THEN** exactly one run is created and debited, and the other request receives 409
+
+### Requirement: Successful completion
+When the agent succeeds, the system SHALL atomically mark the run `succeeded` with its structured output,
+model, token usage and end time, store the artifact and its metadata, and append the assistant message.
+The run SHALL complete and persist even if the client disconnected during execution.
+
+#### Scenario: Client closes the tab mid-run
+- **WHEN** the client disconnects while the agent is still running and the agent later succeeds
+- **THEN** the run is `succeeded`, the artifact exists, the credit stays debited, and the conversation shows the result on reload
+
+### Requirement: Failure and refund
+When the agent fails (invalid output after retries, timeout, provider error, refusal or unexpected error),
+the system SHALL mark the run `failed` with an error code and a user-safe message, append an assistant
+message describing the failure, and refund the run's debit exactly once.
+
+#### Scenario: Provider error
+- **WHEN** a run fails with `agent_provider_error`
+- **THEN** the run is `failed`, a `run_refund` ledger entry of +1 exists, and the balance is back to its pre-run value
+
+#### Scenario: Refund already applied
+- **WHEN** failure handling runs twice for the same run
+- **THEN** only one refund entry exists
+
+### Requirement: Recovery of interrupted runs
+On backend startup, every run still in `pending` or `running` state SHALL be marked `failed` with code
+`run_interrupted` and refunded, and an assistant failure message SHALL be appended to its conversation.
+
+#### Scenario: Crash during a run
+- **WHEN** the backend process is killed while a run is `running` and then restarted
+- **THEN** that run is `failed` with `run_interrupted`, its credit is refunded, and the user can start a new run
+
+### Requirement: Run details
+`GET /api/v1/runs/{id}` SHALL return the owner's run with status, agent id, conversation id, model, token
+usage, timestamps, error code (if failed) and artifact id (if any). Other users' runs SHALL yield 404.
+Internal error details and stack traces SHALL NOT be returned.
+
+#### Scenario: Inspect a failed run
+- **WHEN** the owner requests a failed run
+- **THEN** the response shows status `failed` and the error code, without internal details

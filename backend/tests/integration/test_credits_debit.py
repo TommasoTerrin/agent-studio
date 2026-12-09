@@ -6,14 +6,14 @@ from sqlalchemy import select
 
 from app.models.credits import CreditTransaction
 from app.modules.credits.service import CreditService, InsufficientCredits
-from tests.integration.helpers import make_user
+from tests.integration.helpers import make_run, make_user
 
 pytestmark = pytest.mark.integration
 
 
 async def test_debit_with_sufficient_balance(app: FastAPI) -> None:
     uid = await make_user(app, balance=3)
-    run_id = uuid.uuid4()
+    run_id = await make_run(app, uid)
     async with app.state.sessionmaker() as session:
         assert await CreditService(session).debit_for_run(uid, run_id, 1) == 2
         await session.commit()

@@ -6,6 +6,8 @@ import httpx
 from fastapi import FastAPI
 from sqlalchemy import update
 
+from app.models.chat import AgentRun, Conversation
+from app.models.credits import CreditWallet
 from app.models.user import User
 from app.modules.credits.service import CreditService
 from tests.integration.conftest import PASSWORD
@@ -42,3 +44,29 @@ async def make_user(
         await CreditService(session).open_wallet(user.id, balance)
         await session.commit()
         return user.id
+
+
+async def make_run(app: FastAPI, user_id: uuid.UUID, status: str = "succeeded") -> uuid.UUID:
+    """Insert a conversation and a run (not active by default) so ledger rows can reference it."""
+    async with app.state.sessionmaker() as session:
+        conversation = Conversation(user_id=user_id, agent_id="prospect-generator", title="t")
+        session.add(conversation)
+        await session.flush()
+        run = AgentRun(
+            user_id=user_id,
+            conversation_id=conversation.id,
+            agent_id="prospect-generator",
+            status=status,
+            input={},
+        )
+        session.add(run)
+        await session.commit()
+        return run.id
+
+
+async def set_balance(app: FastAPI, user_id: uuid.UUID, balance: int) -> None:
+    """Force a wallet balance (tests only; leaves the ledger untouched)."""
+    async with app.state.engine.begin() as conn:
+        await conn.execute(
+            update(CreditWallet).where(CreditWallet.user_id == user_id).values(balance=balance)
+        )

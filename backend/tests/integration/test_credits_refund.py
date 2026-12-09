@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.models.credits import CreditTransaction
 from app.modules.credits.service import CreditService
-from tests.integration.helpers import make_user
+from tests.integration.helpers import make_run, make_user
 
 pytestmark = pytest.mark.integration
 
@@ -37,7 +37,7 @@ async def _refund_entries(app: FastAPI, run_id: uuid.UUID) -> list[CreditTransac
 
 async def test_refund_credits_back_the_debited_amount(app: FastAPI) -> None:
     uid = await make_user(app, balance=3)
-    run_id = uuid.uuid4()
+    run_id = await make_run(app, uid)
     await _debit(app, uid, run_id)
     assert await _refund(app, run_id) is True
     (entry,) = await _refund_entries(app, run_id)
@@ -50,7 +50,7 @@ async def test_refund_credits_back_the_debited_amount(app: FastAPI) -> None:
 
 async def test_duplicate_refund_has_no_effect(app: FastAPI) -> None:
     uid = await make_user(app, balance=3)
-    run_id = uuid.uuid4()
+    run_id = await make_run(app, uid)
     await _debit(app, uid, run_id)
     assert await _refund(app, run_id) is True
     assert await _refund(app, run_id) is False
@@ -61,7 +61,7 @@ async def test_duplicate_refund_has_no_effect(app: FastAPI) -> None:
 
 async def test_concurrent_refunds_credit_once(app: FastAPI) -> None:
     uid = await make_user(app, balance=3)
-    run_id = uuid.uuid4()
+    run_id = await make_run(app, uid)
     await _debit(app, uid, run_id)
     results = await asyncio.gather(*(_refund(app, run_id) for _ in range(5)))
     assert results.count(True) == 1
