@@ -5,6 +5,7 @@ the artifact and message, any failure marks the run failed and refunds the credi
 """
 
 import asyncio
+import contextlib
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
@@ -33,6 +34,8 @@ PERSISTENCE_CODE = "agent_persistence_error"
 
 
 class RunExecutor:
+    FAIL_RETRY_DELAYS: tuple[float, ...] = (0.5, 2.0)
+
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -110,6 +113,7 @@ class RunExecutor:
             return await agent.execute(brief, ctx)
 
     async def _succeed(self, run_id: uuid.UUID, channel: RunChannel, result: AgentResult) -> None:
+        artifact = None
         try:
             async with self._sessionmaker() as session:
                 artifact = await RunService(session, self._registry).complete_success(
@@ -118,6 +122,9 @@ class RunExecutor:
                 await session.commit()
         except Exception:
             logger.error("Persisting the result of run %s failed", run_id, exc_info=False)
+            if artifact is not None:  # e.g. the commit failed: the row is gone, drop the file
+                with contextlib.suppress(OSError):
+                    await asyncio.to_thread(self._storage.delete, artifact.storage_key)
             await self._fail(run_id, channel, PERSISTENCE_CODE, "The result could not be saved.")
             return
         if artifact is None:  # already finalised elsewhere (recovery): nothing to announce
@@ -126,14 +133,22 @@ class RunExecutor:
         await channel.publish(AgentEvent("artifact", artifact_part(artifact)))
 
     async def _fail(self, run_id: uuid.UUID, channel: RunChannel, code: str, message: str) -> None:
-        try:
-            async with self._sessionmaker() as session:
-                await RunService(session, self._registry).fail(run_id, code, message)
-                await session.commit()
-        except Exception:
-            logger.error("Failing run %s could not be persisted", run_id, exc_info=False)
-            # Left active on purpose: startup recovery fails and refunds it.
+        # A transient database error must not leave the run active (blocking the user with 409
+        # and holding the credit until the next restart), so the refund is retried.
+        refunded = False
+        for delay in (*self.FAIL_RETRY_DELAYS, None):
+            try:
+                async with self._sessionmaker() as session:
+                    await RunService(session, self._registry).fail(run_id, code, message)
+                    await session.commit()
+                refunded = True
+                break
+            except Exception:
+                logger.error("Failing run %s could not be persisted", run_id, exc_info=False)
+                if delay is None:
+                    break  # left active: startup recovery fails and refunds it
+                await asyncio.sleep(delay)
         await channel.publish(AgentEvent("status", {"status": "failed"}))
         await channel.publish(
-            AgentEvent("error", {"code": code, "message": message, "refunded": True})
+            AgentEvent("error", {"code": code, "message": message, "refunded": refunded})
         )

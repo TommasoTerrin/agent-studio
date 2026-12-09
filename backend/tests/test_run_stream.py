@@ -4,10 +4,10 @@ import json
 from typing import Any
 
 import pytest
-from app.modules.runs.stream import StreamEncoder, sse_stream
 
 from app.agents.registry import AgentEvent
 from app.modules.runs.channel import RunChannel
+from app.modules.runs.stream import StreamEncoder, sse_stream
 
 pytestmark = pytest.mark.unit
 
@@ -82,6 +82,16 @@ def test_failure_sequence_closes_text_and_reports_the_error() -> None:
         {"type": "finish-step"},
         {"type": "finish"},
     ]
+
+
+def test_failure_whose_refund_is_pending_says_so() -> None:
+    chunks = encode(
+        [AgentEvent("error", {"code": "x_code", "message": "Boom.", "refunded": False})]
+    )
+    (error,) = [c for c in chunks if c["type"] == "error"]
+    assert error["errorText"] == (
+        "Boom. (x_code) Your credit will be refunded when the service recovers."
+    )
 
 
 def test_a_summary_that_is_not_an_extension_is_ignored() -> None:

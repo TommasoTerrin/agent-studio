@@ -62,8 +62,13 @@ class ArtifactService:
             sha256=stored.sha256,
         )
         self.session.add(artifact)
-        await self.session.flush()
-        await self.session.refresh(artifact)
+        try:
+            await self.session.flush()
+            await self.session.refresh(artifact)
+        except BaseException:
+            # The row never existed: do not leave an orphan file behind.
+            await asyncio.to_thread(self.storage.delete, key)
+            raise
         return artifact
 
     async def get_owned(self, user_id: uuid.UUID, artifact_id: uuid.UUID) -> Artifact:

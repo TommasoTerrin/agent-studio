@@ -55,7 +55,11 @@ class StreamEncoder:
             case "artifact":
                 return [*self._close_text(), {"type": "data-artifact", "data": dict(event.data)}]
             case "error":
-                text = failure_text(str(event.data["message"]), str(event.data["code"]))
+                text = failure_text(
+                    str(event.data["message"]),
+                    str(event.data["code"]),
+                    refunded=bool(event.data.get("refunded", True)),
+                )
                 return [*self._close_text(), {"type": "error", "errorText": text}]
             case _:
                 return []

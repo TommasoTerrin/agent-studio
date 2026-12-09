@@ -1,5 +1,8 @@
+import asyncio
 import hashlib
 import uuid
+from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -7,14 +10,17 @@ from fastapi import FastAPI
 from pydantic_ai.exceptions import ContentFilterError, ModelHTTPError
 from pydantic_ai.models.function import FunctionModel
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.prospect import definition
 from app.models.chat import AgentRun, Artifact
 from app.models.credits import CreditTransaction
+from app.modules.conversations.service import ConversationService
 from app.modules.credits.service import CreditService
+from app.modules.runs.executor import RunExecutor
 from app.modules.runs.service import RunService
 from tests.integration.helpers import register
-from tests.integration.model_helpers import failing_model, use_model
+from tests.integration.model_helpers import failing_model, gated_success_model, use_model
 from tests.integration.runs_helpers import (
     balance,
     messages_of,
@@ -22,6 +28,7 @@ from tests.integration.runs_helpers import (
     post_brief,
     runs_of,
 )
+from tests.integration.stream_helpers import open_stream
 
 pytestmark = pytest.mark.integration
 
@@ -157,3 +164,121 @@ async def test_failure_finalisation_is_idempotent(
     assert again is False
     assert await ledger(app, run.id) == [("run_debit", -1), ("run_refund", 1)]
     assert len(await messages_of(app, conv)) == 2
+
+
+def stored_files(app: FastAPI) -> list[str]:
+    root = Path(app.state.settings.artifact_storage_dir)
+    return [str(p) for p in root.rglob("*") if p.is_file()] if root.exists() else []
+
+
+async def assert_refunded_failure(app: FastAPI, client: httpx.AsyncClient, conv: str, code: str):
+    (run,) = await runs_of(app, conv)
+    assert run.status == "failed"
+    assert run.error_code == code
+    assert await ledger(app, run.id) == [("run_debit", -1), ("run_refund", 1)]
+    assert await balance(client) == 10
+    async with app.state.sessionmaker() as session:
+        artifacts = (await session.execute(select(func.count()).select_from(Artifact))).scalar_one()
+    assert artifacts == 0
+    assert stored_files(app) == []
+    _, assistant = await messages_of(app, conv)
+    assert code in assistant.parts[0]["text"]
+
+
+async def test_failure_while_saving_the_result_refunds_and_removes_the_file(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = ConversationService.append_message
+    calls = {"assistant": 0}
+
+    async def flaky(self: ConversationService, conversation: Any, role: str, *a: Any, **k: Any):
+        if role == "assistant":
+            calls["assistant"] += 1
+            if calls["assistant"] == 1:  # the success message; the failure message works
+                raise RuntimeError(SECRET)
+        return await original(self, conversation, role, *a, **k)
+
+    monkeypatch.setattr(ConversationService, "append_message", flaky)
+    await register(client)
+    conv, _ = await start_and_finish(app, client)
+    await assert_refunded_failure(app, client, conv, "agent_persistence_error")
+
+
+async def test_failure_to_commit_the_success_removes_the_file(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The success transaction fails at commit: the stored file must not be orphaned."""
+    original = RunService.complete_success
+    original_commit = AsyncSession.commit
+    armed = {"commit": False}
+
+    async def mark(self: RunService, *a: Any, **k: Any) -> Any:
+        artifact = await original(self, *a, **k)
+        armed["commit"] = True
+        return artifact
+
+    async def commit(self: AsyncSession) -> None:
+        if armed["commit"]:
+            armed["commit"] = False
+            await self.rollback()
+            raise RuntimeError(SECRET)
+        await original_commit(self)
+
+    monkeypatch.setattr(RunService, "complete_success", mark)
+    monkeypatch.setattr(AsyncSession, "commit", commit)
+    await register(client)
+    conv, _ = await start_and_finish(app, client)
+    await assert_refunded_failure(app, client, conv, "agent_persistence_error")
+
+
+async def test_failure_when_the_artifact_row_cannot_be_flushed_removes_the_file(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original_flush = AsyncSession.flush
+
+    async def flush(self: AsyncSession, *a: Any, **k: Any) -> None:
+        if any(isinstance(o, Artifact) for o in self.new):
+            raise RuntimeError(SECRET)
+        await original_flush(self, *a, **k)
+
+    monkeypatch.setattr(AsyncSession, "flush", flush)
+    await register(client)
+    conv, _ = await start_and_finish(app, client)
+    await assert_refunded_failure(app, client, conv, "agent_persistence_error")
+
+
+async def test_shutdown_mid_run_fails_and_refunds(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_model(monkeypatch, gated_success_model(asyncio.Event()))  # never released
+    await register(client)
+    conv = await new_conversation(client)
+    stream = await open_stream(app, client, conv)
+    assert stream.status == 200
+    await stream.next_frame()
+    await app.state.run_executor.shutdown()
+    await stream.disconnect()
+    await assert_refunded_failure(app, client, conv, "run_interrupted")
+
+
+async def test_failure_finalisation_is_retried_when_the_database_hiccups(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_model(monkeypatch, failing_model(lambda: ModelHTTPError(500, "claude", SECRET)))
+    monkeypatch.setattr(RunExecutor, "FAIL_RETRY_DELAYS", (0.01, 0.01))
+    original = RunService.fail
+    calls = {"n": 0}
+
+    async def flaky(self: RunService, *a: Any, **k: Any) -> bool:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("connection reset")
+        return await original(self, *a, **k)
+
+    monkeypatch.setattr(RunService, "fail", flaky)
+    await register(client)
+    conv, _ = await start_and_finish(app, client)
+    assert calls["n"] == 2
+    await assert_refunded_failure(app, client, conv, "agent_provider_error")
+    # the user is not blocked by a run left active
+    assert (await post_brief(client, conv)).status_code == 200
