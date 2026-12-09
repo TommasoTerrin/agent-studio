@@ -142,7 +142,8 @@ charged. A failed run is refunded and the chat says so.
 
 To try the whole flow without an API key, set `AGENT_MODEL=test` in `.env` (a deterministic offline model
 that builds the report from the fictional profile; it is refused when `ENVIRONMENT=production`).
-This walkthrough was exercised in Chrome against a local backend and frontend with that setting.
+This walkthrough was exercised in Chrome against the Compose stack with that setting, and once
+end to end with a real Anthropic model.
 
 ## Use your own profile
 
