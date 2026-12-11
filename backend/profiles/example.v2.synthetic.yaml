@@ -1,0 +1,197 @@
+# SYNTHETIC EXAMPLE PROFILE (schema v2). Alex Example and every employer below are fictional.
+# Deliberate gaps (used to exercise gap detection): no Rust, no Kubernetes operations,
+# no people management.
+metadata:
+  synthetic: true
+  version: 2
+
+language: en
+
+identity:
+  name: Alex Example (synthetic)
+  headline: Backend & AI Engineer · Python Services
+  photo: null
+  contacts:
+    phone: "+1 555 0100"
+    email: alex@example.com
+    linkedin:
+      label: "LinkedIn: Alex Example"
+      url: https://www.linkedin.com/in/example-alex
+    github: https://github.com/example-alex
+    location: Remote (Europe)
+
+summary: >-
+  Fictional backend engineer with eight years of experience building Python services on
+  PostgreSQL and, for the last three years, production LLM applications with structured
+  outputs and offline evaluation. I like small, well-tested systems whose behaviour can be
+  explained, measured and printed on one page.
+
+headline_options:
+  - Backend & AI Engineer · Python Services
+  - Platform Engineer · APIs & Data
+
+experience:
+  - id: exp-1
+    kind: job
+    org: Northwind Data (fictional)
+    role: Backend Engineer
+    start: "2017-09"
+    end: "2020-02"
+    description: >-
+      Built and operated Python data-ingestion services backed by PostgreSQL for a
+      reporting platform used by several hundred analysts.
+    details:
+      - id: exp-1.d1
+        text: Reduced nightly ingestion runtime from 6 hours to 90 minutes by rewriting the Python batch jobs.
+      - id: exp-1.d2
+        text: Designed the ingestion pipeline schema and indexing strategy in PostgreSQL.
+      - id: exp-1.d3
+        text: Introduced automated database migrations and backup checks.
+  - id: exp-2
+    kind: job
+    org: Contoso Logistics (fictional)
+    role: Senior Backend Engineer
+    start: "2020-03"
+    end: "2022-10"
+    description: >-
+      Led the design of FastAPI services for route planning and shipment tracking, and owned
+      the Docker-based CI/CD pipeline for four services.
+    details:
+      - id: exp-2.d1
+        text: Cut p95 latency of the shipment-tracking API by 60% through PostgreSQL index and query tuning.
+      - id: exp-2.d2
+        text: Reduced deployment time from 40 to 8 minutes with a containerised CI/CD pipeline.
+      - id: exp-2.d3
+        text: Wrote the service template adopted by the four backend teams.
+  - id: exp-3
+    kind: job
+    org: Fabrikam Labs (fictional)
+    role: AI Engineer
+    start: "2022-11"
+    end: null
+    description: >-
+      Ship LLM-powered document tools with schema-validated structured outputs and run
+      regression evaluations before every prompt change.
+    details:
+      - id: exp-3.d1
+        text: Brought hallucinated fields in extraction outputs below 1% on the internal evaluation set.
+      - id: exp-3.d2
+        text: Built a document-extraction agent with schema-validated outputs.
+      - id: exp-3.d3
+        text: Set up regression evaluations run before every prompt change.
+  - id: exp-4
+    kind: research_collaboration
+    org: Example Institute of Language Technology (fictional)
+    role: Applied research collaborator
+    start: "2023-03"
+    end: null
+    description: >-
+      Part-time collaboration on evaluating retrieval-grounded answers: shared datasets,
+      scoring scripts and a reproducible benchmark report.
+    details:
+      - id: exp-4.d1
+        text: Co-authored an open benchmark of 300 labelled question and citation pairs.
+      - id: exp-4.d2
+        text: Wrote the scoring scripts that compare answers against resolvable citations.
+
+education:
+  - institution: University of Example (fictional)
+    degree: MSc in Computer Science
+    date: "2015-07"
+    badge: null
+  - institution: Example Technical College (fictional)
+    degree: BSc in Software Engineering
+    date: "2013-07"
+    badge: null
+
+languages:
+  - name: English
+    level: C1
+  - name: Italian
+    level: Native
+
+skill_groups:
+  - id: skill-backend
+    label: Backend
+    items: [Python, FastAPI, REST APIs, asyncio, pytest]
+    note: null
+    details:
+      - id: skill-backend.d1
+        text: Python is the main language across all four roles listed above.
+  - id: skill-data
+    label: Data
+    items: [PostgreSQL, SQL tuning, Alembic migrations]
+    note: null
+    details: []
+  - id: skill-ai
+    label: AI & evaluation
+    items: [LLM applications, Structured outputs, Pydantic AI, Offline evaluation]
+    note: Hands-on with evaluation harnesses, not model training
+    details: []
+  - id: skill-devops
+    label: DevOps
+    items: [Docker, GitHub Actions, CI/CD]
+    note: No Kubernetes operations experience
+    details: []
+  - id: skill-frontend
+    label: Frontend
+    items: [TypeScript, React]
+    note: null
+    details: []
+
+projects:
+  - id: proj-1
+    group: selected_ai
+    name: Grounded Q&A service
+    description: >-
+      Open-source FastAPI service that answers questions with citations and rejects answers
+      whose citations cannot be resolved.
+    url: https://example.com/alex/grounded-qa
+    details:
+      - id: proj-1.d1
+        text: Rejects any answer whose cited passage id is not in the retrieved set.
+      - id: proj-1.d2
+        text: Structured outputs validated with Pydantic before they reach the caller.
+  - id: proj-2
+    group: selected_ai
+    name: Eval harness for extraction agents
+    description: Small library to score extraction outputs against labelled cases and track regressions.
+    url: null
+    details:
+      - id: proj-2.d1
+        text: Deterministic scorers for missing, extra and invented fields.
+      - id: proj-2.d2
+        text: Compares two runs and reports regressions per case.
+  - id: proj-3
+    group: software_oss
+    name: Migrations toolkit
+    description: Helpers that check Alembic migrations for unsafe operations before they reach production.
+    url: https://example.com/alex/migrations-toolkit
+    details:
+      - id: proj-3.d1
+        text: Flags table rewrites and missing indexes on PostgreSQL in CI.
+  - id: proj-4
+    group: software_oss
+    name: Compose starter
+    description: Docker Compose starter with a FastAPI service, PostgreSQL and a GitHub Actions workflow.
+    url: null
+    details:
+      - id: proj-4.d1
+        text: Used by two community projects as a template.
+  - id: proj-5
+    group: software_oss
+    name: Portfolio site
+    description: Static React and TypeScript portfolio with accessible, print-friendly pages.
+    url: null
+    details:
+      - id: proj-5.d1
+        text: Print stylesheet that fits the whole site on two A4 pages.
+
+practices:
+  title: Engineering workflow
+  items:
+    - Small pull requests with tests written first and a green CI before merge.
+    - Architecture decisions recorded as short ADRs.
+    - Every generated claim traceable to a source, with evaluations run before prompt changes.
+
+labels: {}
