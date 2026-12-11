@@ -65,8 +65,8 @@ Use the `frontend-design` skill (`.pi/skills/frontend-design/` for pi) for the v
 
 ## 8. Command line
 
-- [ ] 8.1 TDD `validate-profile [path]` in `app/cli.py`, dispatched before `get_settings()` (design decision 10); prints `ok: <path>` or the `ProfileError` message, exit code 0/1. Tests in `tests/profile/test_cli_profile.py` (unit, call `main([...])`, use `capsys`): `test_validate_synthetic_ok`, `test_validate_invalid_headline_fails_naming_headline`, `test_validate_does_not_need_db_settings` (monkeypatch `get_settings` to raise; command still works with an explicit path). Verify: unit checks green and `uv run python -m app.cli validate-profile profiles/example.synthetic.yaml` prints `ok`.
-- [ ] 8.2 TDD `render-cv [--profile PATH] --out PATH` (creates parent dirs, prepares assets from the profile's directory, writes UTF-8). Tests: `test_render_cv_writes_same_html_as_render_cv_function`, `test_render_cv_creates_parent_dir`. Verify: unit checks green and `uv run python -m app.cli render-cv --profile profiles/example.synthetic.yaml --out var/cv/cv.html` writes the file; `git status` shows no new untracked file.
+- [x] 8.1 TDD `validate-profile [path]` in `app/cli.py`, dispatched before `get_settings()` (design decision 10); prints `ok: <path>` or the `ProfileError` message, exit code 0/1. Tests in `tests/profile/test_cli_profile.py` (unit, call `main([...])`, use `capsys`): `test_validate_synthetic_ok`, `test_validate_invalid_headline_fails_naming_headline`, `test_validate_does_not_need_db_settings` (monkeypatch `get_settings` to raise; command still works with an explicit path). Verify: unit checks green and `uv run python -m app.cli validate-profile profiles/example.synthetic.yaml` prints `ok`.
+- [x] 8.2 TDD `render-cv [--profile PATH] --out PATH` (creates parent dirs, prepares assets from the profile's directory, writes UTF-8). Tests: `test_render_cv_writes_same_html_as_render_cv_function`, `test_render_cv_creates_parent_dir`. Verify: unit checks green and `uv run python -m app.cli render-cv --profile profiles/example.synthetic.yaml --out var/cv/cv.html` writes the file; `git status` shows no new untracked file.
 
 ## 9. HTTP endpoint
 
