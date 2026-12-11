@@ -28,7 +28,7 @@ export async function backendStatus(path: string): Promise<number> {
       headers: { cookie: cookieHeader },
       cache: "no-store",
     });
-    await response.body?.cancel();
+    await response.arrayBuffer(); // drain the body so the connection is released
     return response.status;
   } catch {
     return 502;
