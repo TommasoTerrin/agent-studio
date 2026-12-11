@@ -6,7 +6,7 @@
 .claude/settings.local.json
 
 # Private candidate profiles (only the synthetic example is committed)
-backend/profiles/*.private.yaml
+backend/profiles/*.private.*
 backend/profiles/private/
 # Generated prospect documents from the developer CLI (may contain private profile data)
 /*.html
