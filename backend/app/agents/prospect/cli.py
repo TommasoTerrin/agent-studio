@@ -19,7 +19,7 @@ from app.agents.prospect.definition import ProspectGeneratorAgent
 from app.agents.prospect.schemas import ProspectBrief
 from app.agents.registry import AgentExecutionError, AgentResult, AgentRunContext
 from app.core.settings import Settings, get_settings
-from app.profile.legacy import EvidenceIndex, ProfileError, load_profile
+from app.profile import EvidenceIndex, ProfileError, load_profile
 
 
 def load_brief(path: Path) -> ProspectBrief:

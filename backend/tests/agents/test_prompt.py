@@ -2,7 +2,7 @@ import pytest
 
 from app.agents.prospect.prompt import build_user_prompt, extract_field
 from app.agents.prospect.schemas import ProspectBrief
-from app.profile.legacy import load_profile
+from app.profile import load_profile
 
 pytestmark = pytest.mark.unit
 

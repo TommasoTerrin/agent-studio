@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext
 
 from app.agents.prospect.schemas import ProspectReport
-from app.profile.legacy import EvidenceIndex
+from app.profile import EvidenceIndex
 
 INSTRUCTIONS = (Path(__file__).parent / "instructions.md").read_text(encoding="utf-8")
 OUTPUT_RETRIES = 2

@@ -18,7 +18,7 @@ from app.agents.prospect.agent import INSTRUCTIONS
 from app.agents.prospect.runner import GenerationResult, generate_report
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 from app.agents.registry import AgentExecutionError
-from app.profile.legacy import EvidenceIndex, load_profile
+from app.profile import EvidenceIndex, load_profile
 
 pytestmark = pytest.mark.unit
 
@@ -96,7 +96,7 @@ async def test_persistent_unknown_ids_fail_with_output_invalid() -> None:
 
 async def test_non_experience_id_in_relevant_experience_triggers_retry() -> None:
     model, calls = scripted(
-        report_json("exp-1", ("proj-1", "ach-2")), report_json("exp-1", ("exp-1",))
+        report_json("exp-1", ("proj-1", "exp-2.d1")), report_json("exp-1", ("exp-1",))
     )
     result = await run(model)
     assert len(calls) == 2

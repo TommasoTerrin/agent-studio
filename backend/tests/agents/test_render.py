@@ -5,7 +5,8 @@ import pytest
 
 from app.agents.prospect.render import render_report
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
-from app.profile.legacy import EvidenceIndex, load_profile
+from app.profile import EvidenceIndex, Profile, load_profile
+from app.profile.schema import Link
 
 pytestmark = pytest.mark.unit
 
@@ -28,7 +29,7 @@ def make_report(**over: object) -> ProspectReport:
                 "requirement": "Python",
                 "strength": "strong",
                 "explanation": "Deep Python experience.",
-                "evidence_ids": ["ach-1", "exp-2"],
+                "evidence_ids": ["exp-2.d1", "exp-2"],
             }
         ],
         "gaps": [{"requirement": "Rust", "explanation": "None.", "mitigation": "Learns fast."}],
@@ -66,8 +67,13 @@ def test_sections_appear_in_order() -> None:
 
 def test_evidence_is_shown_by_label_not_only_id() -> None:
     html = render()
-    assert INDEX["ach-1"].label in html
-    assert "ach-1" not in html
+    label = INDEX["exp-2.d1"].label
+    assert (
+        label
+        == "Senior Backend Engineer at Contoso Logistics (fictional): " + INDEX["exp-2.d1"].text
+    )
+    assert label in html
+    assert "exp-2.d1" not in html
 
 
 def test_synthetic_profile_is_labelled_fictional() -> None:
@@ -107,9 +113,15 @@ def test_print_styles_are_present() -> None:
     assert ".no-print { display: none; }" in html
 
 
-def test_unsafe_link_schemes_are_not_rendered_as_links() -> None:
+def test_unsafe_link_schemes_are_not_rendered_as_links(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The schema already rejects such urls; this proves the renderer checks again.
+    unsafe = Link.model_construct(label="Site", url="javascript:alert(1)")
+
+    def fake_links(_self: Profile) -> list[Link]:
+        return [unsafe]
+
+    monkeypatch.setattr(Profile, "public_links", fake_links)
     profile = PROFILE.model_copy(deep=True)
-    profile.candidate.links[0].url = "javascript:alert(1)"
     html = render_report(make_report(), BRIEF, profile, INDEX, DAY)
     assert 'href="javascript:' not in html
     assert "javascript:alert(1)" in html  # shown as inert text

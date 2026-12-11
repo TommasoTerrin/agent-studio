@@ -17,7 +17,7 @@
 
 <section>
   <h2>Candidate summary</h2>
-  <p>{{ candidate.summary }}</p>
+  <p>{{ summary }}</p>
 </section>
 
 <section>
@@ -50,7 +50,6 @@
     <h3>{{ x.role }}, {{ x.company }}</h3>
     <p class="meta">{{ x.period }}</p>
     <p>{{ x.summary }}</p>
-    {% if x.highlights %}<ul>{% for h in x.highlights %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
   </div>
   {% else %}
   <p>No specific experience was selected for this opportunity.</p>

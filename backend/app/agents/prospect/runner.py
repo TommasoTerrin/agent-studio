@@ -22,7 +22,7 @@ from app.agents.prospect.agent import ProspectDeps, prospect_agent
 from app.agents.prospect.prompt import build_user_prompt
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 from app.agents.registry import AgentEvent, AgentExecutionError
-from app.profile.legacy import CandidateProfile, EvidenceIndex
+from app.profile import EvidenceIndex, Profile
 
 REQUEST_LIMIT = 4
 STREAM_DEBOUNCE_SECONDS = 0.15
@@ -43,7 +43,7 @@ class GenerationResult:
 
 async def generate_report(
     brief: ProspectBrief,
-    profile: CandidateProfile,
+    profile: Profile,
     index: EvidenceIndex,
     model: Model | str,
     model_settings: ModelSettings | None,

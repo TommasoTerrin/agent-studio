@@ -3,7 +3,7 @@ from pathlib import Path
 from app.profile import load_profile
 
 PROFILES = Path(__file__).resolve().parents[2] / "profiles"
-SYNTHETIC = PROFILES / "example.v2.synthetic.yaml"
+SYNTHETIC = PROFILES / "example.synthetic.yaml"
 
 
 def test_synthetic_profile_fills_every_section() -> None:

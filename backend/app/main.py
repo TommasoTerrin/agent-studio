@@ -25,7 +25,7 @@ from app.db.session import create_engine, create_sessionmaker
 from app.modules.artifacts.storage import LocalArtifactStorage
 from app.modules.runs.executor import RunExecutor
 from app.modules.runs.service import RunService
-from app.profile.legacy import EvidenceIndex, load_profile
+from app.profile import EvidenceIndex, load_profile
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

@@ -5,7 +5,7 @@ in it is written as `&lt;`: it can never open or close a block. Nothing else is 
 import re
 
 from app.agents.prospect.schemas import ProspectBrief
-from app.profile.legacy import CandidateProfile
+from app.profile import Profile
 
 _BRIEF_FIELDS = (
     "company_name",
@@ -16,12 +16,20 @@ _BRIEF_FIELDS = (
 )
 
 
-def profile_block(profile: CandidateProfile) -> str:
-    """Compact, stable JSON so instructions + profile form a cache-friendly prefix."""
-    return profile.model_dump_json(exclude_none=True)
+def profile_block(profile: Profile) -> str:
+    """Compact, stable JSON so instructions + profile form a cache-friendly prefix.
+
+    Phone, email and image paths are never sent to the model (data minimisation)."""
+    return profile.model_dump_json(
+        exclude_none=True,
+        exclude={
+            "identity": {"photo": True, "contacts": {"phone": True, "email": True}},
+            "education": {"__all__": {"badge"}},
+        },
+    )
 
 
-def build_user_prompt(brief: ProspectBrief, profile: CandidateProfile) -> str:
+def build_user_prompt(brief: ProspectBrief, profile: Profile) -> str:
     parts = [
         f"<candidate_profile>\n{profile_block(profile)}\n</candidate_profile>",
         "<opportunity>",
