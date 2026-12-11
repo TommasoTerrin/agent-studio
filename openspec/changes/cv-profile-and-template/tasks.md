@@ -70,7 +70,7 @@ Use the `frontend-design` skill (`.pi/skills/frontend-design/` for pi) for the v
 
 ## 9. HTTP endpoint
 
-- [ ] 9.1 Refactor: move the CSP and security headers from `api/v1/artifacts.py` to `app/api/document_headers.py` (`DOCUMENT_SECURITY_HEADERS`); artifacts router imports it. Verify: unit checks green and `uv run pytest -m integration tests/integration/test_artifacts_api.py` passes on the test DB.
+- [x] 9.1 Refactor: move the CSP and security headers from `api/v1/artifacts.py` to `app/api/document_headers.py` (`DOCUMENT_SECURITY_HEADERS`); artifacts router imports it. Verify: unit checks green and `uv run pytest -m integration tests/integration/test_artifacts_api.py` passes on the test DB.
 - [ ] 9.2 TDD `api/v1/cv.py` `GET /api/v1/cv` (design decision 10) and register it in `main.py`. Integration tests `tests/integration/test_cv_api.py`: `test_admin_gets_cv_with_csp_headers` (200, `text/html`, CSP with `script-src 'none'` and `frame-ancestors 'self'`, `nosniff`, `private, no-store`), `test_cv_costs_no_credits` (balance unchanged), `test_anonymous_gets_401`, `test_regular_user_gets_404_for_real_profile` (app built with a non-synthetic profile written to `tmp_path`; body has no profile name), `test_regular_user_gets_cv_for_synthetic_profile`. Verify: integration suite passes on the test DB.
 
 ## 10. Web app CV page
