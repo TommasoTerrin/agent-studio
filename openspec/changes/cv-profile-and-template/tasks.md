@@ -22,7 +22,7 @@ Rules for every task:
 ## 2. Neutral profile package
 
 - [x] 2.1 Pure move, no behavior change: `git mv backend/app/agents/prospect/profile.py backend/app/profile/legacy.py`, add `backend/app/profile/__init__.py` (empty for now), update every importer (`agents/prospect/{prompt,render,runner,definition,cli,agent}.py`, `agents/model_factory.py`, `api/v1/profile.py`, `main.py`, `tests/agents/*`, `tests/integration/model_helpers.py`), and move `tests/agents/test_profile.py` to `tests/profile/test_legacy_profile.py` (with `tests/profile/__init__.py`). Verify: unit checks green; `grep -rn "agents.prospect.profile" app tests` is empty.
-- [ ] 2.2 Add `tests/test_import_boundaries.py` (unit): parse every `app/**/*.py` with `ast`; fail if a module under `app/agents/` imports `app.modules`, or a module under `app/profile/` imports `app.agents`, `app.modules`, `app.api`, `app.db` or `app.models`. Include a test that the checker flags a synthetic offending source string. Verify: unit checks green.
+- [x] 2.2 Add `tests/test_import_boundaries.py` (unit): parse every `app/**/*.py` with `ast`; fail if a module under `app/agents/` imports `app.modules`, or a module under `app/profile/` imports `app.agents`, `app.modules`, `app.api`, `app.db` or `app.models`. Include a test that the checker flags a synthetic offending source string. Verify: unit checks green.
 - [ ] 2.3 Add Pillow: `uv add "pillow>=11"`; verify `uv run python -c "import PIL; print(PIL.__version__)"`, `uv run pyright` green, and `docker build -t agent-studio-backend backend` (from the repo root) succeeds.
 
 ## 3. Profile schema v2 (TDD, not wired yet)
