@@ -1,8 +1,12 @@
-import pytest
+import json
+from pathlib import Path
 
-from app.agents.prospect.prompt import build_user_prompt, extract_field
+import pytest
+import yaml
+
+from app.agents.prospect.prompt import build_user_prompt, extract_field, profile_block
 from app.agents.prospect.schemas import ProspectBrief
-from app.profile import load_profile
+from app.profile import EvidenceIndex, load_profile
 
 pytestmark = pytest.mark.unit
 
@@ -33,3 +37,26 @@ def test_extract_field_inverts_the_prompt() -> None:
     jd = "R&D role, <b>C++</b> & Rust; latency > 5 ms. Padding text for the minimum length."
     assert extract_field(prompt_for(jd), "job_description") == jd
     assert extract_field(prompt_for(jd), "company_name") == "AT&T Labs"
+
+
+def test_profile_block_excludes_contact_data_and_image_paths(tmp_path: Path) -> None:
+    data = json.loads(
+        json.dumps(yaml.safe_load(Path("profiles/example.synthetic.yaml").read_text("utf-8")))
+    )
+    data["identity"]["photo"] = "portrait-xyz.png"
+    data["education"][0]["badge"] = "badge-xyz.png"
+    (tmp_path / "portrait-xyz.png").write_bytes(b"x")
+    (tmp_path / "badge-xyz.png").write_bytes(b"x")
+    path = tmp_path / "profile.yaml"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    profile = load_profile(path)
+
+    block = profile_block(profile)
+
+    assert profile.identity.contacts.phone
+    assert profile.identity.contacts.email
+    assert "+1 555 0100" not in block
+    assert "alex@example.com" not in block
+    assert "xyz.png" not in block
+    for evidence_id in EvidenceIndex.from_profile(profile):
+        assert f'"{evidence_id}"' in block
