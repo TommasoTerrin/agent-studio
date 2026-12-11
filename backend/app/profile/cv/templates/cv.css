@@ -125,7 +125,10 @@ h3 { margin: 0; font-size: 10pt; font-weight: 700; color: var(--heading); }
 .experience .desc, .research .desc { text-align: justify; }
 .note { color: var(--brown); font-size: 8.5pt; }
 .item { margin: 0 0 2.8mm; break-inside: avoid; page-break-inside: avoid; }
-.cell { break-inside: avoid; }
+/* Every cell is positioned (z-index auto) so all cells are painted in one layer, in DOM order.
+   Chrome writes PDF text in paint order, and ATS parsers read that order: if only the summary were
+   positioned it would be painted, and extracted, after every other section of the sheet. */
+.cell { break-inside: avoid; position: relative; }
 
 /* Summary quote box */
 .summary {
@@ -135,10 +138,14 @@ h3 { margin: 0; font-size: 10pt; font-weight: 700; color: var(--heading); }
   line-height: 1.45;
   background: var(--band);
   border-radius: 2mm;
+  /* Own stacking context: the quote marks sit behind the text (z-index: -1) without positioning
+     the paragraph, which would change the paint (and PDF text) order. */
+  isolation: isolate;
 }
-.summary p { margin: 0; position: relative; z-index: 1; }
+.summary p { margin: 0; }
 .summary::before, .summary::after {
   position: absolute;
+  z-index: -1;
   font-family: var(--sans-heading);
   font-weight: 700;
   font-size: 64pt;
