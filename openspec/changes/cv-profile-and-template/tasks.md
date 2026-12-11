@@ -85,7 +85,7 @@ Use the `frontend-design` skill (`.pi/skills/frontend-design/` for pi) for the v
 
 ## 12. Final verification (pi stops after this group)
 
-- [ ] 12.1 Full local verification as in CI: backend `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`, integration suite on the test DB with `uv run alembic upgrade head && uv run alembic check`, frontend `npm ci && npm run lint && npm run typecheck && npm run build`, `docker build` of both images, `docker compose up --build` smoke check (`/api/v1/health/ready` 200, `/cv` renders). Record the outputs in the commit message.
+- [x] 12.1 Full local verification as in CI: backend `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`, integration suite on the test DB with `uv run alembic upgrade head && uv run alembic check`, frontend `npm ci && npm run lint && npm run typecheck && npm run build`, `docker build` of both images, `docker compose up --build` smoke check (`/api/v1/health/ready` 200, `/cv` renders). Record the outputs in the commit message.
 - [ ] 12.2 Privacy check of the branch: `git diff main --stat` and `git diff main` contain no file under `backend/profiles/private/`, no `*.private.*` file and no real personal data (only the fictional synthetic profile); `openspec validate cv-profile-and-template --strict` passes. Then **stop**: do not run the tasks below, do not push, archive or open a PR (AGENTS.md rule 4).
 
 ## 13. Owner tasks in Claude Code (not for the implementing agent)
