@@ -81,7 +81,7 @@ Use the `frontend-design` skill (`.pi/skills/frontend-design/` for pi) for the v
 ## 11. Private files stay private
 
 - [x] 11.1 Add `backend/profiles/*.private.*` to `.gitignore` and `profiles/*.private.*` to `backend/.dockerignore` (keep existing rules). TDD `tests/test_private_files_ignored.py` (unit): `git check-ignore -q` for `backend/profiles/private/photo.png`, `backend/profiles/private/x.private.yaml`, `backend/profiles/me.private.yaml`, `backend/profiles/me.private.png` (repo root from `Path(__file__).parents[2]`; skip if `git` is not on PATH; `# noqa: S603, S607` with a one-line justification), and assert `.dockerignore` contains `profiles/private` and `profiles/*.private.*`. Verify: unit checks green.
-- [ ] 11.2 Verify the image never contains private files: from the repo root `docker build -t agent-studio-backend backend`, then `docker run --rm --entrypoint ls agent-studio-backend -R /app/profiles` lists only `TEMPLATE.yaml` and `example.synthetic.yaml`. Confirm Compose still mounts `./backend/profiles:/app/profiles:ro` (no change needed). Record the output in the commit message.
+- [x] 11.2 Verify the image never contains private files: from the repo root `docker build -t agent-studio-backend backend`, then `docker run --rm --entrypoint ls agent-studio-backend -R /app/profiles` lists only `TEMPLATE.yaml` and `example.synthetic.yaml`. Confirm Compose still mounts `./backend/profiles:/app/profiles:ro` (no change needed). Record the output in the commit message.
 
 ## 12. Final verification (pi stops after this group)
 
