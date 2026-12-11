@@ -1,56 +1,87 @@
-# Candidate profile template.
-# Copy to `profiles/<name>.private.yaml` (gitignored) and point CANDIDATE_PROFILE_PATH at it.
-# The backend refuses to start on schema errors, duplicate ids, or dangling evidence references.
-# Every id must be unique across experiences, projects, achievements, education, certifications.
-# Only write true statements: every claim in a generated document traces back to this file.
+# Candidate profile template (schema version 2).
+# Put your real profile and its images in `profiles/private/` (gitignored and never baked into the
+# Docker image), e.g. `profiles/private/<name>.private.yaml`, then set
+# CANDIDATE_PROFILE_PATH=profiles/private/<name>.private.yaml in .env.
+# Check it with:  uv run python -m app.cli validate-profile profiles/private/<name>.private.yaml
+# The backend refuses to start on any error below. Only write true statements: every claim in a
+# generated document traces back to this file.
 
 metadata:
   synthetic: false # true only for fictional example profiles (documents then say "fictional")
-  version: 1
+  version: 2 # must be 2; version 1 files (candidate/achievements/...) are rejected
 
-candidate:
+language: en # short language code used as <html lang> (en, it, ...)
+
+identity:
   name: Your Name
-  headline: One line describing what you do
-  location: City, Country
-  summary: Two or three sentences about your background.
-  links: # shown in the public card and in the document footer
-    - label: Website
-      url: https://example.com
+  headline: Backend & AI Engineer # MUST be one of headline_options below
+  # Image path relative to THIS file, inside the same directory (no "..", no absolute path).
+  # PNG, JPEG or WebP, up to 10 MB. Keep it next to the profile, e.g. photo.png. null = initials.
+  photo: null
+  contacts:
+    phone: "+00 000 000 0000" # shown on the CV, never sent to the model
+    email: you@example.com # shown on the CV, never sent to the model
+    linkedin:
+      label: "LinkedIn: Your Name"
+      url: https://www.linkedin.com/in/your-name # http or https only
+    github: https://github.com/your-name
+    location: City, Country
 
-skills:
-  - name: Python
-    level: advanced # free text, optional
-    evidence: [exp-1] # ids of experiences/projects/achievements/... that prove this skill
+# Default CV summary: at most 90 words AND at most 650 characters.
+summary: Two or three sentences about your background and what you are looking for.
 
-experiences:
+# Approved headlines (1-10). `identity.headline` and any tailored headline must come from here.
+headline_options:
+  - Backend & AI Engineer
+  - Platform Engineer
+
+# Ids: lowercase letters, digits and single hyphens (exp-1, proj-2, skill-backend). They are
+# explicit and stable (never derived from the list position) and unique across the whole file.
+experience:
   - id: exp-1
-    company: Company
+    kind: job # job | research_collaboration
+    org: Company
     role: Role title
-    start: "2020-01"
-    end: "2023-06" # omit for a current role
-    summary: What you did, in one or two sentences.
-    highlights:
-      - A concrete responsibility or result.
+    start: "2020-01" # YYYY-MM
+    end: "2023-06" # YYYY-MM, or null for a current role (start must not be after end)
+    description: What you did, in two or three sentences (max 900 characters).
+    # Details are hidden: never printed on the CV, used only as evidence for the model.
+    # A detail id is "<id of the item that contains it>.<suffix>".
+    details:
+      - id: exp-1.d1
+        text: A concrete responsibility or result.
+
+education:
+  - institution: University
+    degree: MSc in Something
+    date: "2015-07" # YYYY-MM
+    badge: null # optional logo, same rules as identity.photo
+
+languages:
+  - name: English
+    level: C1
+
+skill_groups:
+  - id: skill-backend
+    label: Backend
+    items: [Python, FastAPI] # up to 20 items
+    note: null # optional, e.g. a known limit
+    details: []
 
 projects:
   - id: proj-1
+    group: selected_ai # selected_ai | software_oss
     name: Project name
-    description: What it is and what you built.
-    url: https://example.com/project # optional
+    description: One or two sentences.
+    url: null # optional, http or https
+    details: []
 
-achievements:
-  - id: ach-1
-    text: A concrete, verifiable result (with numbers when true).
-    experience_id: exp-1 # optional, must exist
+practices:
+  title: Engineering workflow
+  items:
+    - One working practice you follow.
 
-education:
-  - id: edu-1
-    institution: University
-    degree: Degree
-    period: "2012-2015"
-
-certifications:
-  - id: cert-1
-    name: Certification name
-    issuer: Issuer
-    year: "2022"
+# Optional overrides of the built-in (English) headings; omit what you do not need.
+# Keys: technical_skills, selected_ai_projects, education, languages, experience,
+# research_collaboration, software_projects, present.
+labels: {}

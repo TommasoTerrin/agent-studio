@@ -148,17 +148,23 @@ end to end with a real Anthropic model.
 
 ## Use your own profile
 
-1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/<your-name>.private.yaml`
-   (`*.private.yaml` is gitignored).
-2. Fill in experiences, projects, achievements and evidence; give each item a stable id.
-3. Set `CANDIDATE_PROFILE_PATH=profiles/<your-name>.private.yaml` in `.env` and restart.
+1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/private/<your-name>.private.yaml` and put
+   your photo (and education badges) next to it in `backend/profiles/private/`. Both
+   `profiles/private/` and `*.private.*` are gitignored and excluded from the Docker image.
+2. Fill in every section (the template explains each field); give each experience, project and skill
+   group a stable id, and each hidden detail an id like `exp-1.d1`.
+3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart.
+4. Check it without starting the stack:
+   `uv run python -m app.cli validate-profile profiles/private/<your-name>.private.yaml` (from `backend/`).
 
-The backend validates the profile at startup and refuses to start on dangling references
-(missing file, invalid YAML, duplicate ids, a skill citing an id that does not exist). To try it without a
+The backend validates the profile at startup and refuses to start on errors (missing file, invalid YAML,
+duplicate ids, a detail id without its parent prefix, a headline that is not an approved option, an
+image path outside the profile directory). To try it without a
+real modelTo try it without a
 real model, from `backend/`:
 
 ```bash
-AGENT_MODEL=test CANDIDATE_PROFILE_PATH=profiles/<your-name>.private.yaml \
+AGENT_MODEL=test CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml \
   uv run python -m app.agents.prospect.cli --brief ../docs/examples/brief-ai-platform.yaml --out out.html
 ```
 

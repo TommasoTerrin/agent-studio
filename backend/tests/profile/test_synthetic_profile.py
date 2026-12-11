@@ -27,3 +27,9 @@ def test_synthetic_profile_fills_every_section() -> None:
     assert groups.count("selected_ai") == 2
     assert groups.count("software_oss") == 3
     assert all(e.details for e in profile.experience)
+
+
+def test_template_profile_is_valid() -> None:
+    profile = load_profile(PROFILES / "TEMPLATE.yaml")
+    assert profile.metadata.version == 2
+    assert not profile.metadata.synthetic
