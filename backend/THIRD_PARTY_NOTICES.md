@@ -17,4 +17,4 @@ Outline icons `phone`, `mail`, `brand-linkedin`, `brand-github`, `map-pin`, inli
 
 - Package and version: `@tabler/icons` 3.57.0
 - Source: <https://cdn.jsdelivr.net/npm/@tabler/icons@3/icons/outline/>
-- License: MIT, Copyright (c) 2020-2024 Paweł Kuna
+- License: MIT, Copyright (c) 2020-2026 Paweł Kuna
