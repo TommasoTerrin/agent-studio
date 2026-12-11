@@ -6,11 +6,11 @@ from pydantic_ai.models.function import FunctionModel
 
 from app.agents import model_factory
 from app.agents.model_factory import build_model, make_test_report
-from app.agents.prospect.profile import CandidateProfile, EvidenceIndex, load_profile
 from app.agents.prospect.prompt import build_user_prompt
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 from app.agents.registry import AgentExecutionError
 from app.core.settings import Settings
+from app.profile.legacy import CandidateProfile, EvidenceIndex, load_profile
 
 pytestmark = pytest.mark.unit
 

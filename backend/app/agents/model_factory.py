@@ -17,7 +17,6 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.settings import ModelSettings
 
-from app.agents.prospect.profile import CandidateProfile, EvidenceIndex, load_profile
 from app.agents.prospect.prompt import extract_field
 from app.agents.prospect.schemas import (
     Gap,
@@ -27,6 +26,7 @@ from app.agents.prospect.schemas import (
 )
 from app.agents.registry import AgentExecutionError
 from app.core.settings import Settings
+from app.profile.legacy import CandidateProfile, EvidenceIndex, load_profile
 
 TEST_MODEL_NAME = "test"
 

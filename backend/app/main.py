@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.agents.prospect.definition import ProspectGeneratorAgent
-from app.agents.prospect.profile import EvidenceIndex, load_profile
 from app.agents.registry import AgentRegistry
 from app.api.v1 import (
     admin,
@@ -26,6 +25,7 @@ from app.db.session import create_engine, create_sessionmaker
 from app.modules.artifacts.storage import LocalArtifactStorage
 from app.modules.runs.executor import RunExecutor
 from app.modules.runs.service import RunService
+from app.profile.legacy import EvidenceIndex, load_profile
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

@@ -7,8 +7,8 @@ from urllib.parse import urlparse
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
-from app.agents.prospect.profile import SAFE_LINK_SCHEMES, CandidateProfile, EvidenceIndex
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
+from app.profile.legacy import SAFE_LINK_SCHEMES, CandidateProfile, EvidenceIndex
 
 _DIR = Path(__file__).parent / "templates"
 _ENV = Environment(

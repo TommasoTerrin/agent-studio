@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agents.prospect.profile import (
+from app.profile.legacy import (
     CandidateProfile,
     EvidenceIndex,
     ProfileError,

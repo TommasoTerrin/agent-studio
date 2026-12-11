@@ -15,10 +15,10 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agents.prospect.agent import INSTRUCTIONS
-from app.agents.prospect.profile import EvidenceIndex, load_profile
 from app.agents.prospect.runner import GenerationResult, generate_report
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 from app.agents.registry import AgentExecutionError
+from app.profile.legacy import EvidenceIndex, load_profile
 
 pytestmark = pytest.mark.unit
 

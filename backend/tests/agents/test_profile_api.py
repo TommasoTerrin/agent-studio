@@ -3,9 +3,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.agents.prospect.profile import ProfileError
 from app.core.settings import Settings
 from app.main import create_app
+from app.profile.legacy import ProfileError
 
 pytestmark = pytest.mark.unit
 

@@ -10,7 +10,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agents.model_factory import _last_user_prompt, make_test_report  # pyright: ignore[reportPrivateUsage]
 from app.agents.prospect import definition
-from app.agents.prospect.profile import load_profile
+from app.profile.legacy import load_profile
 
 
 def failing_model(

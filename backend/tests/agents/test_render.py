@@ -3,9 +3,9 @@ from datetime import date
 
 import pytest
 
-from app.agents.prospect.profile import EvidenceIndex, load_profile
 from app.agents.prospect.render import render_report
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
+from app.profile.legacy import EvidenceIndex, load_profile
 
 pytestmark = pytest.mark.unit
 

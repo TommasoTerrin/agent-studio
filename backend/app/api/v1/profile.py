@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from app.agents.prospect.profile import CandidateProfile, Link
+from app.profile.legacy import CandidateProfile, Link
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 

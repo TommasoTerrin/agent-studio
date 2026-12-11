@@ -19,10 +19,10 @@ from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import UsageLimits
 
 from app.agents.prospect.agent import ProspectDeps, prospect_agent
-from app.agents.prospect.profile import CandidateProfile, EvidenceIndex
 from app.agents.prospect.prompt import build_user_prompt
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 from app.agents.registry import AgentEvent, AgentExecutionError
+from app.profile.legacy import CandidateProfile, EvidenceIndex
 
 REQUEST_LIMIT = 4
 STREAM_DEBOUNCE_SECONDS = 0.15

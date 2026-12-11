@@ -4,8 +4,8 @@ in it is written as `&lt;`: it can never open or close a block. Nothing else is 
 
 import re
 
-from app.agents.prospect.profile import CandidateProfile
 from app.agents.prospect.schemas import ProspectBrief
+from app.profile.legacy import CandidateProfile
 
 _BRIEF_FIELDS = (
     "company_name",
