@@ -2,8 +2,9 @@ schema: spec-driven
 
 context: |
   Agent Studio is a public portfolio project: a modular-monolith AI agent platform
-  (FastAPI + PostgreSQL backend, Next.js frontend) whose first agent, Prospect
-  Generator, writes grounded candidate prospect documents. Architecture decisions
+  (FastAPI + PostgreSQL backend, Next.js frontend) whose only user is the
+  candidate (ADR 0006); it renders the candidate profile as a CV and its first agent, Prospect
+  Generator (until job-screening replaces it), writes grounded candidate prospect documents. Architecture decisions
   live in docs/adr/; do not re-decide them in a change without a new ADR.
   Hard constraints:
   - PostgreSQL is the only datastore; generated files go to a local volume behind a storage interface.

@@ -1,6 +1,7 @@
 # Agent Studio
 
-> A production-oriented AI agent platform. Its first agent, **Prospect Generator**, turns a job
+> A personal job-application kit (the candidate is the only user, see ADR 0006): it renders a
+> structured candidate profile as a two-page CV, and its first agent, **Prospect Generator**, turns a job
 > description into a grounded, printable report explaining why a candidate fits an opportunity —
 > and where they don't.
 
@@ -181,8 +182,12 @@ Open `out.html` in a browser; use the browser's print dialog (A4) to save a PDF.
 | 2 | `identity-and-credits` | Auth (cookie JWT, CSRF), credit wallet + ledger, sign-in UI |
 | 3 | `prospect-agent` | Candidate profile, agent registry, Prospect Generator, HTML document |
 | 4 | `chat-and-artifacts` | Conversations, run lifecycle + refunds, SSE streaming, chat UI, preview/download/print |
-| 5 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
-| 6 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
+| 5 | `cv-profile-and-template` | Candidate profile v2, printable two-page CV |
+| 6 | `job-screening` | Candidate-side job screening replacing the prospect report |
+| 7 | `tailored-summary` | Per-job tailored CV summary and headline |
+| 8 | `company-context` | Company context for screening |
+| 9 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
+| 10 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
 
 ## Known limitations (by design, v1)
 
