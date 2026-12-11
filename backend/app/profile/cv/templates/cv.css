@@ -20,8 +20,8 @@ body {
   background: #E7E2DC;
   color: var(--body);
   font-family: var(--sans-body);
-  font-size: 9.5pt;
-  line-height: 1.4;
+  font-size: 9pt;
+  line-height: 1.35;
   hyphens: manual;
   -webkit-hyphens: manual;
   orphans: 3;
@@ -45,15 +45,15 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: center;
   gap: 12mm;
-  min-height: 88mm;
-  padding: 10mm 14mm;
+  min-height: 74mm;
+  padding: 6mm 14mm;
   background: var(--band);
   border-bottom: 2px solid var(--accent);
 }
 .photo {
   flex: none;
-  width: 68mm;
-  height: 68mm;
+  width: 60mm;
+  height: 60mm;
   overflow: hidden;
   border-radius: 50%;
   background: var(--tan);
@@ -63,34 +63,34 @@ a { color: inherit; text-decoration: none; }
   justify-content: center;
 }
 .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; display: block; }
-.initials { font-family: var(--sans-heading); font-weight: 700; font-size: 40pt; color: var(--brown); }
+.initials { font-family: var(--sans-heading); font-weight: 700; font-size: 36pt; color: var(--brown); }
 .identity { flex: 1; min-width: 0; }
 h1 {
   margin: 0;
   font-family: var(--sans-heading);
   font-weight: 700;
-  font-size: 30pt;
+  font-size: 26pt;
   line-height: 1.1;
   color: var(--brown);
 }
 .headline {
-  margin: 3mm 0 0;
+  margin: 2mm 0 0;
   font-family: var(--sans-heading);
-  font-size: 11pt;
+  font-size: 10pt;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--brown);
 }
-.identity hr { border: 0; border-top: 1.5px solid var(--accent); margin: 5mm 0; }
-.contacts { list-style: none; margin: 0; padding: 0; font-size: 9.5pt; }
-.contacts li { margin: 0 0 2mm; }
+.identity hr { border: 0; border-top: 1.5px solid var(--accent); margin: 3.5mm 0; }
+.contacts { list-style: none; margin: 0; padding: 0; font-size: 9pt; }
+.contacts li { margin: 0 0 1.4mm; }
 .contacts .pair { display: flex; flex-wrap: wrap; gap: 2mm 6mm; }
 .contacts .item { display: inline-flex; align-items: center; gap: 2mm; }
 .icon { width: 4.2mm; height: 4.2mm; flex: none; color: var(--accent); }
 .fiction { margin: 3mm 0 0; font-size: 8.5pt; font-style: italic; color: var(--brown); }
 
 /* Grid: DOM order is logical, grid areas give the two-column look */
-.grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12mm; row-gap: 5mm; padding: 9mm 14mm 12mm; align-items: start; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12mm; row-gap: 3.5mm; padding: 6mm 14mm 6mm; align-items: start; }
 .grid-1 {
   grid-template-areas:
     "summary edu"
@@ -110,10 +110,10 @@ h1 {
 .practices { grid-area: practices; }
 
 h2 {
-  margin: 0 0 3mm;
+  margin: 0 0 2.5mm;
   font-family: var(--sans-heading);
   font-weight: 700;
-  font-size: 14pt;
+  font-size: 13pt;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--heading);
@@ -124,15 +124,15 @@ h3 { margin: 0; font-size: 10pt; font-weight: 700; color: var(--heading); }
 .desc { margin: 0; }
 .experience .desc, .research .desc { text-align: justify; }
 .note { color: var(--brown); font-size: 8.5pt; }
-.item { margin: 0 0 4mm; break-inside: avoid; page-break-inside: avoid; }
+.item { margin: 0 0 2.8mm; break-inside: avoid; page-break-inside: avoid; }
 .cell { break-inside: avoid; }
 
 /* Summary quote box */
 .summary {
   position: relative;
-  padding: 9mm 5mm 8mm 9mm;
-  font-size: 10.5pt;
-  line-height: 1.5;
+  padding: 8mm 5mm 6mm 12mm;
+  font-size: 9.5pt;
+  line-height: 1.45;
   background: var(--band);
   border-radius: 2mm;
 }
