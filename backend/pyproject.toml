@@ -17,6 +17,7 @@ dependencies = [
     "email-validator>=2.4.0",
     "pydantic-ai-slim[anthropic,logfire]>=2.78.0",
     "pyyaml>=6.0.4",
+    "pillow>=11",
 ]
 
 [dependency-groups]
