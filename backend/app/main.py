@@ -13,6 +13,7 @@ from app.api.v1 import (
     auth,
     conversations,
     credits,
+    cv,
     health,
     profile,
     runs,
@@ -89,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(agents.router)
     api_v1.include_router(conversations.router)
     api_v1.include_router(artifacts.router)
+    api_v1.include_router(cv.router)
     api_v1.include_router(runs.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
