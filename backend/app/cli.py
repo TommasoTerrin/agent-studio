@@ -65,7 +65,8 @@ async def create_admin(settings: Settings, email: str, password: str) -> None:
         await engine.dispose()
 
 
-DEFAULT_CV_OUT = "var/cv/cv.html"
+# Under backend/var/ (gitignored) whatever the working directory: the file holds private contacts.
+DEFAULT_CV_OUT = str(Path(__file__).resolve().parents[1] / "var" / "cv" / "cv.html")
 
 
 def _profile_path(explicit: str | None) -> str:
@@ -76,7 +77,9 @@ def _profile_path(explicit: str | None) -> str:
 def validate_profile(path: str | None) -> int:
     try:
         target = _profile_path(path)
-        load_profile(target)
+        profile = load_profile(target)
+        # Decode the images as the server does at startup, so `ok` means the server will start.
+        prepare_cv_assets(profile, Path(target).parent)
     except ProfileError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

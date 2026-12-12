@@ -40,6 +40,23 @@ def test_validate_invalid_headline_fails_naming_headline(
     assert "Chief Wizard" not in err
 
 
+def test_validate_decodes_images(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # A photo whose content is not PNG/JPEG/WebP must fail here, not at server startup.
+    data: Any = yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
+    data["identity"]["photo"] = "photo.png"
+    (tmp_path / "photo.png").write_bytes(b"GIF89a" + b"\x00" * 64)
+    profile = tmp_path / "p.yaml"
+    profile.write_text(json.dumps(data), encoding="utf-8")
+    assert cli.main(["validate-profile", str(profile)]) == 1
+    assert "photo.png" in capsys.readouterr().err
+
+
+def test_render_cv_default_out_is_under_backend() -> None:
+    # Independent of the working directory, and inside the gitignored backend/var/.
+    backend = Path(cli.__file__).resolve().parents[1]
+    assert Path(cli.DEFAULT_CV_OUT) == backend / "var" / "cv" / "cv.html"
+
+
 def test_validate_missing_file_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["validate-profile", str(tmp_path / "nope.yaml")]) == 1
     assert "not found" in capsys.readouterr().err
