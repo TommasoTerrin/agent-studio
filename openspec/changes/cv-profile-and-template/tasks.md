@@ -92,7 +92,8 @@ Use the `frontend-design` skill (`.pi/skills/frontend-design/` for pi) for the v
 
 - [ ] 13.1 Owner: print check with the synthetic profile in Chrome and in Firefox from the CV page ("Print / Save as PDF", A4, default margins): at most 2 pages, header band, quote marks and fonts preserved, links clickable in the PDF; if Firefox cannot print from the frame, confirm "Open in new tab" + browser print works.
 - [ ] 13.2 Owner with Claude Code: write the real profile `backend/profiles/private/<name>.private.yaml` (and the photo/badge files next to it) from the reference CV PDF in `backend/profiles/private/`, run `uv run python -m app.cli validate-profile profiles/private/<name>.private.yaml`, render it with `render-cv --out var/cv/real.html`, and check it prints on at most 2 pages in Chrome and Firefox; owner sets `CANDIDATE_PROFILE_PATH` in `.env`. Verify: `git status` shows no new tracked or untracked file outside ignored paths.
-- [ ] 13.3 Owner: final `/code-review` (Sonnet or Opus) on the branch diff in Claude Code; fix the findings and re-run 12.1.
+- [x] 13.3 Owner: final `/code-review` (Sonnet or Opus) on the branch diff in Claude Code; fix the findings and re-run 12.1.
+  (Fixed: `validate-profile` decodes images; `render-cv` default output under `backend/var/`. Deferred to `job-screening`: the pre-existing exposure of hidden profile details in agent reports; agent runs on a real profile become owner-only.)
 
 ## Workflow follow-up
 
