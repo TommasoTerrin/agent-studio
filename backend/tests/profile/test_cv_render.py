@@ -206,7 +206,8 @@ def test_reading_order(synthetic: Profile) -> None:
 def test_details_hidden() -> None:
     data = _synthetic_data()
     data["projects"][0]["details"].append({"id": "proj-1.d9", "text": "internal evidence only"})
-    data["experience"][0]["details"].append({"id": "exp-1.d9", "text": "also internal only"})
+    entry = data["experience"][0]
+    entry["details"].append({"id": f"{entry['id']}.d9", "text": "also internal only"})
     html = _render(data)
     assert "internal evidence only" not in html
     assert "also internal only" not in html

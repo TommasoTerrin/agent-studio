@@ -31,38 +31,6 @@ headline_options:
   - Platform Engineer · APIs & Data
 
 experience:
-  - id: exp-1
-    kind: job
-    org: Northwind Data (fictional)
-    role: Backend Engineer
-    start: "2017-09"
-    end: "2020-02"
-    description: >-
-      Built and operated Python data-ingestion services backed by PostgreSQL for a
-      reporting platform used by several hundred analysts.
-    details:
-      - id: exp-1.d1
-        text: Reduced nightly ingestion runtime from 6 hours to 90 minutes by rewriting the Python batch jobs.
-      - id: exp-1.d2
-        text: Designed the ingestion pipeline schema and indexing strategy in PostgreSQL.
-      - id: exp-1.d3
-        text: Introduced automated database migrations and backup checks.
-  - id: exp-2
-    kind: job
-    org: Contoso Logistics (fictional)
-    role: Senior Backend Engineer
-    start: "2020-03"
-    end: "2022-10"
-    description: >-
-      Led the design of FastAPI services for route planning and shipment tracking, and owned
-      the Docker-based CI/CD pipeline for four services.
-    details:
-      - id: exp-2.d1
-        text: Cut p95 latency of the shipment-tracking API by 60% through PostgreSQL index and query tuning.
-      - id: exp-2.d2
-        text: Reduced deployment time from 40 to 8 minutes with a containerised CI/CD pipeline.
-      - id: exp-2.d3
-        text: Wrote the service template adopted by the four backend teams.
   - id: exp-3
     kind: job
     org: Fabrikam Labs (fictional)
@@ -79,6 +47,38 @@ experience:
         text: Built a document-extraction agent with schema-validated outputs.
       - id: exp-3.d3
         text: Set up regression evaluations run before every prompt change.
+  - id: exp-2
+    kind: job
+    org: Contoso Logistics (fictional)
+    role: Senior Backend Engineer
+    start: "2020-03"
+    end: "2022-10"
+    description: >-
+      Led the design of FastAPI services for route planning and shipment tracking, and owned
+      the Docker-based CI/CD pipeline for four services.
+    details:
+      - id: exp-2.d1
+        text: Cut p95 latency of the shipment-tracking API by 60% through PostgreSQL index and query tuning.
+      - id: exp-2.d2
+        text: Reduced deployment time from 40 to 8 minutes with a containerised CI/CD pipeline.
+      - id: exp-2.d3
+        text: Wrote the service template adopted by the four backend teams.
+  - id: exp-1
+    kind: job
+    org: Northwind Data (fictional)
+    role: Backend Engineer
+    start: "2017-09"
+    end: "2020-02"
+    description: >-
+      Built and operated Python data-ingestion services backed by PostgreSQL for a
+      reporting platform used by several hundred analysts.
+    details:
+      - id: exp-1.d1
+        text: Reduced nightly ingestion runtime from 6 hours to 90 minutes by rewriting the Python batch jobs.
+      - id: exp-1.d2
+        text: Designed the ingestion pipeline schema and indexing strategy in PostgreSQL.
+      - id: exp-1.d3
+        text: Introduced automated database migrations and backup checks.
   - id: exp-4
     kind: research_collaboration
     org: Example Institute of Language Technology (fictional)

@@ -24,8 +24,10 @@ def test_duplicate_id_is_named(profile_data: dict[str, Any]) -> None:
 
 
 def test_duplicate_detail_id_is_named(profile_data: dict[str, Any]) -> None:
-    profile_data["experience"][0]["details"].append({"id": "exp-1.d1", "text": "again"})
-    assert "exp-1.d1" in _error_text(profile_data)
+    entry = profile_data["experience"][0]
+    duplicate = entry["details"][0]["id"]
+    entry["details"].append({"id": duplicate, "text": "again"})
+    assert f"duplicate ids: {duplicate}" in _error_text(profile_data)
 
 
 def test_detail_id_must_use_parent_prefix(profile_data: dict[str, Any]) -> None:
