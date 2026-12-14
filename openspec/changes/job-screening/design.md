@@ -177,7 +177,8 @@ are present; else `role_title`; else `f"Posting {i}"` (1-based input position).
 
 1. `unknown` = cited ids not in `EvidenceIndex`; `unevidenced` = requirements with status `met` or
    `partial` and no known id.
-2. If either is non-empty **and `ctx.retry < ctx.max_retries`**, raise `ModelRetry` naming the unknown
+2. If either is non-empty **and `ctx.retry < ctx.max_retries`** (if `max_retries` does not carry the
+   output-retry budget inside an output validator, use the module constant: `ctx.retry < OUTPUT_RETRIES`), raise `ModelRetry` naming the unknown
    ids and the unevidenced requirements ("cite only ids from <candidate_profile>, or mark the
    requirement missing").
 3. On the last attempt the output is accepted as is; grounding in code handles it.
@@ -314,7 +315,11 @@ section starts on a new page when printed. Visual identity: warm paper, ink, one
 
 Artifact title `f"Job screening · {n} posting(s)"`; `filename_hint = f"screening-{n}-postings-{date}"`
 (e.g. `screening-3-postings-2026-12-14.html`). `AgentResult.summary` = one line per posting in rank
-order: `f"{rank}. {name} — {score}/100"` plus `f" ({k} missing must-have(s))"` when k > 0.
+order: `f"{rank}. {name} — {score}/100"` plus `f" ({k} missing must-have(s))"` when k > 0, appended
+after the progress lines of decision 4 and a blank line (`summary = progress_text + "\n" +
+ranked_lines`). Before `rendering`, `definition.execute` emits one last `progress` event with exactly
+that `summary`, so the streamed text equals the persisted assistant text (the conversation re-renders
+exactly as streamed) and the text stays prefix-growing.
 `AgentResult.output` is a Pydantic model `ScreeningResult` holding the grounded postings, scores,
 coverage and ranking (stored in `agent_runs.output`).
 
