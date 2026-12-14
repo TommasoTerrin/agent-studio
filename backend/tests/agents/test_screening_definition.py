@@ -1,0 +1,108 @@
+from datetime import UTC, datetime
+from typing import Any
+
+from app.agents.registry import AgentEvent, AgentRunContext
+from app.agents.screening.definition import JobScreeningAgent
+from app.agents.screening.schemas import ScreeningResult
+from app.core.settings import Settings
+from app.profile import EvidenceIndex, load_profile
+
+PROFILE = load_profile("profiles/example.synthetic.yaml")
+INDEX = EvidenceIndex.from_profile(PROFILE)
+
+POSTING_TEXT = "We need a backend engineer with Python and PostgreSQL experience for our team."
+
+
+def agent(settings: Settings, group_cost: int = 1) -> JobScreeningAgent:
+    return JobScreeningAgent(
+        settings.model_copy(update={"credits_screening_group_cost": group_cost}), PROFILE, INDEX
+    )
+
+
+def screening_input(count: int, labels: list[str] | None = None) -> dict[str, Any]:
+    labels = labels or [""] * count
+    return {
+        "postings": [
+            {"text": f"Posting {index}. {POSTING_TEXT}", "label": labels[index - 1]}
+            for index in range(1, count + 1)
+        ]
+    }
+
+
+def _costs(subject: JobScreeningAgent, counts: range) -> list[int]:
+    return [
+        subject.credit_cost_for(subject.input_model.model_validate(screening_input(n)))
+        for n in counts
+    ]
+
+
+def test_cost_per_started_group_of_three(settings: Settings) -> None:
+    one = agent(settings, group_cost=1)
+    assert _costs(one, range(1, 7)) == [1, 1, 1, 2, 2, 2]
+    two = agent(settings, group_cost=2)
+    assert _costs(two, range(1, 7)) == [2, 2, 2, 4, 4, 4]
+
+
+def test_conversation_titles(settings: Settings) -> None:
+    subject = agent(settings)
+    labelled = subject.input_model.model_validate(
+        screening_input(3, labels=["Acme AI Engineer", "", ""])
+    )
+    assert subject.conversation_title(labelled) == "Acme AI Engineer + 2 more"
+
+    single = subject.input_model.model_validate(screening_input(1, labels=["Acme AI Engineer"]))
+    assert subject.conversation_title(single) == "Acme AI Engineer"
+
+    plural = subject.input_model.model_validate(screening_input(2))
+    assert subject.conversation_title(plural) == "Screening of 2 postings"
+
+    one = subject.input_model.model_validate(screening_input(1))
+    assert subject.conversation_title(one) == "Screening of 1 posting"
+
+
+async def test_execute_offline(settings: Settings) -> None:
+    subject = agent(settings)
+    data = screening_input(2, labels=["First role", "Second role"])
+    events: list[AgentEvent] = []
+
+    async def emit(event: AgentEvent) -> None:
+        events.append(event)
+
+    ctx = AgentRunContext(run_id="run-1", settings=settings, emit=emit)
+    result = await subject.execute(subject.input_model.model_validate(data), ctx)
+
+    html = result.artifact_bytes.decode("utf-8")
+    assert "First role" in html
+    assert "Second role" in html
+    today = datetime.now(UTC).date().isoformat()
+    assert result.filename_hint == f"screening-2-postings-{today}"
+    assert isinstance(result.output, ScreeningResult)
+    assert len(result.output.postings) == 2
+
+    progress = [event for event in events if event.type == "progress"]
+    assert progress[-1].data["summary"] == result.summary
+    lines = result.summary.split("\n")
+    assert len(lines) == 5  # two progress lines, a blank line, two ranked lines
+    assert lines[2] == ""
+    assert lines[3].startswith("1. ")
+
+
+async def test_offline_run_ranks_the_stronger_posting_first(settings: Settings) -> None:
+    subject = agent(settings)
+    data = {
+        "postings": [
+            {
+                "label": "Weak",
+                "text": "An office role that needs Rust and Go and nothing else at all.",
+            },
+            {
+                "label": "Strong",
+                "text": POSTING_TEXT,
+            },
+        ]
+    }
+    ctx = AgentRunContext(run_id="run-2", settings=settings)
+    result = await subject.execute(subject.input_model.model_validate(data), ctx)
+    assert isinstance(result.output, ScreeningResult)
+    assert [posting.name for posting in result.output.postings] == ["Strong", "Weak"]
+    assert [posting.rank for posting in result.output.postings] == [1, 2]
