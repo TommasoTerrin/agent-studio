@@ -25,8 +25,8 @@ be labelled as fictional in the document. The root element SHALL be `<html lang=
 is not a valid short code, the renderer SHALL fall back to `en`.
 
 #### Scenario: Evidence labels
-- **WHEN** a match cites `ach-3`
-- **THEN** the document shows the human-readable achievement text for `ach-3`, not only its id
+- **WHEN** a match cites the detail `exp-2.d1`
+- **THEN** the document shows the human-readable text of that detail together with its parent experience, not only its id
 
 #### Scenario: Document language
 - **WHEN** a report with `language` = `it` is rendered
