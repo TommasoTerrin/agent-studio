@@ -146,7 +146,6 @@ def test_public_profile_without_contacts_is_valid(profile_data: dict[str, Any]) 
     assert profile.metadata.synthetic is False
 
 
-@pytest.mark.parametrize("field", ["phone", "email", "location"])
 def _rejects_contact_field(profile_data: dict[str, Any], field: str) -> None:
     profile_data = _public(profile_data)
     profile_data["identity"]["contacts"][field] = {
