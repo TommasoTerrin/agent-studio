@@ -41,7 +41,7 @@ npm ci && npm run lint && npm run typecheck && npm run build
 npx playwright test                         # E2E against the running compose stack (AGENT_MODEL=test)
 
 # Evaluations (manual, real model, costs money) — from backend/
-uv run python -m evals.prospect.run
+uv run python -m evals.screening.run         # planned in evaluations-and-observability
 ```
 
 ## Configuration and secrets

@@ -1,0 +1,40 @@
+## MODIFIED Requirements
+
+### Requirement: Create conversation
+`POST /api/v1/conversations` with a registered `agent_id` SHALL create an empty conversation owned by
+the caller and return it with 201. An unknown agent SHALL yield 404 `agent_not_found`.
+
+#### Scenario: New Job Screening conversation
+- **WHEN** a signed-in user creates a conversation with `agent_id` `job-screening`
+- **THEN** the response is 201 with the conversation id, agent id, the default title "New screening" and timestamps
+
+#### Scenario: New Prospect Generator conversation
+- **WHEN** a signed-in user creates a conversation with `agent_id` `prospect-generator`, which is retired
+- **THEN** the response is 404 with code `agent_not_found`
+
+### Requirement: Conversation title
+A conversation's title SHALL be set from its first input by the conversation's agent (truncated to 120
+characters) and the conversation's updated time SHALL change whenever a message is added. For a
+screening the title is "Screening · <first posting label>" with "(+N more)" for further postings, or
+"Screening · N postings" when the first posting has no label.
+
+#### Scenario: Title from brief
+- **WHEN** the first screening has 3 postings and the first is labelled "Acme - AI Engineer"
+- **THEN** the conversation title becomes "Screening · Acme - AI Engineer (+2 more)"
+
+#### Scenario: Title without labels
+- **WHEN** the first screening has 2 postings without labels
+- **THEN** the conversation title becomes "Screening · 2 postings"
+
+### Requirement: Read conversation with messages
+`GET /api/v1/conversations/{id}` SHALL return the conversation with all its messages in order, each with
+role, parts, run id (if any) and timestamp, so that a client can re-render it exactly as it was streamed.
+Another user's conversation SHALL yield 404. Conversations of retired agents SHALL remain readable.
+
+#### Scenario: Reload after a run
+- **WHEN** a user reloads a conversation in which a run succeeded
+- **THEN** the messages include the user's input and the assistant message with its text and an artifact part referencing the artifact id
+
+#### Scenario: Retired agent conversation
+- **WHEN** a user reads their conversation created with `prospect-generator` before it was retired
+- **THEN** the response is 200 with all its messages and artifact parts

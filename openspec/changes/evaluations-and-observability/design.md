@@ -22,7 +22,8 @@ Pydantic AI are v2.78.x. `LLMJudge` defaults to an OpenAI model, so the judge mo
 - **Run span**: `RunExecutor._run` wraps execution in `logfire.span("agent run {agent_id}", run_id=..., ...)`
   and sets usage/outcome attributes at the end; the span is started with the request's context captured when
   the task is launched (`opentelemetry.context` copied into the task) so it nests under the request trace.
-- **Eval layout** `backend/evals/prospect/`: `dataset.yaml` (Pydantic Evals format; inputs = `ProspectBrief`,
+- **Eval layout** (to be revised for the Job Screening agent, see the pointer in proposal.md)
+  `backend/evals/prospect/`: `dataset.yaml` (Pydantic Evals format; inputs = `ProspectBrief`,
   metadata = `expected_supported`, `expected_gaps`, `category`), `evaluators.py` (`ValidSchema`, `Grounded`,
   `GapsDetected` — keyword/phrase matching against normalised requirement text, `NoForbiddenClaims`,
   `Complete`), `judge.py` (`LLMJudge(rubric=..., model=settings.eval_judge_model, include_input=True)`),

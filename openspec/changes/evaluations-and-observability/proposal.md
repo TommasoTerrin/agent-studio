@@ -22,7 +22,17 @@ long it took and what it cost — without leaking personal data.
 
 Out of scope: automatic real-model evals in CI, dashboards/alerts, prompt optimisation loops.
 
-Depends on: `chat-and-artifacts` (run-level spans), `prospect-agent` (agent under test).
+Depends on: `chat-and-artifacts` (run-level spans), `job-screening` (agent under test).
+
+> **Pointer from `job-screening` (ADR 0007):** the Prospect Generator was removed and replaced by the
+> Job Screening agent, and no real-model run was made in that change (the owner's key was broken).
+> Before implementing, revise this change with `/openspec-update-change`: the dataset becomes
+> screening inputs (1-6 postings + context) with expected must-have/nice-to-have requirements and
+> met/partial/missing judgments per posting; evaluators check grounding of evidence ids, the share of
+> flagged (dropped/unverified) claims, English output, must-have classification and injection
+> resistance; scores and keyword coverage are computed by code, so they are asserted exactly, not judged.
+> The layout below still says `evals/prospect` and `ProspectBrief`: read them as `evals/screening` and
+> the screening input.
 
 ## Capabilities
 
