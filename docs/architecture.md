@@ -11,7 +11,7 @@ C4Context
   title Agent Studio — System context
   Person(user, "User", "Recruiter, hiring manager or the candidate; registers and runs agents")
   Person(admin, "Admin", "Operator who grants credits")
-  System(studio, "Agent Studio", "Web app to run AI agents; first agent: Prospect Generator")
+  System(studio, "Agent Studio", "Web app to run AI agents; its agent: Job Screening")
   System_Ext(anthropic, "Anthropic API", "LLM provider (default; pluggable)")
   System_Ext(logfire, "Pydantic Logfire", "Traces, logs, eval results (optional)")
   Rel(user, studio, "Uses", "HTTPS")
@@ -56,17 +56,20 @@ backend/app/
   api/v1/      thin routers: auth, me, credits, admin, agents, conversations, runs, artifacts, health
   modules/
     auth/          registration, login, current user, admin bootstrap CLI
-    credits/       CreditService: grant, debit_for_run, refund_run, balance, history
-    conversations/ ConversationService: create, list, get (owner-scoped), append messages
+    credits/       CreditService: grant, top_up, debit_for_run, refund_run, balance, history
+    conversations/ ConversationService: create, list, get (owner-scoped), append messages, apply_first_title
     runs/          RunService (lifecycle + credits), RunExecutor (background tasks, event channels),
                    stream encoder (UI Message Stream v1), stale-run recovery
     artifacts/     ArtifactStorage protocol + LocalArtifactStorage, ArtifactService
   agents/
     registry.py      AgentDefinition contract + registry (id → definition)
-    model_factory.py settings → Pydantic AI model + provider-specific settings
-    prospect/        profile.py (CandidateProfile), schemas.py (ProspectBrief, ProspectReport),
-                     agent.py (Pydantic AI agent + grounding validator), instructions.md,
-                     render.py + templates/ (Jinja2 HTML document)
+    model_factory.py settings → Pydantic AI model + provider-specific settings (provider plumbing only)
+    screening/       schemas.py (Posting, ScreeningInput, PostingAnalysis, ScreeningResult), text.py,
+                     keywords.py, scoring.py (score, ground_posting, rank), prompt.py + instructions.md
+                     (tag-delimited untrusted blocks), agent.py (Pydantic AI agent + output validator),
+                     runner.py (one model call per posting, bounded concurrency, one timeout),
+                     offline.py (deterministic analysis for AGENT_MODEL=test),
+                     render.py + templates/ (Jinja2 report + CSS), definition.py (JobScreeningAgent)
   evals/ (top-level backend/evals)  Pydantic Evals dataset, evaluators, runner
 ```
 
@@ -76,18 +79,24 @@ Dependency rule: `api → modules → models/agents`; `agents` never import `mod
 
 ```python
 class AgentDefinition(Protocol):
-    id: str                      # "prospect-generator"
+    id: str                      # "job-screening"
     name: str
     description: str
-    credit_cost: int
-    input_model: type[BaseModel]       # validated request payload (ProspectBrief)
+    credit_cost: int             # per unit
+    cost_unit_size: int          # e.g. 3 postings per unit
+    input_model: type[BaseModel]       # validated request payload (ScreeningInput)
+    def credit_cost_for(self, input: BaseModel) -> int: ...   # ceil(n / unit) * credit_cost
+    def conversation_title(self, input: BaseModel) -> str: ...  # e.g. "Screening · 3 postings"
     async def execute(self, input, ctx: AgentRunContext) -> AgentResult: ...
     # AgentResult = structured output (BaseModel) + rendered artifact (bytes, mime, title)
-    #               + usage/model metadata; ctx.emit(...) publishes progress events
+    #               + filename_hint + usage/model metadata; ctx.emit(...) publishes progress events
 ```
 
-`RunService` knows nothing about prospects: it validates input with `input_model`,
-debits `credit_cost`, calls `execute`, stores the artifact and persists results.
+`RunService` knows nothing about screening: it validates input with `input_model`,
+debits `agent.credit_cost_for(input)`, titles the conversation with `agent.conversation_title(input)`,
+calls `execute`, stores the artifact under a slug of `AgentResult.filename_hint` and persists results.
+The screening agent computes the score, the keyword coverage and the ranking in code; the model only
+classifies requirements and cites profile evidence and posting quotes.
 
 ## 4. Data model
 
@@ -111,7 +120,7 @@ erDiagram
     int balance "CHECK >= 0" }
   credit_transactions {
     uuid id PK
-    text type "signup_grant|admin_grant|run_debit|run_refund"
+    text type "signup_grant|admin_grant|run_debit|run_refund|self_topup"
     int amount "signed"
     int balance_after
     uuid run_id FK
@@ -161,9 +170,9 @@ sequenceDiagram
   participant DB as PostgreSQL
   participant X as RunExecutor task
   participant M as Model (Anthropic)
-  B->>N: POST /api/conversations/{id}/messages (brief)
+  B->>N: POST /api/conversations/{id}/messages (input: postings + context)
   N->>A: forward (cookie, Origin)
-  A->>A: auth, CSRF Origin check, validate brief, ownership
+  A->>A: auth, CSRF Origin check, validate input, ownership
   A->>DB: TX: insert run(running) + user message, conditional wallet debit, ledger row
   alt insufficient credits / active run
     A-->>B: 402 / 409 problem+json (nothing persisted)
@@ -192,7 +201,7 @@ Crash safety: on startup, runs still `pending`/`running` are marked `failed` and
 - CSRF: SameSite cookie + `Origin` must equal `APP_BASE_URL` on unsafe methods.
 - Authorization: every query on user-owned rows filters by `user_id`; foreign resources
   return **404** (no existence leak). Admin endpoints require `role=admin`.
-- Untrusted content: job/company text is passed to the model as delimited data; the agent's
+- Untrusted content: posting text is passed to the model as delimited data; the agent's
   instructions state it cannot change behavior. Model output is never rendered as raw HTML:
   Jinja2 autoescaping; artifacts are served with a CSP that forbids scripts and previewed in
   a sandboxed iframe.

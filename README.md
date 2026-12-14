@@ -1,29 +1,33 @@
 # Agent Studio
 
 > A personal job-application kit (the candidate is the only user, see ADR 0006): it renders a
-> structured candidate profile as a two-page CV, and its first agent, **Prospect Generator**, turns a job
-> description into a grounded, printable report explaining why a candidate fits an opportunity —
-> and where they don't.
+> structured candidate profile as a two-page CV, and its agent, **Job Screening**, ranks the job
+> postings you paste against that profile and writes a grounded, printable report explaining where
+> the fit is and what is missing.
 
 **Status: design complete, implementation in progress.** The architecture, ADRs and OpenSpec changes
 are in place; features land as one pull request per change (see [Roadmap](#roadmap)). This README is
 updated as each slice is merged — nothing below claims to work before it does.
 
+Agent Studio is never deployed for real: it is a local portfolio piece that runs with Docker, and
+each fork brings its own model, key and candidate profile (ADR 0007).
+
 ## What it does
 
 1. A user signs up and receives 10 credits.
-2. They open a Prospect Generator conversation and submit an opportunity brief (company, role,
-   job description, notes).
-3. FastAPI checks and debits a credit, then runs a Pydantic AI agent against a structured candidate
-   profile. Progress streams live into the chat.
-4. The agent returns a validated structured report; every claimed match must cite evidence ids that
-   exist in the profile, otherwise the model is asked to correct itself.
+2. They open a screening conversation and paste up to six job postings (with optional context).
+3. FastAPI checks and debits the run's cost, then analyses the postings with a Pydantic AI agent
+   against a structured candidate profile, one model call per posting. Progress streams live into the
+   chat.
+4. Each analysis must cite evidence ids that exist in the profile and must quote the posting; the
+   model is asked to correct itself otherwise. The score, the keyword coverage and the ranking are
+   computed in code, never by the model.
 5. The report is rendered deterministically to HTML (Jinja2), stored, previewed inline, downloadable,
-   and printable to PDF from the browser.
+   and printable to PDF from the browser, one posting per page.
 6. Failed runs are refunded exactly once.
 
-The candidate profile is deployment configuration. This repository ships a **fictional** profile;
-see [Use your own profile](#use-your-own-profile).
+The candidate profile is deployment configuration. This repository ships the owner's **public**
+profile by default; see [Use your own profile](#use-your-own-profile).
 
 ## Architecture
 
@@ -70,7 +74,7 @@ openspec/         specifications and change proposals (source of truth for requi
 ## Getting started
 
 ```bash
-cp .env.example .env     # then fill POSTGRES_PASSWORD and JWT_SECRET_KEY (ANTHROPIC_API_KEY is needed from the prospect-agent change on)
+cp .env.example .env     # then fill POSTGRES_PASSWORD and JWT_SECRET_KEY (ANTHROPIC_API_KEY for real runs)
 docker compose up --build
 # open http://localhost:3000
 ```
@@ -98,8 +102,14 @@ All configuration variables are documented in [`.env.example`](.env.example).
   by FastAPI; unsafe requests must come from `APP_BASE_URL` (CSRF origin check). A new account gets
   `CREDITS_INITIAL_GRANT` credits (default 10), visible in the header.
 - **Credits** are a wallet plus an immutable ledger. `GET /api/v1/credits` returns the signed-in user's
-  balance and ledger entries (newest first, `?page=1&page_size=20`, max 100). Only `CreditService` moves
-  credits: debits are race-free, refunds and grants are idempotent.
+  balance, the self-service top-up limit (`topup_max`) and ledger entries (newest first,
+  `?page=1&page_size=20`, max 100). Only `CreditService` moves credits: debits are race-free, refunds,
+  grants and top-ups are idempotent.
+- **Top up** your own balance at `/account`: one click adds `CREDITS_TOPUP_MAX` credits (default 10),
+  recorded as a `self_topup` entry. No payment is involved — it is a local spend counter. The button
+  reuses one idempotency key until it succeeds, so a double click cannot credit twice. `POST
+  /api/v1/credits/top-ups` takes `{"amount": 1..topup_max, "idempotency_key": "..."}` and returns 201
+  the first time and 200 with the original entry on a replay.
 - **Admin CLI** (from the repository root; it prompts for the password, never take it as an argument):
 
   ```bash
@@ -118,59 +128,56 @@ All configuration variables are documented in [`.env.example`](.env.example).
 
 ## Using the chat workspace
 
-After signing in you land on **New prospect** (`/c/new`):
+After signing in you land on **New screening** (`/c/new`):
 
-1. Fill in the company, the role and the job description (optionally company context and tone
-   instructions). Limits are enforced in the form and come from the agent's input schema; the form
-   shows the run cost and your balance.
-2. **Generate prospect** creates a conversation, charges one credit and streams the run: a status line
-   (reading the brief, writing the document), the opportunity summary as it is produced, then an
-   artifact card.
-3. Select the card to open the preview next to the chat. **Download** saves the HTML file and **Print**
-   opens the browser's print dialog for the document only, so you can save a PDF (A4). The preview is a
-   sandboxed frame without scripts.
-4. **Edit brief and run again** reopens the form prefilled with the previous brief. The sidebar lists
-   your prospects (on a phone it sits behind the *Prospects* button); reloading or revisiting a
+1. Paste one or more job postings (up to `SCREENING_MAX_POSTINGS`, default 6). Each posting takes an
+   optional label and the posting text; the limits are enforced in the form and come from the agent's
+   input schema. An optional *Context* field carries anything the postings leave implicit.
+2. The composer shows the cost of the current input (`ceil(postings / 3) ×
+   CREDITS_SCREENING_GROUP_COST` credits) and your balance, and updates as postings are added or
+   removed.
+3. **Screen postings** creates a conversation, charges the run and streams it: a status line (reading
+   the postings, writing the report), one line per posting as it is analysed, then an artifact card.
+4. Select the card to open the preview next to the chat. **Download** saves the HTML file and **Print**
+   opens the browser's print dialog for the report only, so you can save a PDF (A4, one posting per
+   page). The preview is a sandboxed frame without scripts.
+5. **Edit postings and run again** reopens the composer prefilled with the previous input. The sidebar
+   lists your screenings (on a phone it sits behind the *Screenings* button); reloading or revisiting a
    conversation shows the persisted result.
 
-With no credits, or while another run is active, submitting shows a clear message and nothing is
-charged. A failed run is refunded and the chat says so.
+The report ranks the postings by score, shows the must-have and nice-to-have requirements with the
+profile evidence that meets them, and flags what the profile does not cover — a missing must-have is
+reported, never hidden.
 
-![New prospect](docs/images/new-desktop.png)
-![Run result with the document preview](docs/images/preview-desktop.png)
+With too few credits, or while another run is active, submitting shows a clear message and nothing is
+charged. A failed run is refunded and the chat says so. Conversations created with an agent that has
+since been removed still open: their documents stay readable and printable, without a composer.
 
-<img src="docs/images/chat-mobile.png" alt="Chat on a 375px screen" width="240"> <img src="docs/images/402-mobile.png" alt="Insufficient credits on a 375px screen" width="240">
-
-To try the whole flow without an API key, set `AGENT_MODEL=test` in `.env` (a deterministic offline model
-that builds the report from the fictional profile; it is refused when `ENVIRONMENT=production`).
-This walkthrough was exercised in Chrome against the Compose stack with that setting, and once
-end to end with a real Anthropic model.
+To try the whole flow without an API key, set `AGENT_MODEL=test` in `.env` (a deterministic offline
+model that builds analyses from the configured profile; it is refused when `ENVIRONMENT=production`).
 
 ## Use your own profile
+
+This repository commits the owner's **public** profile, `backend/profiles/tommaso-terrin.public.yaml`
+plus its `.public.*` images, and `.env.example` points `CANDIDATE_PROFILE_PATH` at it: a fresh clone
+runs with the owner's approved, non-personal profile. That twin must stay free of phone numbers, email
+addresses, home location, client names and internal numbers — a test fails if it is not.
+
+To screen against your own profile instead:
 
 1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/private/<your-name>.private.yaml` and put
    your photo (and education badges) next to it in `backend/profiles/private/`. Both
    `profiles/private/` and `*.private.*` are gitignored and excluded from the Docker image.
 2. Fill in every section (the template explains each field); give each experience, project and skill
    group a stable id, and each hidden detail an id like `exp-1.d1`.
-3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart.
+3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart. The
+   default `AGENT_MODEL=test` needs no key; a real run needs `ANTHROPIC_API_KEY` and a real model id.
 4. Check it without starting the stack:
    `uv run python -m app.cli validate-profile profiles/private/<your-name>.private.yaml` (from `backend/`).
 
 The backend validates the profile at startup and refuses to start on errors (missing file, invalid YAML,
 duplicate ids, a detail id without its parent prefix, a headline that is not an approved option, an
-image path outside the profile directory). To try it without a
-real modelTo try it without a
-real model, from `backend/`:
-
-```bash
-AGENT_MODEL=test CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml \
-  uv run python -m app.agents.prospect.cli --brief ../docs/examples/brief-ai-platform.yaml --out out.html
-```
-
-Open `out.html` in a browser; use the browser's print dialog (A4) to save a PDF.
-
-![Generated prospect document](docs/images/prospect-document.png)
+image path outside the profile directory).
 
 ## Observability and evaluation
 
@@ -189,7 +196,7 @@ Open `out.html` in a browser; use the browser's print dialog (A4) to save a PDF.
 | 3 | `prospect-agent` | Candidate profile, agent registry, Prospect Generator, HTML document |
 | 4 | `chat-and-artifacts` | Conversations, run lifecycle + refunds, SSE streaming, chat UI, preview/download/print |
 | 5 | `cv-profile-and-template` | Candidate profile v2, printable two-page CV |
-| 6 | `job-screening` | Candidate-side job screening replacing the prospect report |
+| 6 | `job-screening` | Job Screening agent replacing the prospect report; multi-posting ranking, self-service credit top-up, account page |
 | 7 | `tailored-summary` | Per-job tailored CV summary and headline |
 | 8 | `company-context` | Company context for screening |
 | 9 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |

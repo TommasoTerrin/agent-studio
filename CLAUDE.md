@@ -2,9 +2,12 @@
 
 Agent Studio is a personal job-application kit and public portfolio project (ADR 0006): the candidate is
 the only user. Users sign in, spend credits (a spend cap) to run agents through a chat UI, and receive
-generated documents; the candidate profile also renders as a printable two-page CV. The first agent,
-**Prospect Generator** (kept until `job-screening` replaces it), compares an opportunity (company + job description) with a structured candidate
-profile and produces a grounded, printable HTML report. It is a candidate-side tool, not a hiring/ranking system.
+generated documents; the candidate profile also renders as a printable two-page CV. Its agent is
+**Job Screening**: it compares one or more job postings with a structured candidate profile and produces
+a grounded, printable HTML report that ranks the postings by fit and flags what is missing. It is a
+candidate-side tool, not a hiring/ranking system. The app is never deployed for real: it runs locally
+with Docker, and each fork brings its own model, key and profile, with the owner's public profile as the
+default (ADR 0007).
 
 ## Where things live
 
@@ -15,7 +18,7 @@ profile and produces a grounded, printable HTML report. It is a candidate-side t
 | Architecture overview, diagrams | `docs/architecture.md` |
 | Backend (FastAPI, Python 3.13, uv) | `backend/app/{core,db,models,api,modules,agents}`, tests in `backend/tests`, evals in `backend/evals` |
 | Frontend (Next.js 16, React 19, AI SDK 7) | `frontend/src` |
-| Candidate profile (schema v2) | `backend/profiles/example.synthetic.yaml` (committed, fictional); real profiles and photos under `backend/profiles/private/` or `*.private.*` (gitignored) |
+| Candidate profile (schema v2) | `backend/profiles/example.synthetic.yaml` (committed, fictional) and the owner's public twin `backend/profiles/*.public.*` (committed, default profile); a fork's real profile and photos stay under `backend/profiles/private/` or `*.private.*` (gitignored) |
 
 Module rules: routers in `api/` are thin; business logic and transactions live in `modules/*` services;
 `agents/` contains only AI-specific code and never imports `modules/`; only `agents/model_factory.py`
@@ -99,7 +102,7 @@ robot imagery or decorative AI effects.
 ## Security requirements
 
 Argon2id passwords; JWT only in `HttpOnly; SameSite=Lax` cookie; CSRF `Origin` check on unsafe methods;
-every user-owned query filters by owner and returns 404 for foreign resources; brief text is untrusted
+every user-owned query filters by owner and returns 404 for foreign resources; posting text is untrusted
 data for the model; model output is never rendered as raw HTML (Jinja2 autoescape, artifact CSP, sandboxed
 iframe); credit movements only through `CreditService` in a DB transaction with idempotency keys.
 
