@@ -63,3 +63,16 @@ def test_secret_repr_is_masked() -> None:
     s = make()
     assert SECRET_JWT not in repr(s)
     assert SECRET_DB not in repr(s)
+
+
+def test_screening_defaults() -> None:
+    s = make()
+    assert s.credits_screening_group_cost == 1
+    assert s.screening_max_postings == 6
+    assert s.credits_topup_max == 10
+
+
+@pytest.mark.parametrize("value", [0, 31])
+def test_screening_max_postings_bounds(value: int) -> None:
+    with pytest.raises(ValidationError):
+        make(screening_max_postings=value)
