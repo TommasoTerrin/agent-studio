@@ -98,9 +98,7 @@ async def test_screening_streams_one_delta_per_posting(
     deltas = [chunk["delta"] for chunk in chunks if chunk["type"] == "text-delta"]
     analysed = [delta for delta in deltas if delta.startswith("Analysed ")]
     assert len(analysed) == 3
-    assert all(
-        re.fullmatch(r"Analysed Role \d: \d+/100", delta.rstrip("\n")) for delta in analysed
-    )
+    assert all(re.fullmatch(r"Analysed Role \d: \d+/100", delta.rstrip("\n")) for delta in analysed)
     assert all(delta.endswith("\n") for delta in analysed)
     streamed = "".join(deltas)
     _, assistant = await messages_of(app, conv)

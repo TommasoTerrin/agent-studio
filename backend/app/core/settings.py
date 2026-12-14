@@ -34,7 +34,6 @@ class Settings(BaseSettings):
 
     # Credits
     credits_initial_grant: int = 10
-    credits_prospect_run_cost: int = 1
     credits_screening_group_cost: int = Field(default=1, ge=1)
     credits_topup_max: int = Field(default=10, ge=1, le=1000)
 

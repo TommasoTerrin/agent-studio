@@ -1,4 +1,4 @@
-"""Smoke test: the Pydantic AI APIs the prospect agent relies on exist in the installed version."""
+"""Smoke test: the Pydantic AI APIs the screening agent relies on exist in the installed version."""
 
 from pydantic import BaseModel
 from pydantic_ai import Agent, ModelResponse, NativeOutput, TextPart, models
