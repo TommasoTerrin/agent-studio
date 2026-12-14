@@ -3,12 +3,11 @@ import type { UIMessage } from "ai";
 // Shapes shared by the chat workspace. They mirror the FastAPI responses; no logic lives here
 // beyond presentation helpers (limits from the agent's JSON schema, error copy).
 
-export type Brief = {
-  company_name: string;
-  company_context: string;
-  role_title: string;
-  job_description: string;
-  additional_instructions: string;
+export type Posting = { text: string; label: string };
+
+export type ScreeningInput = {
+  postings: Posting[];
+  context: string;
 };
 
 export type RunStatus = "running" | "rendering" | "succeeded" | "failed";
@@ -17,15 +16,21 @@ export type ArtifactData = { id: string; title: string; mime_type: string };
 
 export type StudioMessage = UIMessage<
   unknown,
-  { run: RunData; artifact: ArtifactData; brief: Brief }
+  { run: RunData; artifact: ArtifactData; brief: ScreeningInput }
 >;
+
+type SchemaField = { minLength?: number; maxLength?: number; maxItems?: number };
 
 export type AgentInfo = {
   id: string;
   name: string;
   description: string;
   credit_cost: number;
-  input_schema: { properties?: Record<string, { minLength?: number; maxLength?: number }> };
+  cost_unit_size: number;
+  input_schema: {
+    properties?: Record<string, SchemaField>;
+    $defs?: Record<string, { properties?: Record<string, SchemaField> }>;
+  };
 };
 
 export type ConversationSummary = {
@@ -47,59 +52,77 @@ export type StoredMessage = {
 
 export type ConversationDetail = ConversationSummary & { messages: StoredMessage[] };
 
-export const EMPTY_BRIEF: Brief = {
-  company_name: "",
-  company_context: "",
-  role_title: "",
-  job_description: "",
-  additional_instructions: "",
+export const EMPTY_INPUT: ScreeningInput = {
+  postings: [{ text: "", label: "" }],
+  context: "",
 };
 
 export function toStudioMessages(stored: StoredMessage[]): StudioMessage[] {
   return stored.map((m) => ({ id: m.id, role: m.role, parts: m.parts }));
 }
 
-/** The latest brief the conversation was run with, for prefilling a follow-up run. */
-export function lastBrief(messages: StudioMessage[]): Brief | null {
+/**
+ * The latest input the conversation was run with, for prefilling a follow-up run. Older
+ * conversations carry a brief that has no postings; those are ignored.
+ */
+export function lastInput(messages: StudioMessage[]): ScreeningInput | null {
   for (const message of [...messages].reverse()) {
     for (const part of message.parts) {
-      if (part.type === "data-brief") return part.data;
+      if (part.type === "data-brief" && Array.isArray(part.data?.postings)) return part.data;
     }
   }
   return null;
 }
 
-export type FieldLimits = Record<keyof Brief, { min: number; max: number }>;
-
-const FALLBACK_LIMITS: FieldLimits = {
-  company_name: { min: 1, max: 200 },
-  company_context: { min: 0, max: 8000 },
-  role_title: { min: 1, max: 200 },
-  job_description: { min: 50, max: 20000 },
-  additional_instructions: { min: 0, max: 2000 },
+export type ScreeningLimits = {
+  maxPostings: number;
+  text: { min: number; max: number };
+  label: { max: number };
+  context: { max: number };
 };
 
-/** Length limits come from the agent's input schema so they never drift from the backend. */
-export function fieldLimits(agent: AgentInfo): FieldLimits {
+const FALLBACK_LIMITS: ScreeningLimits = {
+  maxPostings: 6,
+  text: { min: 50, max: 20000 },
+  label: { max: 200 },
+  context: { max: 4000 },
+};
+
+/** Limits come from the agent's input schema so they never drift from the backend. */
+export function screeningLimits(agent: AgentInfo): ScreeningLimits {
   const properties = agent.input_schema.properties ?? {};
-  const limits = { ...FALLBACK_LIMITS };
-  for (const key of Object.keys(limits) as (keyof Brief)[]) {
-    const property = properties[key];
-    if (property) {
-      limits[key] = {
-        min: property.minLength ?? limits[key].min,
-        max: property.maxLength ?? limits[key].max,
-      };
-    }
-  }
-  return limits;
+  const posting = agent.input_schema.$defs?.Posting?.properties ?? {};
+  const text = posting.text ?? {};
+  const label = posting.label ?? {};
+  const context = properties.context ?? {};
+  return {
+    maxPostings: properties.postings?.maxItems ?? FALLBACK_LIMITS.maxPostings,
+    text: {
+      min: text.minLength ?? FALLBACK_LIMITS.text.min,
+      max: text.maxLength ?? FALLBACK_LIMITS.text.max,
+    },
+    label: { max: label.maxLength ?? FALLBACK_LIMITS.label.max },
+    context: { max: context.maxLength ?? FALLBACK_LIMITS.context.max },
+  };
 }
 
-/** The text the user sees for their brief in the conversation. */
-export function briefSummary(brief: Brief): string {
-  const description = brief.job_description.trim().replace(/\s+/g, " ");
-  const excerpt = description.length > 280 ? `${description.slice(0, 277)}…` : description;
-  return `${brief.role_title.trim()} at ${brief.company_name.trim()}\n\n${excerpt}`;
+/** Mirrors the backend: one charge per `cost_unit_size` postings, rounded up. */
+export function runCost(postings: number, agent: AgentInfo): number {
+  const unit = Math.max(1, agent.cost_unit_size);
+  return agent.credit_cost * Math.max(1, Math.ceil(postings / unit));
+}
+
+/** The text the user sees for their input in the conversation. */
+export function screeningSummary(input: ScreeningInput): string {
+  const count = input.postings.length;
+  const lines = input.postings.map((posting, index) => {
+    const label = posting.label.trim();
+    if (label) return label;
+    const text = posting.text.trim().replace(/\s+/g, " ");
+    if (!text) return `Posting ${index + 1}`;
+    return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+  });
+  return [`Screening of ${count} ${count === 1 ? "posting" : "postings"}`, ...lines].join("\n");
 }
 
 export type RunProblem = {
@@ -130,7 +153,7 @@ export function describeRunError(
       run_in_progress:
         "Another run is still in progress. Wait for it to finish, then submit again. Nothing was charged.",
       validation_error:
-        "The brief was not accepted. Check that each field is within its length limit. Nothing was charged.",
+        "The input was not accepted. Check that each posting is within its limits. Nothing was charged.",
       not_authenticated: "Your session has expired. Sign in again to continue.",
       csrf_failed: "This request was blocked. Reload the page and try again.",
       not_found: "This conversation no longer exists.",

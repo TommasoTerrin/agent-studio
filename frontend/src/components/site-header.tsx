@@ -23,7 +23,9 @@ export async function SiteHeader() {
               <Link href="/cv" className="text-primary underline">
                 CV
               </Link>
-              <span className="text-muted-foreground">{session.email}</span>
+              <Link href="/account" className="text-muted-foreground underline">
+                {session.email}
+              </Link>
               <span aria-label={`${session.credits} credits`} className="tabular-nums">
                 {session.credits} {session.credits === 1 ? "credit" : "credits"}
               </span>
