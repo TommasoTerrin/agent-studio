@@ -6,10 +6,13 @@ from pathlib import Path
 import pytest
 
 from app.core.settings import Settings
+from app.profile import load_profile
 
 pytestmark = pytest.mark.unit
 
 ENV_EXAMPLE = Path(__file__).resolve().parents[2] / ".env.example"
+BACKEND = Path(__file__).resolve().parents[1]
+PROFILE_PATH_LINE = re.compile(r"^CANDIDATE_PROFILE_PATH=(.+)$", re.MULTILINE)
 
 # Variables used by Compose or the frontend only; the backend does not read them.
 NON_BACKEND_KEYS = {"BACKEND_INTERNAL_URL", "NEXT_PUBLIC_REPO_URL"}
@@ -51,3 +54,10 @@ def test_drift_is_detected_for_undocumented_setting() -> None:
 def test_drift_is_detected_for_unused_variable() -> None:
     docs = documented_keys(ENV_EXAMPLE.read_text("utf-8")) | {"STALE_VARIABLE"}
     assert unused(docs, setting_keys()) == {"STALE_VARIABLE"}
+
+
+def test_example_profile_path_is_public() -> None:
+    match = PROFILE_PATH_LINE.search(ENV_EXAMPLE.read_text("utf-8"))
+    assert match is not None, "CANDIDATE_PROFILE_PATH is missing from .env.example"
+    profile = load_profile(BACKEND / match.group(1).strip())
+    assert profile.metadata.public is True
