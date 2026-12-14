@@ -1,0 +1,220 @@
+:root {
+  --paper: #f7f3ea;
+  --ink: #1b2422;
+  --muted: #5c6b67;
+  --rule: #d8d0bf;
+  --accent: #0f5f5c;
+  --accent-ink: #0a4341;
+  --wash: #ece4d4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+body {
+  margin: 0 auto;
+  padding: 3rem 1.5rem 4rem;
+  max-width: 74ch;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  margin: 0 0 0.3rem;
+  font-size: 2.35rem;
+}
+
+h2 {
+  margin: 2.8rem 0 0.9rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 1.45rem;
+}
+
+h3 {
+  margin: 1.7rem 0 0.45rem;
+  color: var(--accent-ink);
+  font-size: 1.05rem;
+}
+
+p {
+  margin: 0 0 0.8rem;
+}
+
+a {
+  color: var(--accent-ink);
+  text-underline-offset: 0.18em;
+}
+
+.masthead {
+  padding-top: 1.1rem;
+  border-top: 4px solid var(--accent);
+}
+
+.kicker {
+  margin: 0 0 0.5rem;
+  color: var(--accent-ink);
+  font-size: 0.95rem;
+  font-style: italic;
+}
+
+.headline {
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+
+.meta {
+  margin-top: 0.9rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.fiction {
+  padding: 0.55rem 0.8rem;
+  border-left: 3px solid var(--accent);
+  background: var(--wash);
+  font-size: 0.92rem;
+}
+
+.context p {
+  white-space: pre-line;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+}
+
+thead th {
+  padding: 0.45rem 0.6rem 0.45rem 0;
+  border-bottom: 2px solid var(--accent);
+  text-align: left;
+  font-weight: 600;
+}
+
+tbody td {
+  padding: 0.5rem 0.6rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+.ranking td:first-child,
+.ranking th:first-child {
+  width: 3.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.posting {
+  margin-top: 3.2rem;
+}
+
+.posting-head .score {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.posting-head .score strong {
+  color: var(--ink);
+  font-size: 1.15rem;
+}
+
+.callout {
+  margin: 1rem 0 1.2rem;
+  padding: 0.8rem 1rem;
+  border-left: 4px solid var(--accent);
+  background: var(--wash);
+  break-inside: avoid;
+}
+
+.callout h3 {
+  margin-top: 0;
+}
+
+.callout ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.flag {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--accent-ink);
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.ev {
+  display: block;
+}
+
+.ev .kind {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.keywords {
+  font-variant-numeric: tabular-nums;
+}
+
+.kw.missing {
+  color: var(--muted);
+}
+
+.method {
+  margin-top: 3.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.method ul {
+  padding-left: 1.2rem;
+}
+
+footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@page {
+  size: A4;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  body {
+    padding: 0;
+    max-width: none;
+    font-size: 11pt;
+  }
+
+  .posting {
+    break-before: page;
+  }
+
+  tr,
+  .callout {
+    break-inside: avoid;
+  }
+}
