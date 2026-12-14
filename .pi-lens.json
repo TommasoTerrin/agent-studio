@@ -1,4 +1,5 @@
 {
+  "ignore": [".env", ".env.*", "!.env.example"],
   "rules": {
     "profile-data": {
       "disable": [
