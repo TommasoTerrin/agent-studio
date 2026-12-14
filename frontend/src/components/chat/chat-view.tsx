@@ -133,6 +133,7 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
 
   // A conversation created from /c/new carries its first input in sessionStorage.
   useEffect(() => {
+    if (!agent) return; // a read-only conversation never consumes a pending input
     const key = pendingBriefKey(conversationId);
     const stored = sessionStorage.getItem(key);
     if (!stored) return;
@@ -143,7 +144,7 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
       // An unreadable input is dropped; the empty composer is shown instead.
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `submit` only closes over `sendMessage`
-  }, [conversationId, sendMessage]);
+  }, [conversationId, sendMessage, agent]);
 
   const previous = lastInput(messages);
   const waitingForFirstChunk = status === "submitted";
