@@ -186,6 +186,55 @@ class CreditService:
         await self.session.flush()
         return entry, created
 
+    async def top_up(
+        self, user_id: uuid.UUID, amount: int, key: str
+    ) -> tuple[CreditTransaction, bool]:
+        """Self-service top-up, at most once per (user, key); returns (entry, created).
+
+        The wallet row lock serialises concurrent calls and the per-user idempotency key makes a
+        replay return the original entry without crediting again.
+        """
+        ledger_key = f"topup:{user_id}:{key}"
+        current = (
+            await self.session.execute(
+                select(CreditWallet.balance)
+                .where(CreditWallet.user_id == user_id)
+                .with_for_update()
+            )
+        ).scalar_one()
+        inserted = (
+            await self.session.execute(
+                pg_insert(CreditTransaction)
+                .values(
+                    id=uuid.uuid4(),
+                    user_id=user_id,
+                    type="self_topup",
+                    amount=amount,
+                    balance_after=current + amount,
+                    reason="Self-service top-up",
+                    idempotency_key=ledger_key,
+                )
+                .on_conflict_do_nothing(index_elements=["idempotency_key"])
+                .returning(CreditTransaction.id)
+            )
+        ).scalar_one_or_none()
+        created = inserted is not None
+        if created:
+            await self.session.execute(
+                update(CreditWallet)
+                .where(CreditWallet.user_id == user_id)
+                .values(balance=CreditWallet.balance + amount, updated_at=func.now())
+            )
+        entry = (
+            await self.session.execute(
+                select(CreditTransaction)
+                .where(CreditTransaction.idempotency_key == ledger_key)
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one()
+        await self.session.flush()
+        return entry, created
+
     async def history(
         self, user_id: uuid.UUID, page: int = 1, page_size: int = 20
     ) -> tuple[list[CreditTransaction], int]:
