@@ -13,11 +13,13 @@ router = APIRouter(prefix="/cv", tags=["cv"])
 async def get_cv(request: Request, user: CurrentUser) -> Response:
     """The candidate's CV as a printable HTML document. Costs no credits and writes nothing.
 
-    Registration is open and the CV carries phone, email and photo, so the CV of a real
-    (non-synthetic) profile is served to administrators only; anyone else gets a plain 404.
+    Registration is open and the CV of a private profile may show contact data, so that CV is
+    served to administrators only; anyone else gets a plain 404. The CV of a synthetic or public
+    profile (no phone, email or location) is served to every signed-in user.
     """
     profile: Profile = request.app.state.profile
-    if not profile.metadata.synthetic and user.role != "admin":
+    visible_to_all = profile.metadata.synthetic or profile.metadata.public
+    if not visible_to_all and user.role != "admin":
         raise NotFoundError()
     assets: CvAssets = request.app.state.cv_assets
     return Response(

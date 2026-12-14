@@ -24,6 +24,21 @@ async def _balance(client: httpx.AsyncClient) -> int:
     return (await client.get("/api/v1/auth/me")).json()["credits"]
 
 
+def _profile_app(
+    db_settings: Settings, tmp_path: Path, data: dict[str, Any], filename: str
+) -> FastAPI:
+    path = tmp_path / filename
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return create_app(db_settings.model_copy(update={"candidate_profile_path": str(path)}))
+
+
+async def _teardown(application: FastAPI) -> None:
+    await application.state.run_executor.shutdown()
+    async with application.state.engine.begin() as conn:
+        await conn.execute(delete(User))
+    await application.state.engine.dispose()
+
+
 async def test_admin_gets_cv_with_csp_headers(app: FastAPI, client: httpx.AsyncClient) -> None:
     await register(client, "root@example.com")
     await set_role(app, "root@example.com", "admin")
@@ -62,14 +77,9 @@ async def real_profile_app(db_settings: Settings, tmp_path: Path) -> AsyncIterat
     data: dict[str, Any] = yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
     data["metadata"]["synthetic"] = False
     data["identity"]["name"] = "Real Person"
-    path = tmp_path / "real.private.yaml"
-    path.write_text(json.dumps(data), encoding="utf-8")
-    application = create_app(db_settings.model_copy(update={"candidate_profile_path": str(path)}))
+    application = _profile_app(db_settings, tmp_path, data, "real.private.yaml")
     yield application
-    await application.state.run_executor.shutdown()
-    async with application.state.engine.begin() as conn:
-        await conn.execute(delete(User))
-    await application.state.engine.dispose()
+    await _teardown(application)
 
 
 async def test_regular_user_gets_404_for_real_profile(real_profile_app: FastAPI) -> None:
@@ -88,3 +98,28 @@ async def test_regular_user_gets_404_for_real_profile(real_profile_app: FastAPI)
         admin = await client.get("/api/v1/cv")
         assert admin.status_code == 200
         assert "Real Person" in admin.text
+
+
+@pytest.fixture
+async def public_profile_app(db_settings: Settings, tmp_path: Path) -> AsyncIterator[FastAPI]:
+    data: dict[str, Any] = yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
+    data["metadata"] = {"public": True, "version": 2}
+    for field in ("phone", "email", "location"):
+        data["identity"]["contacts"].pop(field)
+    data["identity"]["name"] = "Public Person"
+    application = _profile_app(db_settings, tmp_path, data, "public.yaml")
+    yield application
+    await _teardown(application)
+
+
+async def test_regular_user_gets_cv_for_public_profile(public_profile_app: FastAPI) -> None:
+    transport = httpx.ASGITransport(app=public_profile_app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test", headers={"Origin": ORIGIN}
+    ) as client:
+        await register(client, "user@example.com")
+        response = await client.get("/api/v1/cv")
+        assert response.status_code == 200
+        assert "Public Person" in response.text
+        assert "tel:" not in response.text
+        assert "mailto:" not in response.text
