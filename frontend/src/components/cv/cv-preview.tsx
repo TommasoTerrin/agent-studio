@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLinkIcon, PrinterIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 const CV_URL = "/api/v1/cv";
@@ -10,6 +10,13 @@ export function CvPreview() {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [printFallback, setPrintFallback] = useState(false);
+
+  // The page is server-rendered, so the frame can finish loading before hydration attaches
+  // onLoad; in that case the load event is never seen and the placeholder would stay.
+  useEffect(() => {
+    const doc = frame.current?.contentDocument;
+    if (doc && doc.readyState === "complete" && doc.URL !== "about:blank") setLoaded(true);
+  }, []);
 
   function print() {
     const target = frame.current?.contentWindow;
@@ -47,7 +54,8 @@ export function CvPreview() {
       ) : null}
       <div className="relative mt-4 h-[70vh] min-h-[28rem] overflow-hidden rounded-md border border-border bg-muted">
         {loaded ? null : (
-          <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+          // pointer-events-none: never block scrolling of the frame underneath.
+          <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
             Loading CV…
           </p>
         )}
