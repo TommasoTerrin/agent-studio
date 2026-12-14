@@ -4,7 +4,10 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
 
+from app.models.chat import Conversation, Message
+from app.models.credits import CreditTransaction
 from tests.integration.conftest import new_client
 from tests.integration.helpers import register, set_balance
 from tests.integration.runs_helpers import (
@@ -117,3 +120,99 @@ async def test_requires_authentication(app: FastAPI, client: httpx.AsyncClient) 
     conv = await new_conversation(client)
     async with new_client(app) as anon:
         assert (await post_input(anon, conv)).status_code == 401
+
+
+def many_postings(count: int) -> dict[str, Any]:
+    base: dict[str, Any] = INPUT["postings"][0]
+    return {
+        **INPUT,
+        "postings": [{**base, "label": f"Role {index}"} for index in range(1, count + 1)],
+    }
+
+
+async def test_cost_follows_posting_count(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    conv = await new_conversation(client)
+    assert (await post_input(client, conv, many_postings(5))).status_code == 200
+    await app.state.run_executor.wait_idle()
+    (run,) = await runs_of(app, conv)
+    async with app.state.sessionmaker() as session:
+        entries = (
+            await session.execute(
+                select(CreditTransaction.type, CreditTransaction.amount).where(
+                    CreditTransaction.run_id == run.id
+                )
+            )
+        ).all()
+    assert [(entry_type, amount) for entry_type, amount in entries] == [("run_debit", -2)]
+    assert await balance(client) == 8
+
+
+async def test_too_many_postings_is_422_and_nothing_persisted(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await new_conversation(client)
+    r = await post_input(client, conv, many_postings(7))
+    assert r.status_code == 422
+    assert r.json()["code"] == "validation_error"
+    assert await runs_of(app, conv) == []
+    assert await messages_of(app, conv) == []
+    assert await balance(client) == 10
+
+
+async def insert_retired_conversation(app: FastAPI, owner: uuid.UUID) -> str:
+    async with app.state.sessionmaker() as session:
+        conversation = Conversation(
+            user_id=owner, agent_id="prospect-generator", title="Old AI Engineer"
+        )
+        session.add(conversation)
+        await session.commit()
+        return str(conversation.id)
+
+
+async def insert_message(app: FastAPI, conversation_id: str, text: str) -> None:
+    async with app.state.sessionmaker() as session:
+        session.add(
+            Message(
+                conversation_id=uuid.UUID(conversation_id),
+                seq=1,
+                role="user",
+                parts=[{"type": "text", "text": text}],
+            )
+        )
+        await session.commit()
+
+
+async def test_retired_agent_conversation_rejects_input(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await insert_retired_conversation(app, await user_id(client))
+    r = await post_input(client, conv)
+    assert r.status_code == 404
+    assert r.json()["code"] == "agent_not_found"
+    assert await runs_of(app, conv) == []
+    assert await balance(client) == 10
+
+
+async def test_retired_agent_conversation_is_readable(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await insert_retired_conversation(app, await user_id(client))
+    await insert_message(app, conv, "Old brief")
+    r = await client.get(f"/api/v1/conversations/{conv}")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["agent_id"] == "prospect-generator"
+    assert [message["parts"][0]["text"] for message in data["messages"]] == ["Old brief"]
+
+
+async def test_create_conversation_for_retired_agent_is_404(
+    client: httpx.AsyncClient,
+) -> None:
+    await register(client)
+    r = await client.post("/api/v1/conversations", json={"agent_id": "prospect-generator"})
+    assert r.status_code == 404
+    assert r.json()["code"] == "agent_not_found"
