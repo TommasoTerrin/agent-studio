@@ -8,8 +8,9 @@ from pydantic_ai import ModelResponse, TextPart
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agents.model_factory import _last_user_prompt, make_test_report  # pyright: ignore[reportPrivateUsage]
+from app.agents.model_factory import last_user_prompt
 from app.agents.prospect import definition
+from app.agents.prospect.offline import make_test_report
 from app.profile import load_profile
 
 
@@ -39,7 +40,7 @@ def failing_model(
 def use_model(monkeypatch: pytest.MonkeyPatch, model: FunctionModel) -> None:
     """Make the Prospect Generator use `model` instead of the configured one."""
 
-    def build(_settings: object, _profile: object = None) -> tuple[FunctionModel, None]:
+    def build(_settings: object, _offline: object = None) -> tuple[FunctionModel, None]:
         return model, None
 
     monkeypatch.setattr(definition, "build_model", build)
@@ -50,11 +51,11 @@ def gated_success_model(gate: asyncio.Event) -> FunctionModel:
     profile = load_profile("profiles/example.synthetic.yaml")
 
     def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
-        report = make_test_report(profile, _last_user_prompt(messages))
+        report = make_test_report(profile, last_user_prompt(messages))
         return ModelResponse(parts=[TextPart(report.model_dump_json())])
 
     async def stream(messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
         await gate.wait()
-        yield make_test_report(profile, _last_user_prompt(messages)).model_dump_json()
+        yield make_test_report(profile, last_user_prompt(messages)).model_dump_json()
 
     return FunctionModel(respond, stream_function=stream)

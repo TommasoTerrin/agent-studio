@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pydantic import BaseModel
 
 from app.agents.model_factory import build_model
+from app.agents.prospect.offline import make_test_report
 from app.agents.prospect.render import render_report
 from app.agents.prospect.runner import generate_report
 from app.agents.prospect.schemas import ProspectBrief
@@ -40,7 +41,9 @@ class ProspectGeneratorAgent:
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
         brief = ProspectBrief.model_validate(input)
         settings = ctx.settings
-        model, model_settings = build_model(settings, self._profile)
+        model, model_settings = build_model(
+            settings, lambda prompt: make_test_report(self._profile, prompt)
+        )
         generation = await generate_report(
             brief,
             self._profile,

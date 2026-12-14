@@ -174,7 +174,9 @@ async def test_progress_events_arrive_before_completion() -> None:
         jwt_secret_key="x",  # pyright: ignore[reportArgumentType]
         postgres_password="x",  # pyright: ignore[reportArgumentType]
     )
-    model, _ = build_model(settings, PROFILE)
+    from app.agents.prospect.offline import make_test_report
+
+    model, _ = build_model(settings, lambda prompt: make_test_report(PROFILE, prompt))
     events: list[AgentEvent] = []
     finished = False
 

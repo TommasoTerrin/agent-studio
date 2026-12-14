@@ -45,9 +45,7 @@ def test_label_and_context_limits() -> None:
     with pytest.raises(ValidationError):
         Posting.model_validate({"text": "x" * 60, "label": "l" * 201})
     with pytest.raises(ValidationError):
-        screening_input_model(6).model_validate(
-            {"postings": [_posting()], "context": "c" * 4001}
-        )
+        screening_input_model(6).model_validate({"postings": [_posting()], "context": "c" * 4001})
 
 
 def test_json_schema_has_max_items() -> None:

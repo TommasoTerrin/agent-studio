@@ -5,7 +5,8 @@ from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.function import FunctionModel
 
 from app.agents import model_factory
-from app.agents.model_factory import build_model, make_test_report
+from app.agents.model_factory import build_model
+from app.agents.prospect.offline import make_test_report
 from app.agents.prospect.prompt import build_user_prompt
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 from app.agents.registry import AgentExecutionError
@@ -68,7 +69,7 @@ def test_unresolvable_model_is_not_configured(settings: Settings, name: str) -> 
 
 async def test_test_model_is_deterministic_and_grounded(settings: Settings) -> None:
     profile = load_profile(PROFILE_PATH)
-    model, _ = build_model(settings, profile)
+    model, _ = build_model(settings, lambda prompt: make_test_report(profile, prompt))
     assert isinstance(model, FunctionModel)
     agent = Agent(model, output_type=NativeOutput(ProspectReport))
     prompt = build_user_prompt(
@@ -91,7 +92,7 @@ async def test_test_model_is_deterministic_and_grounded(settings: Settings) -> N
 
 async def test_test_model_makes_no_network_calls(settings: Settings) -> None:
     profile = load_profile(PROFILE_PATH)
-    model, _ = build_model(settings, profile)
+    model, _ = build_model(settings, lambda prompt: make_test_report(profile, prompt))
     assert not isinstance(model, str)
     agent = Agent(model, output_type=NativeOutput(ProspectReport))
     result = await agent.run(build_user_prompt(brief("x" * 60), profile))
