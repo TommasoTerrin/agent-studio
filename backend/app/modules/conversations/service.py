@@ -10,7 +10,7 @@ from app.core.errors import NotFoundError
 from app.models.chat import Conversation, Message
 
 TITLE_MAX_LENGTH = 120
-DEFAULT_TITLE = "New prospect"
+DEFAULT_TITLE = "New screening"
 
 
 def conversation_not_found() -> NotFoundError:

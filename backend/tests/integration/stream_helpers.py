@@ -57,7 +57,7 @@ async def open_stream(
     conversation_id: str,
     body: dict[str, Any] | None = None,
 ) -> OpenStream:
-    """POST a brief and return once the response headers are known; the body streams on demand."""
+    """POST an input and return once the response headers are known; the body streams on demand."""
     raw = json.dumps(body or payload()).encode()
     cookie = "; ".join(f"{c.name}={c.value}" for c in client.cookies.jar)
     headers = [

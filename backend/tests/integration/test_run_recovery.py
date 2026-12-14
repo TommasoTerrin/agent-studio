@@ -10,7 +10,7 @@ from app.models.credits import CreditTransaction
 from app.modules.credits.service import CreditService
 from app.modules.runs.service import RunService
 from tests.integration.helpers import make_run, register
-from tests.integration.runs_helpers import balance, post_brief
+from tests.integration.runs_helpers import balance, post_input
 
 pytestmark = pytest.mark.integration
 
@@ -84,15 +84,13 @@ async def test_user_can_start_a_new_run_after_recovery(
 ) -> None:
     await register(client)
     await interrupted_run(app, client)
-    conv = (
-        await client.post("/api/v1/conversations", json={"agent_id": "prospect-generator"})
-    ).json()
+    conv = (await client.post("/api/v1/conversations", json={"agent_id": "job-screening"})).json()
     assert (
-        await post_brief(client, conv["id"])
+        await post_input(client, conv["id"])
     ).status_code == 409  # still blocked before recovery
     async with app.router.lifespan_context(app):
         pass
-    assert (await post_brief(client, conv["id"])).status_code == 200
+    assert (await post_input(client, conv["id"])).status_code == 200
 
 
 async def test_succeeded_and_failed_runs_are_left_alone(

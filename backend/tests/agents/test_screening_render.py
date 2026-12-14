@@ -153,9 +153,7 @@ def test_detail_evidence_shows_text_and_parent() -> None:
 
 
 def test_flagged_row_shows_unverified_and_dropped_ids() -> None:
-    flagged = requirement(
-        status="missing", evidence_ids=(), unverified=True, dropped=("exp-999",)
-    )
+    flagged = requirement(status="missing", evidence_ids=(), unverified=True, dropped=("exp-999",))
     html = render([posting(requirements=[flagged])])
     assert "Unverified" in html
     assert "exp-999" in html

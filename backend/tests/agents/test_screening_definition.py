@@ -48,16 +48,23 @@ def test_conversation_titles(settings: Settings) -> None:
     labelled = subject.input_model.model_validate(
         screening_input(3, labels=["Acme AI Engineer", "", ""])
     )
-    assert subject.conversation_title(labelled) == "Acme AI Engineer + 2 more"
+    assert subject.conversation_title(labelled) == "Screening · Acme AI Engineer (+2 more)"
 
     single = subject.input_model.model_validate(screening_input(1, labels=["Acme AI Engineer"]))
-    assert subject.conversation_title(single) == "Acme AI Engineer"
+    assert subject.conversation_title(single) == "Screening · Acme AI Engineer"
 
     plural = subject.input_model.model_validate(screening_input(2))
-    assert subject.conversation_title(plural) == "Screening of 2 postings"
+    assert subject.conversation_title(plural) == "Screening · 2 postings"
 
     one = subject.input_model.model_validate(screening_input(1))
-    assert subject.conversation_title(one) == "Screening of 1 posting"
+    assert subject.conversation_title(one) == "Screening · 1 posting"
+
+    # Only the first posting's label is considered.
+    later = subject.input_model.model_validate(screening_input(3, labels=["", "Beta", "Gamma"]))
+    assert subject.conversation_title(later) == "Screening · 3 postings"
+    # Truncation to 120 characters is the modules' job, not the agent's.
+    long = subject.input_model.model_validate(screening_input(1, labels=["L" * 200]))
+    assert len(subject.conversation_title(long)) > 120
 
 
 async def test_execute_offline(settings: Settings) -> None:

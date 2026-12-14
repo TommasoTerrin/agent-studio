@@ -8,7 +8,7 @@ from pydantic_ai.exceptions import ModelHTTPError
 
 from tests.integration.helpers import register
 from tests.integration.model_helpers import failing_model, use_model
-from tests.integration.runs_helpers import messages_of, new_conversation, post_brief
+from tests.integration.runs_helpers import messages_of, new_conversation, post_input
 
 pytestmark = pytest.mark.integration
 
@@ -23,7 +23,7 @@ def chunks_of(response: httpx.Response) -> list[dict[str, Any]]:
 async def test_stream_of_a_successful_run(app: FastAPI, client: httpx.AsyncClient) -> None:
     await register(client)
     conv = await new_conversation(client)
-    r = await post_brief(client, conv)
+    r = await post_input(client, conv)
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/event-stream")
     assert r.headers["x-vercel-ai-ui-message-stream"] == "v1"
@@ -60,7 +60,7 @@ async def test_stream_of_a_failed_run_reports_the_refund(
     use_model(monkeypatch, failing_model(text='{"nope": true}'))
     await register(client)
     conv = await new_conversation(client)
-    chunks = chunks_of(await post_brief(client, conv))
+    chunks = chunks_of(await post_input(client, conv))
     types = [c["type"] for c in chunks]
     assert types[-3:] == ["error", "finish-step", "finish"]
     error = chunks[-3]["errorText"]

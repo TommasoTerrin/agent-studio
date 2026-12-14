@@ -45,11 +45,12 @@ class JobScreeningAgent:
 
     def conversation_title(self, input: BaseModel) -> str:
         postings = ScreeningInputBase.model_validate(input).postings
-        labels = [posting.label.strip() for posting in postings if posting.label.strip()]
-        if labels:
-            return labels[0] if len(postings) == 1 else f"{labels[0]} + {len(postings) - 1} more"
+        label = postings[0].label.strip()
+        if label:
+            more = f" (+{len(postings) - 1} more)" if len(postings) > 1 else ""
+            return f"Screening · {label}{more}"
         suffix = "" if len(postings) == 1 else "s"
-        return f"Screening of {len(postings)} posting{suffix}"
+        return f"Screening · {len(postings)} posting{suffix}"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
         screening_input = ScreeningInputBase.model_validate(input)

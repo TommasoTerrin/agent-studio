@@ -12,7 +12,7 @@ from tests.integration.helpers import assert_owned_resource_is_404, register
 
 pytestmark = pytest.mark.integration
 
-AGENT = "prospect-generator"
+AGENT = "job-screening"
 
 
 async def create(client: httpx.AsyncClient) -> dict[str, str]:

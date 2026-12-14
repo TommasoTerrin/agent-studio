@@ -8,7 +8,7 @@ from app.models.chat import Artifact
 from tests.integration.conftest import new_client
 from tests.integration.helpers import assert_owned_resource_is_404, register
 from tests.integration.model_helpers import failing_model, use_model
-from tests.integration.runs_helpers import new_conversation, post_brief, runs_of
+from tests.integration.runs_helpers import new_conversation, post_input, runs_of
 
 pytestmark = pytest.mark.integration
 
@@ -17,7 +17,7 @@ SECRET = "SECRET-PROVIDER-DETAIL"
 
 async def finished_run(app: FastAPI, client: httpx.AsyncClient) -> tuple[str, str]:
     conv = await new_conversation(client)
-    assert (await post_brief(client, conv)).status_code == 200
+    assert (await post_input(client, conv)).status_code == 200
     await app.state.run_executor.wait_idle()
     (run,) = await runs_of(app, conv)
     return conv, str(run.id)
@@ -31,7 +31,7 @@ async def test_owner_reads_a_succeeded_run(app: FastAPI, client: httpx.AsyncClie
     data = r.json()
     assert data["id"] == run_id
     assert data["status"] == "succeeded"
-    assert data["agent_id"] == "prospect-generator"
+    assert data["agent_id"] == "job-screening"
     assert data["conversation_id"] == conv
     assert data["model"] == "test"
     assert data["error_code"] is None
