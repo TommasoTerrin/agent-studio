@@ -82,7 +82,7 @@ Run `npm run lint && npm run typecheck && npm run build` from `frontend/` as the
 
 ## 11. Image contents
 
-- [ ] 11.1 From the repo root: `docker build -t agent-studio-backend backend`, then `docker run --rm --entrypoint ls agent-studio-backend -R /app/profiles` lists exactly `TEMPLATE.yaml`, `example.synthetic.yaml`, `tommaso-terrin.public.yaml` and the `tommaso-terrin.public.*` image file(s), and no `private` entry. Record the output in the commit message (empty commit allowed).
+- [x] 11.1 From the repo root: `docker build -t agent-studio-backend backend`, then `docker run --rm --entrypoint ls agent-studio-backend -R /app/profiles` lists exactly `TEMPLATE.yaml`, `example.synthetic.yaml`, `tommaso-terrin.public.yaml` and the `tommaso-terrin.public.*` image file(s), and no `private` entry. Record the output in the commit message (empty commit allowed).
 
 ## 12. Final verification (pi stops after this group)
 
