@@ -1,6 +1,7 @@
 # Agent Studio
 
-> A production-oriented AI agent platform. Its first agent, **Prospect Generator**, turns a job
+> A personal job-application kit (the candidate is the only user, see ADR 0006): it renders a
+> structured candidate profile as a two-page CV, and its first agent, **Prospect Generator**, turns a job
 > description into a grounded, printable report explaining why a candidate fits an opportunity —
 > and where they don't.
 
@@ -147,17 +148,23 @@ end to end with a real Anthropic model.
 
 ## Use your own profile
 
-1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/<your-name>.private.yaml`
-   (`*.private.yaml` is gitignored).
-2. Fill in experiences, projects, achievements and evidence; give each item a stable id.
-3. Set `CANDIDATE_PROFILE_PATH=profiles/<your-name>.private.yaml` in `.env` and restart.
+1. Copy `backend/profiles/TEMPLATE.yaml` to `backend/profiles/private/<your-name>.private.yaml` and put
+   your photo (and education badges) next to it in `backend/profiles/private/`. Both
+   `profiles/private/` and `*.private.*` are gitignored and excluded from the Docker image.
+2. Fill in every section (the template explains each field); give each experience, project and skill
+   group a stable id, and each hidden detail an id like `exp-1.d1`.
+3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart.
+4. Check it without starting the stack:
+   `uv run python -m app.cli validate-profile profiles/private/<your-name>.private.yaml` (from `backend/`).
 
-The backend validates the profile at startup and refuses to start on dangling references
-(missing file, invalid YAML, duplicate ids, a skill citing an id that does not exist). To try it without a
+The backend validates the profile at startup and refuses to start on errors (missing file, invalid YAML,
+duplicate ids, a detail id without its parent prefix, a headline that is not an approved option, an
+image path outside the profile directory). To try it without a
+real modelTo try it without a
 real model, from `backend/`:
 
 ```bash
-AGENT_MODEL=test CANDIDATE_PROFILE_PATH=profiles/<your-name>.private.yaml \
+AGENT_MODEL=test CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml \
   uv run python -m app.agents.prospect.cli --brief ../docs/examples/brief-ai-platform.yaml --out out.html
 ```
 
@@ -181,8 +188,12 @@ Open `out.html` in a browser; use the browser's print dialog (A4) to save a PDF.
 | 2 | `identity-and-credits` | Auth (cookie JWT, CSRF), credit wallet + ledger, sign-in UI |
 | 3 | `prospect-agent` | Candidate profile, agent registry, Prospect Generator, HTML document |
 | 4 | `chat-and-artifacts` | Conversations, run lifecycle + refunds, SSE streaming, chat UI, preview/download/print |
-| 5 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
-| 6 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
+| 5 | `cv-profile-and-template` | Candidate profile v2, printable two-page CV |
+| 6 | `job-screening` | Candidate-side job screening replacing the prospect report |
+| 7 | `tailored-summary` | Per-job tailored CV summary and headline |
+| 8 | `company-context` | Company context for screening |
+| 9 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
+| 10 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
 
 ## Known limitations (by design, v1)
 

@@ -1,0 +1,131 @@
+{% import "icons.html.j2" as icons -%}
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ identity.name }} – CV</title>
+<style>{{ css | safe }}</style>
+</head>
+<body>
+<main>
+<section class="sheet sheet-1">
+  <header class="band">
+    <div class="photo">{% if photo %}<img src="{{ photo }}" alt="{{ identity.name }}">{% else %}<span class="initials" aria-hidden="true">{{ initials }}</span>{% endif %}</div>
+    <div class="identity">
+      <h1>{{ identity.name }}</h1>
+      <p class="headline">{{ headline }}</p>
+      <hr>
+      <ul class="contacts">
+        {% if contacts.phone or contacts.email %}<li class="pair">
+          {% if contacts.phone %}<span class="item">{{ icons.phone() }}<a href="{{ tel_href }}">{{ contacts.phone }}</a></span>{% endif %}
+          {% if contacts.email %}<span class="item">{{ icons.mail() }}<a href="mailto:{{ contacts.email }}">{{ contacts.email }}</a></span>{% endif %}
+        </li>{% endif %}
+        {% if contacts.linkedin %}<li><span class="item">{{ icons.brand_linkedin() }}<a href="{{ contacts.linkedin.url }}" target="_blank" rel="noopener noreferrer">{{ contacts.linkedin.label }}</a></span></li>{% endif %}
+        {% if contacts.github %}<li><span class="item">{{ icons.brand_github() }}<a href="{{ contacts.github }}" target="_blank" rel="noopener noreferrer">{{ contacts.github }}</a></span></li>{% endif %}
+        {% if contacts.location %}<li><span class="item">{{ icons.map_pin() }}<span>{{ contacts.location }}</span></span></li>{% endif %}
+      </ul>
+      {% if profile.metadata.synthetic %}<p class="fiction">Fictional example profile</p>{% endif %}
+    </div>
+  </header>
+
+  <div class="grid grid-1">
+    <section class="cell summary">
+      <p>{{ summary }}</p>
+    </section>
+
+    <section class="cell experience">
+      <h2>{{ labels.experience }}</h2>
+      {% for x in jobs %}
+      <article class="item">
+        <h3><span class="org">{{ x.item.org }}</span> | {{ x.item.role }}</h3>
+        <p class="period">{{ x.period }}</p>
+        <p class="desc">{{ x.item.description }}</p>
+      </article>
+      {% endfor %}
+    </section>
+
+    {% if research %}
+    <section class="cell research">
+      <h2>{{ labels.research_collaboration }}</h2>
+      {% for x in research %}
+      <article class="item">
+        <h3><span class="org">{{ x.item.org }}</span> | {{ x.item.role }}</h3>
+        <p class="period">{{ x.period }}</p>
+        <p class="desc">{{ x.item.description }}</p>
+      </article>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="cell aiproj">
+      <h2>{{ labels.selected_ai_projects }}</h2>
+      {% for p in ai_projects %}
+      <article class="item">
+        <h3>{% if p.url %}<a href="{{ p.url }}" target="_blank" rel="noopener noreferrer">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</h3>
+        <p class="desc">{{ p.description }}</p>
+      </article>
+      {% endfor %}
+    </section>
+
+    <section class="cell skills">
+      <h2>{{ labels.technical_skills }}</h2>
+      {% for g in profile.skill_groups %}
+      <article class="item">
+        <h3>{{ g.label }}</h3>
+        <p class="desc">{{ g.items | join(", ") }}{% if g.note %} <span class="note">({{ g.note }})</span>{% endif %}</p>
+      </article>
+      {% endfor %}
+    </section>
+
+    <section class="cell education">
+      <h2>{{ labels.education }}</h2>
+      {% for e in education %}
+      <article class="item edu">
+        {% if e.badge %}<img class="badge" src="{{ e.badge }}" alt="">{% endif %}
+        <div>
+          <h3>{{ e.item.degree }}</h3>
+          <p class="desc">{{ e.item.institution }} · {{ e.date }}</p>
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+
+    <section class="cell languages">
+      <h2>{{ labels.languages }}</h2>
+      <ul class="langs">
+        {% for l in profile.languages %}<li><strong>{{ l.name }}</strong> <span>{{ l.level }}</span></li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+</section>
+
+{% if page_two %}
+<section class="sheet sheet-2">
+  <div class="grid grid-2">
+    {% if software_projects %}
+    <section class="cell software">
+      <h2>{{ labels.software_projects }}</h2>
+      {% for p in software_projects %}
+      <article class="item">
+        <h3>{% if p.url %}<a href="{{ p.url }}" target="_blank" rel="noopener noreferrer">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</h3>
+        <p class="desc">{{ p.description }}</p>
+      </article>
+      {% endfor %}
+    </section>
+    {% endif %}
+    {% if profile.practices %}
+    <section class="cell practices">
+      <h2>{{ profile.practices.title }}</h2>
+      <ul class="bullets">
+        {% for item in profile.practices.items %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+</main>
+</body>
+</html>

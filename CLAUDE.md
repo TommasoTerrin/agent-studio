@@ -1,8 +1,9 @@
 # CLAUDE.md — Agent Studio
 
-Agent Studio is a production-oriented AI agent platform and public portfolio project. Users sign in,
-spend credits to run agents through a chat UI, and receive generated documents. The first agent,
-**Prospect Generator**, compares an opportunity (company + job description) with a structured candidate
+Agent Studio is a personal job-application kit and public portfolio project (ADR 0006): the candidate is
+the only user. Users sign in, spend credits (a spend cap) to run agents through a chat UI, and receive
+generated documents; the candidate profile also renders as a printable two-page CV. The first agent,
+**Prospect Generator** (kept until `job-screening` replaces it), compares an opportunity (company + job description) with a structured candidate
 profile and produces a grounded, printable HTML report. It is a candidate-side tool, not a hiring/ranking system.
 
 ## Where things live
@@ -10,11 +11,11 @@ profile and produces a grounded, printable HTML report. It is a candidate-side t
 | What | Where |
 |---|---|
 | Requirements (source of truth) | `openspec/specs/` (current) and `openspec/changes/<name>/` (in flight) |
-| Why decisions were made | `docs/adr/` — read before changing architecture; supersede with a new ADR |
+| Why decisions were made | `docs/adr/` — read `docs/adr/README.md` and open only the ADRs relevant to the task whose status is Accepted; supersede with a new ADR |
 | Architecture overview, diagrams | `docs/architecture.md` |
 | Backend (FastAPI, Python 3.13, uv) | `backend/app/{core,db,models,api,modules,agents}`, tests in `backend/tests`, evals in `backend/evals` |
 | Frontend (Next.js 16, React 19, AI SDK 7) | `frontend/src` |
-| Candidate profile | `backend/profiles/example.synthetic.yaml` (committed, fictional); real profiles `*.private.yaml` (gitignored) |
+| Candidate profile (schema v2) | `backend/profiles/example.synthetic.yaml` (committed, fictional); real profiles and photos under `backend/profiles/private/` or `*.private.*` (gitignored) |
 
 Module rules: routers in `api/` are thin; business logic and transactions live in `modules/*` services;
 `agents/` contains only AI-specific code and never imports `modules/`; only `agents/model_factory.py`
@@ -68,6 +69,7 @@ task and commit as you go, so another session can resume), `/openspec-update-cha
 Do not create a competing planning system (no ad-hoc plan files).
 
 Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →
+`cv-profile-and-template` → `job-screening` → `tailored-summary` → `company-context` →
 `evaluations-and-observability` → `production-hardening`.
 
 **Superpowers skills** (vendored in `.claude/skills/`, only these three):
@@ -105,6 +107,7 @@ iframe); credit movements only through `CreditService` in a DB transaction with 
 
 Trunk-based: `main` is always releasable and protected. One short-lived branch and one PR per OpenSpec
 change (`feat/foundation`, `feat/auth-credits`, `feat/prospect-agent`, `feat/chat-artifacts`,
+`feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/company-context`,
 `feat/evals-observability`, `chore/production-hardening`). Conventional commits. Commit locally during the
 change and push once at the end after running all CI checks locally; open PRs with `gh pr create`; merge
 with squash only after `gh pr checks` is green.

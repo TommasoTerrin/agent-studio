@@ -5,12 +5,12 @@ from datetime import UTC, datetime
 from pydantic import BaseModel
 
 from app.agents.model_factory import build_model
-from app.agents.prospect.profile import CandidateProfile, EvidenceIndex
 from app.agents.prospect.render import render_report
 from app.agents.prospect.runner import generate_report
 from app.agents.prospect.schemas import ProspectBrief
 from app.agents.registry import AgentEvent, AgentResult, AgentRunContext
 from app.core.settings import Settings
+from app.profile import EvidenceIndex, Profile
 
 AGENT_ID = "prospect-generator"
 
@@ -24,7 +24,7 @@ class ProspectGeneratorAgent:
     )
     input_model: type[BaseModel] = ProspectBrief
 
-    def __init__(self, settings: Settings, profile: CandidateProfile, index: EvidenceIndex) -> None:
+    def __init__(self, settings: Settings, profile: Profile, index: EvidenceIndex) -> None:
         self._profile = profile
         self._index = index
         self.credit_cost = settings.credits_prospect_run_cost

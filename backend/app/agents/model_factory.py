@@ -17,7 +17,6 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.settings import ModelSettings
 
-from app.agents.prospect.profile import CandidateProfile, EvidenceIndex, load_profile
 from app.agents.prospect.prompt import extract_field
 from app.agents.prospect.schemas import (
     Gap,
@@ -27,6 +26,7 @@ from app.agents.prospect.schemas import (
 )
 from app.agents.registry import AgentExecutionError
 from app.core.settings import Settings
+from app.profile import EvidenceIndex, Profile, load_profile
 
 TEST_MODEL_NAME = "test"
 
@@ -77,7 +77,7 @@ def _clip(text: str, limit: int) -> str:
 
 
 def build_model(
-    settings: Settings, profile: CandidateProfile | None = None
+    settings: Settings, profile: Profile | None = None
 ) -> tuple[Model | str, ModelSettings | None]:
     name = settings.agent_model
     if name == TEST_MODEL_NAME:
@@ -115,7 +115,7 @@ def _last_user_prompt(messages: list[ModelMessage]) -> str:
     return ""
 
 
-def make_test_report(profile: CandidateProfile, prompt: str) -> ProspectReport:
+def make_test_report(profile: Profile, prompt: str) -> ProspectReport:
     """Deterministic, grounded report: skills named in the job description become matches
     (citing the profile's own evidence ids); unknown capitalised terms become gaps."""
     index = EvidenceIndex.from_profile(profile)
@@ -125,25 +125,30 @@ def make_test_report(profile: CandidateProfile, prompt: str) -> ProspectReport:
     jd_lower = jd.lower()
 
     matches: list[RequirementMatch] = []
-    for skill in profile.skills:
-        evidence = [i for i in skill.evidence if i in index][:3]
-        if evidence and _mentions(jd_lower, skill.name.lower()):
-            explanation = f"The profile shows {skill.name} in: " + "; ".join(
-                index[i].label for i in evidence
+    skill_items = [(g.id, item) for g in profile.skill_groups for item in g.items]
+    for group_id, item in skill_items:
+        if not _mentions(jd_lower, item.lower()):
+            continue
+        supporting = [
+            e.id
+            for e in index.values()
+            if e.kind != "skill_group" and _mentions((e.label + " " + e.text).lower(), item.lower())
+        ][:2]
+        evidence = [group_id, *supporting]
+        explanation = f"The profile shows {item} in: " + "; ".join(index[i].label for i in evidence)
+        matches.append(
+            RequirementMatch(
+                requirement=item,
+                strength="strong" if len(evidence) >= 2 else "partial",
+                explanation=_clip(explanation, _MAX_EXPLANATION),
+                evidence_ids=evidence,
             )
-            matches.append(
-                RequirementMatch(
-                    requirement=skill.name,
-                    strength="strong" if len(evidence) >= 2 else "partial",
-                    explanation=_clip(explanation, _MAX_EXPLANATION),
-                    evidence_ids=evidence,
-                )
-            )
-            if len(matches) == _MAX_MATCHES:
-                break
+        )
+        if len(matches) == _MAX_MATCHES:
+            break
 
     corpus = " ".join(
-        [profile.candidate.summary, *(s.name for s in profile.skills)]
+        [profile.summary, *(item for _, item in skill_items)]
         + [item.label + " " + item.text for item in index.values()]
     ).lower()
     matched = {m.requirement.lower() for m in matches}
@@ -168,10 +173,17 @@ def make_test_report(profile: CandidateProfile, prompt: str) -> ProspectReport:
     experience_ids: list[str] = []
     for m in matches:
         for i in m.evidence_ids:
-            if index[i].kind == "experience" and i not in experience_ids:
-                experience_ids.append(i)
-    if not experience_ids and profile.experiences:
-        experience_ids = [profile.experiences[0].id]
+            evidence = index[i]
+            owner = evidence.parent_id if evidence.kind == "detail" else i
+            if (
+                owner is not None
+                and owner in index
+                and index[owner].kind == "experience"
+                and owner not in experience_ids
+            ):
+                experience_ids.append(owner)
+    if not experience_ids and profile.experience:
+        experience_ids = [profile.experience[0].id]
 
     strong = sum(m.strength == "strong" for m in matches)
     if matches and strong >= 3 and not gaps:
@@ -183,17 +195,17 @@ def make_test_report(profile: CandidateProfile, prompt: str) -> ProspectReport:
     else:
         level = "weak_fit"
 
-    name = profile.candidate.name
+    name = profile.identity.name
     return ProspectReport(
         opportunity_summary=f"{role} at {company}: {jd[:200].strip()}",
-        candidate_headline=profile.candidate.headline,
+        candidate_headline=profile.identity.headline,
         matches=matches,
         gaps=gaps,
         relevant_experience_ids=experience_ids[:6],
         value_proposition=[
             f"{m.requirement}: {index[m.evidence_ids[0]].label}" for m in matches[:3]
         ]
-        or [profile.candidate.headline],
+        or [profile.identity.headline],
         introduction=f"{name} is interested in the {role} role at {company}.",
         recommendation=Recommendation(
             level=level,  # pyright: ignore[reportArgumentType]
@@ -202,7 +214,7 @@ def make_test_report(profile: CandidateProfile, prompt: str) -> ProspectReport:
     )
 
 
-def _test_model(profile: CandidateProfile) -> FunctionModel:
+def _test_model(profile: Profile) -> FunctionModel:
     def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
         report = make_test_report(profile, _last_user_prompt(messages))
         return ModelResponse(parts=[TextPart(report.model_dump_json())])

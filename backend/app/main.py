@@ -1,10 +1,10 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 
 from app.agents.prospect.definition import ProspectGeneratorAgent
-from app.agents.prospect.profile import EvidenceIndex, load_profile
 from app.agents.registry import AgentRegistry
 from app.api.v1 import (
     admin,
@@ -13,6 +13,7 @@ from app.api.v1 import (
     auth,
     conversations,
     credits,
+    cv,
     health,
     profile,
     runs,
@@ -26,6 +27,8 @@ from app.db.session import create_engine, create_sessionmaker
 from app.modules.artifacts.storage import LocalArtifactStorage
 from app.modules.runs.executor import RunExecutor
 from app.modules.runs.service import RunService
+from app.profile import EvidenceIndex, load_profile
+from app.profile.cv import prepare_cv_assets
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -55,6 +58,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Fail fast: a missing or invalid candidate profile stops startup with a clear message.
     app.state.profile = load_profile(settings.candidate_profile_path)
     app.state.evidence_index = EvidenceIndex.from_profile(app.state.profile)
+    # Photo and badges are read once from the profile's directory (ProfileError on bad images).
+    app.state.cv_assets = prepare_cv_assets(
+        app.state.profile, Path(settings.candidate_profile_path).parent
+    )
     app.state.agent_registry = AgentRegistry()
     app.state.agent_registry.register(
         ProspectGeneratorAgent(settings, app.state.profile, app.state.evidence_index)
@@ -83,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(agents.router)
     api_v1.include_router(conversations.router)
     api_v1.include_router(artifacts.router)
+    api_v1.include_router(cv.router)
     api_v1.include_router(runs.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)

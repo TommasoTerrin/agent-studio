@@ -6,11 +6,11 @@ from pydantic_ai.models.function import FunctionModel
 
 from app.agents import model_factory
 from app.agents.model_factory import build_model, make_test_report
-from app.agents.prospect.profile import CandidateProfile, EvidenceIndex, load_profile
 from app.agents.prospect.prompt import build_user_prompt
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
 from app.agents.registry import AgentExecutionError
 from app.core.settings import Settings
+from app.profile import EvidenceIndex, Profile, load_profile
 
 pytestmark = pytest.mark.unit
 
@@ -98,19 +98,27 @@ async def test_test_model_makes_no_network_calls(settings: Settings) -> None:
     assert result.output.recommendation.level == "weak_fit"
 
 
-def _big_profile() -> CandidateProfile:
-    achievements = [{"id": f"ach-{n}", "text": f"{n} " + "x" * 990} for n in range(3)]
-    skills = [{"name": f"Skill{n}", "evidence": ["ach-0", "ach-1", "ach-2"]} for n in range(15)]
-    return CandidateProfile.model_validate(
+def _big_profile() -> Profile:
+    names = [f"Skill{n}" for n in range(15)]
+    mention = (" ".join(names) + " " + "x" * 400)[:480]
+    return Profile.model_validate(
         {
-            "candidate": {"name": "A", "headline": "H", "location": "", "summary": ""},
-            "skills": [*skills, {"name": "Go", "evidence": ["ach-0"]}],
-            "achievements": achievements,
+            "identity": {"name": "A", "headline": "H"},
+            "summary": "S",
+            "headline_options": ["H"],
+            "skill_groups": [
+                {
+                    "id": "skill-big",
+                    "label": "Big",
+                    "items": [*names, "Go"],
+                    "details": [{"id": f"skill-big.d{n}", "text": mention} for n in range(3)],
+                }
+            ],
         }
     )
 
 
-def _prompt(profile: CandidateProfile, jd: str) -> str:
+def _prompt(profile: Profile, jd: str) -> str:
     return build_user_prompt(brief(jd), profile)
 
 

@@ -7,9 +7,16 @@ from urllib.parse import urlparse
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
-from app.agents.prospect.profile import SAFE_LINK_SCHEMES, CandidateProfile, EvidenceIndex
 from app.agents.prospect.schemas import ProspectBrief, ProspectReport
+from app.profile import EvidenceIndex, Profile
 
+_SAFE_LINK_SCHEMES = frozenset({"http", "https"})
+_KIND_LABELS = {
+    "experience": "Experience",
+    "project": "Project",
+    "skill_group": "Skills",
+    "detail": "Detail",
+}
 _DIR = Path(__file__).parent / "templates"
 _ENV = Environment(
     loader=FileSystemLoader(_DIR),
@@ -37,7 +44,7 @@ def _html_lang(language: str) -> str:
 def render_report(
     report: ProspectReport,
     brief: ProspectBrief,
-    profile: CandidateProfile,
+    profile: Profile,
     index: EvidenceIndex,
     generated_on: date,
 ) -> str:
@@ -48,21 +55,20 @@ def render_report(
             "strength": m.strength,
             "explanation": m.explanation,
             "evidence": [
-                {"kind": index[i].kind.capitalize(), "label": index[i].label}
+                {"kind": _KIND_LABELS[index[i].kind], "label": index[i].label}
                 for i in m.evidence_ids
                 if i in index
             ],
         }
         for m in report.matches
     ]
-    experiences_by_id = {e.id: e for e in profile.experiences}
+    experiences_by_id = {e.id: e for e in profile.experience}
     experiences = [
         {
             "role": e.role,
-            "company": e.company,
+            "company": e.org,
             "period": f"{e.start} to {e.end or 'present'}",
-            "summary": e.summary,
-            "highlights": e.highlights,
+            "summary": e.description,
         }
         for i in report.relevant_experience_ids
         if (e := experiences_by_id.get(i)) is not None
@@ -72,14 +78,15 @@ def render_report(
             "label": link.label,
             "url": link.url,
             # Link already validates the scheme; checked again here as defence in depth.
-            "safe": urlparse(link.url).scheme.lower() in SAFE_LINK_SCHEMES,
+            "safe": urlparse(link.url).scheme.lower() in _SAFE_LINK_SCHEMES,
         }
-        for link in profile.candidate.links
+        for link in profile.public_links()
     ]
     return _ENV.get_template("prospect.html.j2").render(
         lang=_html_lang(report.language),
         css=_CSS,
-        candidate=profile.candidate,
+        candidate=profile.identity,
+        summary=profile.summary,
         synthetic=profile.metadata.synthetic,
         company_name=brief.company_name,
         role_title=brief.role_title,

@@ -5,23 +5,11 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.document_headers import DOCUMENT_SECURITY_HEADERS
 from app.models.chat import Artifact
 from app.modules.artifacts.service import ArtifactService
 
 router = APIRouter(prefix="/artifacts", tags=["artifacts"])
-
-# No scripts, plugins, forms, external connections or framing by other origins.
-CONTENT_SECURITY_POLICY = (
-    "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; "
-    "font-src data:; connect-src 'none'; object-src 'none'; frame-ancestors 'self'; "
-    "form-action 'none'; base-uri 'none'"
-)
-
-_SECURITY_HEADERS = {
-    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
-    "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "private, no-store",
-}
 
 
 class ArtifactOut(BaseModel):
@@ -69,7 +57,7 @@ async def artifact_content(
     artifact = await service.get_owned(user.id, artifact_id)
     body = await service.read(artifact)
     return Response(
-        body, media_type=f"{artifact.mime_type}; charset=utf-8", headers=_SECURITY_HEADERS
+        body, media_type=f"{artifact.mime_type}; charset=utf-8", headers=DOCUMENT_SECURITY_HEADERS
     )
 
 
@@ -81,7 +69,7 @@ async def artifact_download(
     artifact = await service.get_owned(user.id, artifact_id)
     body = await service.read(artifact)
     headers = {
-        **_SECURITY_HEADERS,
+        **DOCUMENT_SECURITY_HEADERS,
         "Content-Disposition": f'attachment; filename="{artifact.filename}"',
     }
     return Response(body, media_type=f"{artifact.mime_type}; charset=utf-8", headers=headers)

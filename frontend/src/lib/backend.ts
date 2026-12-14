@@ -17,3 +17,20 @@ export async function backendGet<T>(path: string): Promise<{ status: number; dat
     return { status: 502, data: null };
   }
 }
+
+// Probe a backend resource with the visitor's cookie and return only its status (body discarded).
+export async function backendStatus(path: string): Promise<number> {
+  const cookieHeader = (await cookies()).toString();
+  const base = process.env.BACKEND_INTERNAL_URL;
+  if (!base || !cookieHeader) return 401;
+  try {
+    const response = await fetch(`${base.replace(/\/$/, "")}${path}`, {
+      headers: { cookie: cookieHeader },
+      cache: "no-store",
+    });
+    await response.arrayBuffer(); // drain the body so the connection is released
+    return response.status;
+  } catch {
+    return 502;
+  }
+}

@@ -1,11 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/wynainfo/pi-permission-modes/main/schemas/permission-mode.schema.json",
-  "$comment": "Agent Studio project overlay for pi-permission-modes (tighten-only). Every mode: deny .env (file tools and bash tokens), paths with '..', the parent folder 'programmi' (except this repo), file access outside the repo, and edits to .pi/ and .claude/settings*. build/yolo also deny cd to parent/absolute dirs and destructive git/gh/docker commands. Push, PR and merge are done by the user. See docs/development-workflow.md.",
+  "$comment": "Agent Studio project overlay for pi-permission-modes (tighten-only). Every mode: deny .env and private profiles (backend/profiles/private/, *.private.*) (file tools and bash tokens), paths with '..', the parent folder 'programmi' (except this repo), file access outside the repo, and edits to .pi/ and .claude/settings*. build/yolo also deny cd to parent/absolute dirs and destructive git/gh/docker commands. Push, PR and merge are done by the user. See docs/development-workflow.md.",
   "modes": {
     "default": {
       "sandbox": {
         "denyRead": [
-          ".env"
+          ".env",
+          "backend/profiles/private"
         ]
       },
       "permission": {
@@ -29,7 +30,13 @@
           "*\\.env": "deny",
           "*\\.env.*": "deny",
           "**/.env.example": "allow",
-          "*\\.env.example": "allow"
+          "*\\.env.example": "allow",
+          "*profiles/private": "deny",
+          "*profiles/private/*": "deny",
+          "*profiles\\private": "deny",
+          "*profiles\\private\\*": "deny",
+          "**/*.private.*": "deny",
+          "*\\*.private.*": "deny"
         },
         "external_directory": {
           "*": "deny",
@@ -55,7 +62,8 @@
     "plan": {
       "sandbox": {
         "denyRead": [
-          ".env"
+          ".env",
+          "backend/profiles/private"
         ]
       },
       "permission": {
@@ -79,7 +87,13 @@
           "*\\.env": "deny",
           "*\\.env.*": "deny",
           "**/.env.example": "allow",
-          "*\\.env.example": "allow"
+          "*\\.env.example": "allow",
+          "*profiles/private": "deny",
+          "*profiles/private/*": "deny",
+          "*profiles\\private": "deny",
+          "*profiles\\private\\*": "deny",
+          "**/*.private.*": "deny",
+          "*\\*.private.*": "deny"
         },
         "external_directory": {
           "*": "deny",
@@ -105,7 +119,8 @@
     "build": {
       "sandbox": {
         "denyRead": [
-          ".env"
+          ".env",
+          "backend/profiles/private"
         ]
       },
       "permission": {
@@ -129,7 +144,13 @@
           "*\\.env": "deny",
           "*\\.env.*": "deny",
           "**/.env.example": "allow",
-          "*\\.env.example": "allow"
+          "*\\.env.example": "allow",
+          "*profiles/private": "deny",
+          "*profiles/private/*": "deny",
+          "*profiles\\private": "deny",
+          "*profiles\\private\\*": "deny",
+          "**/*.private.*": "deny",
+          "*\\*.private.*": "deny"
         },
         "external_directory": {
           "*": "deny",
@@ -168,7 +189,10 @@
           "* .pi\\*": "deny",
           "* .pi": "deny",
           "* .pi *": "deny",
-          "* ./.pi*": "deny"
+          "* ./.pi*": "deny",
+          "*profiles/private*": "deny",
+          "*profiles\\private*": "deny",
+          "*.private.*": "deny"
         },
         "edit": {
           "*": "allow",
@@ -208,7 +232,13 @@
           "*\\.env": "deny",
           "*\\.env.*": "deny",
           "**/.env.example": "allow",
-          "*\\.env.example": "allow"
+          "*\\.env.example": "allow",
+          "*profiles/private": "deny",
+          "*profiles/private/*": "deny",
+          "*profiles\\private": "deny",
+          "*profiles\\private\\*": "deny",
+          "**/*.private.*": "deny",
+          "*\\*.private.*": "deny"
         },
         "external_directory": {
           "*": "deny",
@@ -247,7 +277,10 @@
           "* .pi\\*": "deny",
           "* .pi": "deny",
           "* .pi *": "deny",
-          "* ./.pi*": "deny"
+          "* ./.pi*": "deny",
+          "*profiles/private*": "deny",
+          "*profiles\\private*": "deny",
+          "*.private.*": "deny"
         },
         "edit": {
           "*": "allow",
