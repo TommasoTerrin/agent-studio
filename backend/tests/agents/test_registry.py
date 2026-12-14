@@ -20,7 +20,14 @@ class EchoAgent:
     name = "Echo"
     description = "Echoes text."
     credit_cost = 7
+    cost_unit_size = 1
     input_model = EchoInput
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        return self.credit_cost
+
+    def conversation_title(self, input: BaseModel) -> str:
+        return "Echo"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
         assert isinstance(input, EchoInput)
@@ -62,6 +69,7 @@ async def test_listing_includes_registered_agents_without_other_changes(
     assert response.status_code == 200
     by_id = {a["id"]: a for a in response.json()}
     assert by_id["echo"]["credit_cost"] == 7
+    assert by_id["echo"]["cost_unit_size"] == 1
     assert by_id["echo"]["input_schema"]["properties"]["text"]["type"] == "string"
 
 

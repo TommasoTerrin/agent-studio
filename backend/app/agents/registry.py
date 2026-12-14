@@ -53,6 +53,8 @@ class AgentResult:
     usage: dict[str, int] = field(default_factory=dict[str, int])
     # Plain-text answer shown in the chat next to the artifact card.
     summary: str = ""
+    # Download filename stem (the artifact service slugs it and appends `.html`).
+    filename_hint: str = ""
 
 
 @runtime_checkable
@@ -70,7 +72,18 @@ class AgentDefinition(Protocol):
     def credit_cost(self) -> int: ...
 
     @property
+    def cost_unit_size(self) -> int: ...
+
+    @property
     def input_model(self) -> type[BaseModel]: ...
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        """Exact debit for this validated input (input-dependent costs override this)."""
+        ...
+
+    def conversation_title(self, input: BaseModel) -> str:
+        """Title for the conversation, derived from the first input."""
+        ...
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult: ...
 

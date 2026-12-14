@@ -23,11 +23,19 @@ class ProspectGeneratorAgent:
         "printable prospect document."
     )
     input_model: type[BaseModel] = ProspectBrief
+    cost_unit_size = 1
 
     def __init__(self, settings: Settings, profile: Profile, index: EvidenceIndex) -> None:
         self._profile = profile
         self._index = index
         self.credit_cost = settings.credits_prospect_run_cost
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        return self.credit_cost
+
+    def conversation_title(self, input: BaseModel) -> str:
+        brief = ProspectBrief.model_validate(input)
+        return f"{brief.role_title.strip()} · {brief.company_name.strip()}"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
         brief = ProspectBrief.model_validate(input)
@@ -54,4 +62,5 @@ class ProspectGeneratorAgent:
             model_name=settings.agent_model,
             usage={**generation.usage, "duration_ms": generation.duration_ms},
             summary=generation.report.opportunity_summary,
+            filename_hint=f"prospect {brief.role_title} {brief.company_name}",
         )
