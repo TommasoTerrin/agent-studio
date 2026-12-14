@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "profile-data": {
+      "disable": [
+        "line-length",
+        "yaml-schema: cfgd Profile:0",
+        "yaml-schema: cfgd Profile:513"
+      ]
+    }
+  }
+}
