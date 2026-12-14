@@ -13,11 +13,6 @@ TITLE_MAX_LENGTH = 120
 DEFAULT_TITLE = "New prospect"
 
 
-def title_from_brief(role_title: str, company_name: str) -> str:
-    """`<role title> · <company name>`, truncated to the title column length."""
-    return f"{role_title.strip()} · {company_name.strip()}"[:TITLE_MAX_LENGTH]
-
-
 def conversation_not_found() -> NotFoundError:
     return NotFoundError(title="Conversation not found")
 
@@ -112,10 +107,8 @@ class ConversationService:
         await self.session.refresh(conversation)
         return message
 
-    async def apply_first_brief_title(
-        self, conversation: Conversation, role_title: str, company_name: str
-    ) -> None:
-        """Set the title from the first brief; later briefs never rename the conversation."""
+    async def apply_first_title(self, conversation: Conversation, title: str) -> None:
+        """Set the title from the first input; later inputs never rename the conversation."""
         count = (
             await self.session.execute(
                 select(func.count())
@@ -124,5 +117,5 @@ class ConversationService:
             )
         ).scalar_one()
         if count == 0:
-            conversation.title = title_from_brief(role_title, company_name)
+            conversation.title = title[:TITLE_MAX_LENGTH]
             await self.session.flush()

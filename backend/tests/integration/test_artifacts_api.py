@@ -33,17 +33,17 @@ async def make_artifact(
 
 
 @pytest.mark.parametrize(
-    ("role", "company", "expected"),
+    ("hint", "expected"),
     [
-        ("AI Engineer", "Acme / Labs", "prospect-ai-engineer-acme-labs.html"),
-        ("Ingegnere dell'IA", "Società È", "prospect-ingegnere-dell-ia-societa-e.html"),
-        ("../../etc", "passwd" + chr(92) + "x", "prospect-etc-passwd-x.html"),
-        ("日本語", "会社", "prospect-document.html"),
-        ("a" * 200, "b" * 200, "prospect-" + "a" * 40 + "-" + "b" * 40 + ".html"),
+        ("prospect AI Engineer Acme / Labs", "prospect-ai-engineer-acme-labs.html"),
+        ("prospect Ingegnere dell'IA Società È", "prospect-ingegnere-dell-ia-societa-e.html"),
+        ("../../etc/passwd", "etc-passwd.html"),
+        ("日本語 会社", "document.html"),
+        ("a" * 200, "a" * 80 + ".html"),
     ],
 )
-def test_artifact_filename_is_safe_ascii(role: str, company: str, expected: str) -> None:
-    name = artifact_filename(role, company)
+def test_artifact_filename_is_safe_ascii(hint: str, expected: str) -> None:
+    name = artifact_filename(hint)
     assert name == expected
     assert name.isascii()
     assert "/" not in name

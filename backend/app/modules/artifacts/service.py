@@ -12,18 +12,17 @@ from app.core.errors import NotFoundError
 from app.models.chat import Artifact
 from app.modules.artifacts.storage import ArtifactStorage
 
-_SLUG_PART_MAX = 40
+_SLUG_MAX = 80
 
 
 def _slug(text: str) -> str:
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:_SLUG_PART_MAX].strip("-")
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:_SLUG_MAX].strip("-")
 
 
-def artifact_filename(role_title: str, company_name: str) -> str:
-    """`prospect-<role>-<company>.html`: ASCII letters, digits and hyphens only."""
-    parts = [p for p in (_slug(role_title), _slug(company_name)) if p]
-    return "-".join(["prospect", *parts] if parts else ["prospect", "document"]) + ".html"
+def artifact_filename(hint: str) -> str:
+    """Slug the agent's filename hint (ASCII, hyphens, at most 80 characters) plus `.html`."""
+    return (_slug(hint) or "document") + ".html"
 
 
 def artifact_not_found() -> NotFoundError:
