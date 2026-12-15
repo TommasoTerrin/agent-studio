@@ -9,11 +9,16 @@ so new agents can be added without changing authentication, credits or storage.
 
 ### Requirement: Agent listing
 `GET /api/v1/agents` SHALL return, for authenticated users, every registered agent with its id,
-display name, description, credit cost and the input fields it expects.
+display name, description, credit cost per unit, unit size (how many inputs one unit covers; 1 for a
+flat price per run) and the input fields it expects.
+
+#### Scenario: Job Screening listed
+- **WHEN** a signed-in user calls `GET /api/v1/agents`
+- **THEN** the response includes `job-screening` with credit cost equal to `CREDITS_SCREENING_GROUP_COST`, unit size 3 and an input schema whose `postings` list has at most `SCREENING_MAX_POSTINGS` items
 
 #### Scenario: Prospect Generator listed
-- **WHEN** a signed-in user calls `GET /api/v1/agents`
-- **THEN** the response includes `prospect-generator` with cost equal to `CREDITS_PROSPECT_RUN_COST`
+- **WHEN** a signed-in user calls `GET /api/v1/agents` after the Prospect Generator was retired
+- **THEN** the response does not include `prospect-generator`
 
 #### Scenario: Anonymous request
 - **WHEN** a request without a session calls `GET /api/v1/agents`
