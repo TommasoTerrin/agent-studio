@@ -107,7 +107,10 @@ async def test_progress_lines_grow_per_posting() -> None:
     await analyse_postings(screening_input(3), PROFILE, INDEX, model, None, 30, emit)
     assert len(summaries) == 3
     assert all(later.startswith(earlier) for earlier, later in itertools.pairwise(summaries))
-    assert [summary.count("\n") for summary in summaries] == [1, 2, 3]
+    assert [summary.count("Analysed ") for summary in summaries] == [1, 2, 3]
+    # A blank line after each line: markdown renders one paragraph per posting, not one run-on line.
+    assert all(summary.endswith("/100\n\n") for summary in summaries)
+    assert [summary.count("\n\n") for summary in summaries] == [1, 2, 3]
 
 
 @pytest.mark.parametrize(

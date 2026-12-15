@@ -89,9 +89,14 @@ async def test_execute_offline(settings: Settings) -> None:
     progress = [event for event in events if event.type == "progress"]
     assert progress[-1].data["summary"] == result.summary
     lines = result.summary.split("\n")
-    assert len(lines) == 5  # two progress lines, a blank line, two ranked lines
-    assert lines[2] == ""
-    assert lines[3].startswith("1. ")
+    # Each progress line is its own markdown paragraph; the ranked list follows a blank line.
+    assert len(lines) == 6
+    assert lines[0].startswith("Analysed ")
+    assert lines[1] == ""
+    assert lines[2].startswith("Analysed ")
+    assert lines[3] == ""
+    assert lines[4].startswith("1. ")
+    assert lines[5].startswith("2. ")
 
 
 async def test_offline_run_ranks_the_stronger_posting_first(settings: Settings) -> None:

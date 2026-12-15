@@ -75,7 +75,8 @@ class JobScreeningAgent:
             emit,
         )
         ranked = rank(run.postings)
-        summary = (progress[-1] if progress else "") + "\n" + _ranked_lines(ranked)
+        # Progress lines already end with a blank line, so the ranking starts its own paragraph.
+        summary = (progress[-1] if progress else "") + _ranked_lines(ranked)
         await ctx.emit(AgentEvent("progress", {"summary": summary}))
         await ctx.emit(AgentEvent("rendering"))
         generated_on = datetime.now(UTC).date()

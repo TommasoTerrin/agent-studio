@@ -74,7 +74,7 @@ async def analyse_postings(
             grounded_posting = ground_posting(position + 1, posting, result.output, index, profile)
             grounded[position] = grounded_posting
             progress_lines.append(
-                f"Analysed {grounded_posting.name}: {grounded_posting.score}/100\n"
+                f"Analysed {grounded_posting.name}: {grounded_posting.score}/100\n\n"
             )
             usage = result.usage
             totals["input_tokens"] += usage.input_tokens or 0

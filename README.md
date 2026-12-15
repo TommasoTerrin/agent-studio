@@ -110,6 +110,9 @@ All configuration variables are documented in [`.env.example`](.env.example).
   reuses one idempotency key until it succeeds, so a double click cannot credit twice. `POST
   /api/v1/credits/top-ups` takes `{"amount": 1..topup_max, "idempotency_key": "..."}` and returns 201
   the first time and 200 with the original entry on a replay.
+
+  ![Account page with balance, top-up button and credit history](docs/images/account.png)
+
 - **Admin CLI** (from the repository root; it prompts for the password, never take it as an argument):
 
   ```bash
@@ -148,6 +151,10 @@ After signing in you land on **New screening** (`/c/new`):
 The report ranks the postings by score, shows the must-have and nice-to-have requirements with the
 profile evidence that meets them, and flags what the profile does not cover — a missing must-have is
 reported, never hidden.
+
+![A screening of four postings with the report open in the preview](docs/images/screening-report.png)
+
+*Captured with `AGENT_MODEL=test`: the offline model's scores are placeholders, not a real assessment.*
 
 With too few credits, or while another run is active, submitting shows a clear message and nothing is
 charged. A failed run is refunded and the chat says so. Conversations created with an agent that has
