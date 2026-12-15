@@ -68,6 +68,10 @@ def agent_input_model(max_postings: int, headline_options: list[str]) -> type[Ro
 - `_kind(value)` returns `value.get("kind", "screen")` for dicts and `value.kind` for models, so stored
   and resubmitted screening inputs without `kind` validate as screenings (named test). An unknown kind
   is a 422 (`union_tag_invalid`).
+- Verified with Pydantic: errors of a tagged union carry the tag as first `loc` segment
+  (`('screen', 'postings', 0, 'text')`). `RunService.start` drops a leading segment equal to a kind tag
+  when it rewrites the location, so a short posting still reports `body.input.postings.0.text` (as
+  today) and a bad headline `body.input.headline`.
 - `ScreeningInput` is today's `screening_input_model(max_postings)`; `RenderCvInput` is built with
   `create_model` so `headline` is `Literal[*headline_options]` (JSON-schema `enum`): an unapproved
   headline is a 422 at `input.headline` before anything is persisted. The summary validator strips,
@@ -111,7 +115,7 @@ class InvalidSourceRun(AppError):   # 422 invalid_source_run, detail from the ag
 
 AgentRunContext.source: SourceRun | None = None
 AgentResult: output, model_name, usage, summary, artifact: AgentArtifact | None = None,
-             parts: list[DataPart] = []          # artifact_bytes/mime/title/filename_hint move into AgentArtifact
+             parts: list[DataPart] = field(default_factory=list)   # artifact_bytes/mime/title/filename_hint move into AgentArtifact
 
 AgentDefinition gains:
     action_costs: Mapping[str, int]
@@ -124,7 +128,7 @@ The agent owns every kind-specific rule; `modules/` only loads rows and calls th
 boundary holds. `EchoAgent` gains trivial implementations (`None`, no-op, `False`, `{}`).
 
 `check_source` (pure, no I/O): tailor → `ScreeningResult.model_validate(source.output)` succeeds,
-the source input is a screening and a posting with `index == posting_index` exists; render_cv →
+the source input validates as a screening (with or without a stored `kind`) and a posting with `index == posting_index` exists; render_cv →
 `SummaryProposal.model_validate(source.output)` succeeds. Any failure → `InvalidSourceRun`.
 `requires_admin` → render_cv and the profile is neither synthetic nor public (the `GET /cv` rule).
 
@@ -259,7 +263,9 @@ title, filename_hint)`, `title = f"CV · {posting_name}"` plus `" · summary edi
 `filename_hint = f"cv {posting_name} {date}"` (e.g. `cv-acme-ai-engineer-2026-12-20.html`);
 `output = TailoredCv(source_run_id, posting_index, posting_name, headline, summary, edited_by_hand,
 headline_changed)`; `summary` text `Tailored CV for {name} is ready.` plus, when edited, ` The summary
-was edited by hand and was not checked against the profile evidence.` `model_name = "none"`, usage
+was edited by hand and was not checked against the profile evidence.`, emitted as a final
+`progress` event before returning (as screening and tailor do) so the live message shows it too.
+`model_name = "none"`, usage
 `{}` plus `duration_ms`.
 
 **Marker placement (owner decision delegated here):** the edited-by-hand marker lives in the artifact
@@ -323,7 +329,8 @@ check` must stay clean.
 
 - [The model cannot hit 60-90 words within 2 retries] → the retry message gives the measured count;
   failures are refunded; real-model behaviour is measured in `evaluations-and-observability`.
-- [Keyword gate false positives, e.g. a generic capitalised word from the posting] → the list is shown
+- [Keyword gate false positives: matching is case-insensitive and includes mid-sentence capitalised
+  words, so a posting's "Growth team" bans "growth" if the profile never uses it] → the list is shown
   to the model in the prompt; the gate only blocks words the profile never uses; extraction is the
   screening's documented rule.
 - [Profile changed between screening and tailoring] → ids and keywords are re-checked against the

@@ -15,6 +15,20 @@ active.
 - **WHEN** a tailor run is executing
 - **THEN** the status line says that a tailored summary is being drafted, and the Tailor CV and Create CV actions are disabled
 
+### Requirement: Error and credit states
+The workspace SHALL show clear, actionable messages for insufficient credits (with the balance), a run
+already in progress, validation errors and run failures (stating that the credit was refunded, or that
+no credit was charged for a run that cost nothing), and SHALL refresh the displayed balance after each
+run.
+
+#### Scenario: Out of credits
+- **WHEN** a user with 0 credits submits a brief
+- **THEN** the workspace shows an insufficient-credits message and the balance 0, and no assistant message is added
+
+#### Scenario: Create CV fails
+- **WHEN** a Create CV run fails
+- **THEN** the workspace shows the failure stating that no credit was charged, and the balance is unchanged
+
 ## ADDED Requirements
 
 ### Requirement: Tailor CV actions
