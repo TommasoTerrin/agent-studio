@@ -1,0 +1,147 @@
+# Public copy of the owner's candidate profile (schema version 2). COMMITTED: no phone, email or
+# home location; hidden `details` carry no client names or internal numbers.
+# The full profile lives in profiles/private/ (gitignored). To use your own CV, point
+# CANDIDATE_PROFILE_PATH in your .env at your own file.
+# Validate: uv run python -m app.cli validate-profile profiles/tommaso-terrin.public.yaml
+
+metadata:
+  synthetic: false
+  public: true
+  version: 2
+
+language: en
+
+identity:
+  name: Tommaso Terrin
+  headline: AI Engineer · LLM & Agentic Systems
+  photo: tommaso-terrin.public.png
+  contacts:
+    linkedin:
+      label: "LinkedIn: Tommaso Terrin"
+      url: https://www.linkedin.com/in/tommaso-terrin
+    github: https://github.com/TommasoTerrin/
+
+summary: >-
+  I build LLM-powered applications and agentic systems, combining applied AI with backend
+  engineering. I develop API-first services with Python and FastAPI, implement typed agents with
+  PydanticAI, and integrate tools through MCP. My portfolio includes a SaaS product deployed on
+  DigitalOcean and an extensible agent platform, supported by hands-on experience with
+  PostgreSQL, Docker and CI.
+
+# Approved headlines: the tailored summary may only pick one of these.
+headline_options:
+  - AI Engineer · LLM & Agentic Systems
+  - AI Engineer · Agents & Backend
+  - Backend & AI Engineer · Python, FastAPI
+  - Applied AI Engineer
+
+experience:
+  - id: exp-ibc
+    kind: job
+    org: IBC
+    role: AI Product Specialist
+    start: "2025-07"
+    end: null
+    description: >-
+      Design and prototype AI solutions for internal workflows and integration into existing
+      products, with a focus on retail and grocery. Work with external customers to scope AI
+      agents and data integrations, translating business requirements into technical solutions.
+    details: []
+
+  - id: exp-recognify
+    kind: research_collaboration
+    org: Recognify
+    role: AI R&D Collaboration
+    start: "2024-11"
+    end: "2025-07"
+    description: >-
+      Contributed to an R&D project exploring LLM-based analysis of conversational text: entity
+      and relationship extraction, followed by cognitive-distortion classification using
+      LangGraph, structured Pydantic outputs and graph representations.
+    details: []
+
+education:
+  - institution: University of Padua
+    degree: BSc in Computer Engineering
+    date: "2025-03"
+    badge: null
+
+languages:
+  - name: Italian
+    level: Native
+  - name: English
+    level: B2
+
+skill_groups:
+  - id: skill-ai-agents
+    label: AI & Agents
+    items: [Python, PydanticAI, LangGraph, Google ADK, MCP/FastMCP, structured outputs, tool calling]
+  - id: skill-backend-data
+    label: Backend & Data
+    items: [FastAPI, REST APIs, Pydantic, SQL, PostgreSQL, SQLAlchemy, SQLModel]
+  - id: skill-engineering
+    label: Engineering
+    items: [Pytest, Docker, Docker Compose, GitHub Actions/CI, DigitalOcean]
+  - id: skill-frontend
+    label: Frontend
+    items: [React, Next.js, Vercel AI SDK]
+    note: project experience
+  - id: skill-rag
+    label: RAG
+    items: [academic prototypes with Qdrant and Neo4j]
+
+projects:
+  - id: proj-agent-studio
+    group: selected_ai
+    name: Agent Studio
+    description: >-
+      API-first platform for PydanticAI agents: authentication, credit ledger, async runs, SSE
+      streaming and artifact generation.
+    url: https://github.com/TommasoTerrin/agent-studio
+    details:
+      - id: proj-agent-studio.d1
+        text: FastAPI modular monolith with PostgreSQL and Alembic; Pydantic AI agents behind a single model factory so the provider is pluggable.
+      - id: proj-agent-studio.d2
+        text: Transactional credit ledger with idempotency keys, tested against real PostgreSQL for concurrent debits and refunds.
+      - id: proj-agent-studio.d3
+        text: Run lifecycle with SSE streaming to a Next.js and AI SDK chat UI; generated documents rendered with Jinja2 autoescape, a strict CSP and a sandboxed iframe.
+      - id: proj-agent-studio.d4
+        text: Spec-driven workflow with OpenSpec, ADRs, TDD and CI (ruff, pyright, pytest, Playwright), built with Claude Code and pi agents.
+  - id: proj-httpskills
+    group: selected_ai
+    name: httpskills
+    description: >-
+      HTTP MCP server built with FastMCP, bearer-token authentication and ports-and-adapters
+      architecture.
+    details: []
+  - id: proj-fidelitree
+    group: software_oss
+    name: Fidelitree
+    description: >-
+      End-to-end loyalty SaaS, developed and deployed on DigitalOcean. FastAPI/SQLModel backend,
+      PostgreSQL, merchant PWA, QR loyalty cards and Instagram/Zernio webhook integrations.
+      Includes encrypted API credentials and idempotent event handling.
+    details: []
+  - id: proj-santa-crm
+    group: software_oss
+    name: Santa-CRM
+    description: >-
+      Conversational BI prototype with LLM-powered natural-language-to-SQL and Metabase dashboard
+      operations via MCP (DataPizza AI, Gemini, PostgreSQL). ETL uses simulated data.
+    details: []
+  - id: proj-datapizza-pr
+    group: software_oss
+    name: Datapizza AI
+    description: >-
+      Open pull request for MCP Toolbox integration: remote-tool wrappers, token handling,
+      contextual parameters and tests.
+    details: []
+
+practices:
+  title: Engineering workflow
+  items:
+    - >-
+      Spec-Driven Development (OpenSpec), ADRs, TDD and traceable acceptance criteria. Claude Code
+      and Pi workflows with automated tests, code review and CI.
+
+labels: {}

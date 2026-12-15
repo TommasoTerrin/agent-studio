@@ -9,20 +9,22 @@ from sqlalchemy import select
 
 from app.models.chat import AgentRun, Message
 
-BRIEF: dict[str, Any] = {
-    "company_name": "Acme",
-    "company_context": "Acme builds data platforms.",
-    "role_title": "AI Engineer",
-    "job_description": (
-        "We are looking for an AI engineer with strong Python and PostgreSQL experience "
-        "to build reliable LLM-powered products."
-    ),
-    "additional_instructions": "",
+INPUT: dict[str, Any] = {
+    "postings": [
+        {
+            "text": (
+                "We are looking for an AI engineer with strong Python and PostgreSQL experience "
+                "to build reliable LLM-powered products."
+            ),
+            "label": "Acme - AI Engineer",
+        }
+    ],
+    "context": "Acme builds data platforms.",
 }
 
 
 def payload(
-    brief: dict[str, Any] | None = None, text: str = "AI Engineer at Acme"
+    input: dict[str, Any] | None = None, text: str = "AI Engineer at Acme"
 ) -> dict[str, Any]:
     return {
         "id": str(uuid.uuid4()),
@@ -31,23 +33,23 @@ def payload(
             "role": "user",
             "parts": [{"type": "text", "text": text}],
         },
-        "input": BRIEF if brief is None else brief,
+        "input": INPUT if input is None else input,
     }
 
 
-async def new_conversation(client: httpx.AsyncClient) -> str:
-    r = await client.post("/api/v1/conversations", json={"agent_id": "prospect-generator"})
+async def new_conversation(client: httpx.AsyncClient, agent_id: str = "job-screening") -> str:
+    r = await client.post("/api/v1/conversations", json={"agent_id": agent_id})
     assert r.status_code == 201
     return r.json()["id"]
 
 
-async def post_brief(
+async def post_input(
     client: httpx.AsyncClient,
     conversation_id: str,
-    brief: dict[str, Any] | None = None,
+    input: dict[str, Any] | None = None,
 ) -> httpx.Response:
     return await client.post(
-        f"/api/v1/conversations/{conversation_id}/messages", json=payload(brief)
+        f"/api/v1/conversations/{conversation_id}/messages", json=payload(input)
     )
 
 

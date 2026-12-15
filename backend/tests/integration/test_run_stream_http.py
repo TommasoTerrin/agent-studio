@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Any
 
 import httpx
@@ -8,7 +9,7 @@ from pydantic_ai.exceptions import ModelHTTPError
 
 from tests.integration.helpers import register
 from tests.integration.model_helpers import failing_model, use_model
-from tests.integration.runs_helpers import messages_of, new_conversation, post_brief
+from tests.integration.runs_helpers import INPUT, messages_of, new_conversation, post_input
 
 pytestmark = pytest.mark.integration
 
@@ -23,7 +24,7 @@ def chunks_of(response: httpx.Response) -> list[dict[str, Any]]:
 async def test_stream_of_a_successful_run(app: FastAPI, client: httpx.AsyncClient) -> None:
     await register(client)
     conv = await new_conversation(client)
-    r = await post_brief(client, conv)
+    r = await post_input(client, conv)
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/event-stream")
     assert r.headers["x-vercel-ai-ui-message-stream"] == "v1"
@@ -60,7 +61,7 @@ async def test_stream_of_a_failed_run_reports_the_refund(
     use_model(monkeypatch, failing_model(text='{"nope": true}'))
     await register(client)
     conv = await new_conversation(client)
-    chunks = chunks_of(await post_brief(client, conv))
+    chunks = chunks_of(await post_input(client, conv))
     types = [c["type"] for c in chunks]
     assert types[-3:] == ["error", "finish-step", "finish"]
     error = chunks[-3]["errorText"]
@@ -81,3 +82,25 @@ async def test_rejected_submissions_are_not_streams(
     )
     assert r.status_code == 422
     assert r.headers["content-type"].startswith("application/problem+json")
+
+
+async def test_screening_streams_one_delta_per_posting(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await new_conversation(client)
+    base = INPUT["postings"][0]
+    three = {
+        **INPUT,
+        "postings": [{**base, "label": f"Role {index}"} for index in range(1, 4)],
+    }
+    chunks = chunks_of(await post_input(client, conv, three))
+    deltas = [chunk["delta"] for chunk in chunks if chunk["type"] == "text-delta"]
+    analysed = [delta for delta in deltas if delta.startswith("Analysed ")]
+    assert len(analysed) == 3
+    assert all(re.fullmatch(r"Analysed Role \d: \d+/100", delta.rstrip("\n")) for delta in analysed)
+    assert all(delta.endswith("\n") for delta in analysed)
+    streamed = "".join(deltas)
+    _, assistant = await messages_of(app, conv)
+    text_part = next(part for part in assistant.parts if part["type"] == "text")
+    assert text_part["text"] == streamed

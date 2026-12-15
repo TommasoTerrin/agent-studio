@@ -20,7 +20,14 @@ class EchoAgent:
     name = "Echo"
     description = "Echoes text."
     credit_cost = 7
+    cost_unit_size = 1
     input_model = EchoInput
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        return self.credit_cost
+
+    def conversation_title(self, input: BaseModel) -> str:
+        return "Echo"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
         assert isinstance(input, EchoInput)
@@ -62,32 +69,39 @@ async def test_listing_includes_registered_agents_without_other_changes(
     assert response.status_code == 200
     by_id = {a["id"]: a for a in response.json()}
     assert by_id["echo"]["credit_cost"] == 7
+    assert by_id["echo"]["cost_unit_size"] == 1
     assert by_id["echo"]["input_schema"]["properties"]["text"]["type"] == "string"
 
 
-async def test_prospect_generator_is_listed_with_configured_cost(settings: Settings) -> None:
-    s = settings.model_copy(update={"credits_prospect_run_cost": 3})
+async def test_job_screening_is_listed_with_configured_cost(settings: Settings) -> None:
+    s = settings.model_copy(update={"credits_screening_group_cost": 3, "screening_max_postings": 4})
     app = create_app(s)
     app.dependency_overrides[get_current_user] = lambda: object()
     async with client(app) as c:
         response = await c.get("/api/v1/agents")
     by_id = {a["id"]: a for a in response.json()}
-    assert by_id["prospect-generator"]["credit_cost"] == 3
-    assert "job_description" in by_id["prospect-generator"]["input_schema"]["properties"]
+    assert "prospect-generator" not in by_id
+    screening = by_id["job-screening"]
+    assert screening["credit_cost"] == 3
+    assert screening["cost_unit_size"] == 3
+    assert screening["input_schema"]["properties"]["postings"]["maxItems"] == 4
 
 
-async def test_prospect_generator_executes_offline(settings: Settings) -> None:
-    from app.agents.prospect.schemas import ProspectBrief
-
+async def test_job_screening_executes_offline(settings: Settings) -> None:
     app = create_app(settings)
-    agent = app.state.agent_registry.get("prospect-generator")
-    brief = ProspectBrief(
-        company_name="Acme",
-        role_title="Backend Engineer",
-        job_description="We need a backend engineer with Python and PostgreSQL experience.",
+    agent = app.state.agent_registry.get("job-screening")
+    data = agent.input_model.model_validate(
+        {
+            "postings": [
+                {
+                    "text": ("We need a backend engineer with Python and PostgreSQL experience."),
+                    "label": "Acme - Backend Engineer",
+                }
+            ]
+        }
     )
-    result = await agent.execute(brief, AgentRunContext(run_id="r1", settings=settings))
+    result = await agent.execute(data, AgentRunContext(run_id="r1", settings=settings))
     assert result.artifact_mime == "text/html"
-    assert b"Acme" in result.artifact_bytes
+    assert b"Acme - Backend Engineer" in result.artifact_bytes
     assert result.model_name == "test"
     assert "duration_ms" in result.usage

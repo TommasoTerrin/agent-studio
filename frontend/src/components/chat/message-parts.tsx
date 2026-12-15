@@ -6,9 +6,9 @@ import { MessageResponse } from "@/components/chat/message";
 import type { ArtifactData, RunStatus, StudioMessage } from "@/lib/studio";
 
 const PHASES: Record<RunStatus, string> = {
-  running: "Reading the brief and comparing it with the profile",
-  rendering: "Writing the document",
-  succeeded: "Document ready",
+  running: "Reading the postings and comparing them with the profile",
+  rendering: "Writing the report",
+  succeeded: "Report ready",
   failed: "The run failed",
 };
 

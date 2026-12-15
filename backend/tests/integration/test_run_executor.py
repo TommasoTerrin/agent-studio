@@ -12,7 +12,7 @@ from pydantic_ai.models.function import FunctionModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.prospect import definition
+from app.agents.screening import definition
 from app.models.chat import AgentRun, Artifact
 from app.models.credits import CreditTransaction
 from app.modules.conversations.service import ConversationService
@@ -25,7 +25,7 @@ from tests.integration.runs_helpers import (
     balance,
     messages_of,
     new_conversation,
-    post_brief,
+    post_input,
     runs_of,
 )
 from tests.integration.stream_helpers import open_stream
@@ -37,7 +37,7 @@ SECRET = "SECRET-PROVIDER-DETAIL"
 
 async def start_and_finish(app: FastAPI, client: httpx.AsyncClient) -> tuple[str, AgentRun]:
     conv = await new_conversation(client)
-    r = await post_brief(client, conv)
+    r = await post_input(client, conv)
     assert r.status_code == 200
     await app.state.run_executor.wait_idle()
     (run,) = await runs_of(app, conv)
@@ -65,7 +65,7 @@ async def test_success_persists_run_artifact_message_and_keeps_the_debit(
     assert run.model == "test"
     assert run.ended_at is not None
     assert run.output is not None
-    assert run.output["opportunity_summary"]
+    assert run.output["postings"]
     assert run.usage is not None
     assert run.error_code is None
     async with app.state.sessionmaker() as session:
@@ -85,7 +85,7 @@ async def test_success_persists_run_artifact_message_and_keeps_the_debit(
     )
     assert assistant.run_id == run.id
     assert [p["type"] for p in assistant.parts] == ["text", "data-artifact"]
-    assert assistant.parts[0]["text"] == run.output["opportunity_summary"]
+    assert "1. Acme - AI Engineer" in assistant.parts[0]["text"]
     assert assistant.parts[1]["data"] == {
         "id": str(artifact.id),
         "title": artifact.title,
@@ -281,4 +281,4 @@ async def test_failure_finalisation_is_retried_when_the_database_hiccups(
     assert calls["n"] == 2
     await assert_refunded_failure(app, client, conv, "agent_provider_error")
     # the user is not blocked by a run left active
-    assert (await post_brief(client, conv)).status_code == 200
+    assert (await post_input(client, conv)).status_code == 200

@@ -34,7 +34,8 @@ class CreditTransaction(Base):
     __tablename__ = "credit_transactions"
     __table_args__ = (
         CheckConstraint(
-            "type IN ('signup_grant', 'admin_grant', 'run_debit', 'run_refund')", name="type"
+            "type IN ('signup_grant', 'admin_grant', 'run_debit', 'run_refund', 'self_topup')",
+            name="type",
         ),
         CheckConstraint("balance_after >= 0", name="balance_after_non_negative"),
         Index(

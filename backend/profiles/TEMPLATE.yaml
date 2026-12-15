@@ -8,6 +8,10 @@
 
 metadata:
   synthetic: false # true only for fictional example profiles (documents then say "fictional")
+  # true for the committed public twin of a private profile: its CV is served to every
+  # signed-in user. A public profile must not be synthetic and must omit
+  # identity.contacts.phone, email and location (the loader rejects it, naming the field).
+  public: false
   version: 2 # must be 2; version 1 files (candidate/achievements/...) are rejected
 
 language: en # short language code used as <html lang> (en, it, ...)

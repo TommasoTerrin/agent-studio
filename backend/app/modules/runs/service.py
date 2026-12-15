@@ -105,11 +105,10 @@ class RunService:
                 raise RunInProgress() from None
             raise
 
-        await CreditService(self.session).debit_for_run(user.id, run.id, agent.credit_cost)
-        role_title = str(brief_data.get("role_title", ""))
-        company_name = str(brief_data.get("company_name", ""))
-        if role_title and company_name:
-            await conversations.apply_first_brief_title(conversation, role_title, company_name)
+        await CreditService(self.session).debit_for_run(
+            user.id, run.id, agent.credit_cost_for(brief)
+        )
+        await conversations.apply_first_title(conversation, agent.conversation_title(brief))
         await conversations.append_message(
             conversation, "user", _user_parts(payload, brief_data), run_id=run.id
         )
@@ -134,9 +133,7 @@ class RunService:
             data=result.artifact_bytes,
             mime_type=result.artifact_mime,
             title=result.artifact_title,
-            filename=artifact_filename(
-                str(run.input.get("role_title", "")), str(run.input.get("company_name", ""))
-            ),
+            filename=artifact_filename(result.filename_hint),
         )
         try:
             run.status = "succeeded"

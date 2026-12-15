@@ -4,9 +4,8 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArtifactPanel } from "@/components/chat/artifact-panel";
-import { BriefForm } from "@/components/chat/brief-form";
 import {
   Conversation,
   ConversationContent,
@@ -14,26 +13,29 @@ import {
 } from "@/components/chat/conversation";
 import { Message, MessageContent } from "@/components/chat/message";
 import { AssistantParts, RunStatusLine, UserParts } from "@/components/chat/message-parts";
+import { ScreeningForm } from "@/components/chat/screening-form";
 import { Button } from "@/components/ui/button";
 import {
-  briefSummary,
   describeRunError,
-  EMPTY_BRIEF,
-  fieldLimits,
-  lastBrief,
+  EMPTY_INPUT,
+  lastInput,
   pendingBriefKey,
+  runCost,
+  screeningLimits,
+  screeningSummary,
   toStudioMessages,
   type AgentInfo,
   type ArtifactData,
-  type Brief,
   type ConversationDetail,
+  type ScreeningInput,
   type StudioMessage,
 } from "@/lib/studio";
 
 type Props = {
   conversationId: string;
   initialMessages: StudioMessage[];
-  agent: AgentInfo;
+  /** null when the conversation's agent is no longer registered: the page is read-only. */
+  agent: AgentInfo | null;
   balance: number;
 };
 
@@ -42,9 +44,9 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
   const [notice, setNotice] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [artifact, setArtifact] = useState<ArtifactData | null>(null);
-  const limits = useMemo(() => fieldLimits(agent), [agent]);
+  const cost = useRef(agent?.credit_cost ?? 0);
 
-  // The structured brief is authoritative on the backend; the UI message is its text summary.
+  // The structured input is authoritative on the backend; the UI message is its text summary.
   const transport = useMemo(
     () =>
       new DefaultChatTransport<StudioMessage>({
@@ -68,16 +70,16 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
   });
 
   async function handleError(error: unknown) {
-    const initial = describeRunError(error, { balance, cost: agent.credit_cost });
+    const initial = describeRunError(error, { balance, cost: cost.current });
     if (!initial.rejected) {
       setNotice(initial.message);
       await syncFromServer();
     } else {
-      // Refused before anything started: drop the optimistic brief, nothing was charged.
+      // Refused before anything started: drop the optimistic input, nothing was charged.
       setMessages((current) => (current.at(-1)?.role === "user" ? current.slice(0, -1) : current));
       // The balance in the message must be the real one, not the one rendered with the page.
       const current = initial.code === "insufficient_credits" ? await currentBalance() : balance;
-      setNotice(describeRunError(error, { balance: current, cost: agent.credit_cost }).message);
+      setNotice(describeRunError(error, { balance: current, cost: cost.current }).message);
     }
     router.refresh();
   }
@@ -107,41 +109,44 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
   const busy = status === "submitted" || status === "streaming";
 
   // `input` travels as per-request body and is authoritative. The UI message carries the text
-  // summary plus the brief itself, so a follow-up can prefill before the page is ever reloaded.
-  function submit(brief: Brief) {
+  // summary plus the input itself, so a follow-up can prefill before the page is ever reloaded.
+  function submit(input: ScreeningInput) {
+    if (!agent) return;
+    cost.current = runCost(input.postings.length, agent);
     void sendMessage(
       {
         role: "user",
         parts: [
-          { type: "text", text: briefSummary(brief) },
-          { type: "data-brief", data: brief },
+          { type: "text", text: screeningSummary(input) },
+          { type: "data-brief", data: input },
         ],
       },
-      { body: { input: brief } },
+      { body: { input } },
     );
   }
 
-  function run(brief: Brief) {
+  function run(input: ScreeningInput) {
     setNotice(null);
     setComposerOpen(false);
-    submit(brief);
+    submit(input);
   }
 
-  // A conversation created from /c/new carries its first brief in sessionStorage.
+  // A conversation created from /c/new carries its first input in sessionStorage.
   useEffect(() => {
+    if (!agent) return; // a read-only conversation never consumes a pending input
     const key = pendingBriefKey(conversationId);
     const stored = sessionStorage.getItem(key);
     if (!stored) return;
     sessionStorage.removeItem(key); // first, so a double effect cannot send twice
     try {
-      submit(JSON.parse(stored) as Brief);
+      submit(JSON.parse(stored) as ScreeningInput);
     } catch {
-      // An unreadable brief is dropped; the empty composer is shown instead.
+      // An unreadable input is dropped; the empty composer is shown instead.
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `submit` only closes over `sendMessage`
-  }, [conversationId, sendMessage]);
+  }, [conversationId, sendMessage, agent]);
 
-  const previous = lastBrief(messages);
+  const previous = lastInput(messages);
   const waitingForFirstChunk = status === "submitted";
 
   return (
@@ -149,12 +154,12 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
       <div className="flex min-w-0 flex-1 flex-col">
         <Conversation className="min-h-0">
           <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6 sm:px-6">
-            {messages.length === 0 ? (
+            {messages.length === 0 && agent ? (
               <div className="max-w-xl py-4">
-                <h1 className="text-3xl sm:text-4xl">New prospect</h1>
+                <h1 className="text-3xl sm:text-4xl">New screening</h1>
                 <p className="mt-3 text-muted-foreground">
-                  {agent.description} Paste the opportunity below; the document is built from the
-                  candidate profile, never invented.
+                  {agent.description} Paste the postings below; every claim in the report traces
+                  back to the candidate profile.
                 </p>
               </div>
             ) : null}
@@ -194,16 +199,21 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
                 {notice}
               </p>
             ) : null}
-            {composerOpen || messages.length === 0 ? (
-              <BriefForm
+            {!agent ? (
+              <p className="border-l-2 border-border pl-3 text-sm text-muted-foreground">
+                This conversation was created with an agent that has been retired. Its documents
+                stay available; start a new screening to continue.
+              </p>
+            ) : composerOpen || messages.length === 0 ? (
+              <ScreeningForm
                 // A new key re-seeds the fields whenever the prefill source changes.
                 key={previous ? JSON.stringify(previous) : "empty"}
-                initial={previous ?? EMPTY_BRIEF}
-                limits={limits}
-                cost={agent.credit_cost}
+                initial={previous ?? EMPTY_INPUT}
+                limits={screeningLimits(agent)}
+                agent={agent}
                 balance={balance}
                 disabled={busy}
-                submitLabel={messages.length === 0 ? "Generate prospect" : "Run again"}
+                submitLabel={messages.length === 0 ? "Screen postings" : "Run again"}
                 onSubmit={run}
               />
             ) : (
@@ -214,12 +224,12 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
                   disabled={busy}
                   onClick={() => setComposerOpen(true)}
                 >
-                  <PlusIcon aria-hidden /> Edit brief and run again
+                  <PlusIcon aria-hidden /> Edit postings and run again
                 </Button>
                 <p className="text-sm text-muted-foreground">
                   {busy
                     ? "A run is in progress."
-                    : `Balance ${balance} · ${agent.credit_cost} per run`}
+                    : `Balance ${balance} · ${agent.credit_cost} ${agent.credit_cost === 1 ? "credit" : "credits"} per ${agent.cost_unit_size} ${agent.cost_unit_size === 1 ? "posting" : "postings"}`}
                 </p>
               </div>
             )}

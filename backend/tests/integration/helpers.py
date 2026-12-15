@@ -46,16 +46,18 @@ async def make_user(
         return user.id
 
 
-async def make_run(app: FastAPI, user_id: uuid.UUID, status: str = "succeeded") -> uuid.UUID:
+async def make_run(
+    app: FastAPI, user_id: uuid.UUID, status: str = "succeeded", agent_id: str = "job-screening"
+) -> uuid.UUID:
     """Insert a conversation and a run (not active by default) so ledger rows can reference it."""
     async with app.state.sessionmaker() as session:
-        conversation = Conversation(user_id=user_id, agent_id="prospect-generator", title="t")
+        conversation = Conversation(user_id=user_id, agent_id=agent_id, title="t")
         session.add(conversation)
         await session.flush()
         run = AgentRun(
             user_id=user_id,
             conversation_id=conversation.id,
-            agent_id="prospect-generator",
+            agent_id=agent_id,
             status=status,
             input={},
         )

@@ -63,6 +63,7 @@ class Link(_Strict):
 
 class Metadata(_Strict):
     synthetic: bool = False
+    public: bool = False
     version: Literal[2] = 2
 
 
@@ -192,6 +193,15 @@ class Profile(_Strict):
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
+        if self.metadata.public and self.metadata.synthetic:
+            raise ValueError("metadata: a profile cannot be both public and synthetic")
+        if self.metadata.public:
+            contacts = self.identity.contacts
+            for field in ("phone", "email", "location"):
+                if getattr(contacts, field) is not None:
+                    raise ValueError(
+                        f"identity.contacts.{field}: a public profile cannot contain it"
+                    )
         if len(set(self.headline_options)) != len(self.headline_options):
             raise ValueError("headline_options must be unique")
         if self.identity.headline not in self.headline_options:

@@ -15,7 +15,7 @@ from tests.integration.runs_helpers import (
     balance,
     messages_of,
     new_conversation,
-    post_brief,
+    post_input,
     runs_of,
 )
 from tests.integration.stream_helpers import open_stream
@@ -56,7 +56,7 @@ async def test_second_submission_while_active_is_409(
     uid = await user_id(client)
     await make_run(app, uid, status="running")
     conv = await new_conversation(client)
-    r = await post_brief(client, conv)
+    r = await post_input(client, conv)
     assert r.status_code == 409
     assert r.json()["code"] == "run_in_progress"
     assert await balance(client) == 10

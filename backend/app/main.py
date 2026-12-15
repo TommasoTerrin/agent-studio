@@ -4,8 +4,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 
-from app.agents.prospect.definition import ProspectGeneratorAgent
 from app.agents.registry import AgentRegistry
+from app.agents.screening.definition import JobScreeningAgent
 from app.api.v1 import (
     admin,
     agents,
@@ -64,7 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.agent_registry = AgentRegistry()
     app.state.agent_registry.register(
-        ProspectGeneratorAgent(settings, app.state.profile, app.state.evidence_index)
+        JobScreeningAgent(settings, app.state.profile, app.state.evidence_index)
     )
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
     app.state.sessionmaker = create_sessionmaker(app.state.engine)

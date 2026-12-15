@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Job screening report: {{ candidate.name }}</title>
+<style>{{ css | safe }}</style>
+</head>
+<body>
+<header class="masthead">
+  <p class="kicker">Job screening report</p>
+  <h1>{{ candidate.name }}</h1>
+  <p class="headline">{{ candidate.headline }}</p>
+  <p class="meta">Screened {{ count }} posting{{ "" if count == 1 else "s" }} on <time datetime="{{ generated_on }}">{{ generated_on }}</time></p>
+  {% if synthetic %}<p class="fiction">This candidate is fictional. The profile behind this report is a synthetic example.</p>{% endif %}
+</header>
+
+{% if context %}
+<section class="context">
+  <h2>Your context</h2>
+  <p>{{ context }}</p>
+</section>
+{% endif %}
+
+<section class="ranking">
+  <h2>Ranking</h2>
+  <table>
+    <thead>
+      <tr><th>Rank</th><th>Posting</th><th>Score</th><th>Must-haves</th><th>Missing must-haves</th><th>Keywords</th></tr>
+    </thead>
+    <tbody>
+      {% for p in postings %}
+      <tr>
+        <td>{{ p.rank }}</td>
+        <td>{{ p.name }}</td>
+        <td>{{ p.score }}/100</td>
+        <td>{{ p.must_have_met }}/{{ p.must_have_total }}</td>
+        <td>{% if p.missing_must_haves %}{{ p.missing_must_haves | join(", ") }}{% else %}None{% endif %}</td>
+        <td>{% if p.keywords.percent is none %}n/a{% else %}{{ p.keywords.percent }}%{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% for p in postings %}
+<section class="posting">
+  <header class="posting-head">
+    <h2>{{ p.name }}</h2>
+    <p class="score"><strong>{{ p.score }}/100</strong> &middot; must-haves met {{ p.must_have_met }} of {{ p.must_have_total }}{% if p.keywords.percent is not none %} &middot; keyword coverage {{ p.keywords.percent }}%{% endif %}</p>
+  </header>
+  <p>{{ p.summary }}</p>
+  {% if p.missing_must_haves %}
+  <div class="callout missing-must-haves">
+    <h3>Missing must-haves</h3>
+    <ul>
+      {% for missing in p.missing_must_haves %}<li>{{ missing }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <h3>Requirements</h3>
+  <table class="requirements">
+    <thead>
+      <tr><th>Requirement</th><th>Priority</th><th>Status</th><th>Evidence</th><th>Why</th></tr>
+    </thead>
+    <tbody>
+      {% for r in p.requirements %}
+      <tr>
+        <td>{{ r.requirement }}{% if r.unverified %}<span class="flag">Unverified: counted as missing</span>{% endif %}{% if r.dropped_ids %}<span class="flag">Dropped unknown ids: {{ r.dropped_ids | join(", ") }}</span>{% endif %}</td>
+        <td>{{ r.priority }}</td>
+        <td>{{ r.status }}</td>
+        <td>{% for e in r.evidence %}<span class="ev"><span class="kind">{{ e.kind }}</span> {{ e.label }}</span>{% else %}None{% endfor %}</td>
+        <td>{{ r.explanation }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h3>Keywords</h3>
+  <p class="keywords">{% if p.keywords.percent is none %}No keyword could be extracted from this posting.{% else %}{{ p.keywords.percent }}% of the posting's keywords appear in the profile.{% endif %}</p>
+  <p><span class="kw covered">Covered: {{ p.keywords.covered | join(", ") or "none" }}</span><br>
+  <span class="kw missing">Missing: {{ p.keywords.missing | join(", ") or "none" }}</span></p>
+</section>
+{% endfor %}
+
+<section class="method">
+  <h2>How the numbers are made</h2>
+  <p>Each requirement is judged once by the model: whether the posting states it as a must-have, whether the profile meets it, and which profile ids support that judgment. Every number below is computed by code from those judgments; the model never writes a score, a percentage or a ranking.</p>
+  <ul>
+    <li>Weights: a must-have is worth 3, a nice-to-have 1.</li>
+    <li>Values: met counts 1, partial 0.5, missing 0.</li>
+    <li>Score: weighted points earned divided by weighted points possible, times 100, rounded half up.</li>
+    <li>Keyword coverage: the share of the posting's extracted keywords that appear anywhere in the profile text.</li>
+  </ul>
+</section>
+
+<footer>
+  {% if links %}<p>{% for l in links %}{% if l.safe %}<a href="{{ l.url }}">{{ l.label }}</a>{% else %}{{ l.label }}{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>{% endif %}
+  <p>Screening generated on {{ generated_on }}.</p>
+</footer>
+</body>
+</html>

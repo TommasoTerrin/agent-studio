@@ -9,6 +9,8 @@
 
 ## 2. Evaluations
 
+Revise this group for the Job Screening agent before starting (see the pointer in proposal.md).
+
 - [ ] 2.1 Add `pydantic-evals[logfire]`; write `evals/prospect/dataset.yaml` with 8 cases covering every required category and expected supported/gap requirements; verify it loads and validates against `ProspectBrief`
 - [ ] 2.2 Implement deterministic evaluators with unit tests on hand-made reports (pass and fail cases for each); verify tests pass
 - [ ] 2.3 Implement the LLM judge with an explicit rubric and configurable model (never defaulting to a non-configured provider); verify construction without network in tests

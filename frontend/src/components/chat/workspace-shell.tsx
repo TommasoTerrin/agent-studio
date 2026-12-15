@@ -61,7 +61,7 @@ export function WorkspaceShell({
             onClick={close}
             className={buttonVariants({ size: "lg" }) + " flex-1 justify-center no-underline"}
           >
-            <PlusIcon aria-hidden /> New prospect
+            <PlusIcon aria-hidden /> New screening
           </Link>
           <Button
             type="button"
@@ -77,7 +77,7 @@ export function WorkspaceShell({
         <nav aria-label="Conversation history" className="min-h-0 flex-1 overflow-y-auto p-2">
           {conversations.length === 0 ? (
             <p className="px-2 py-3 text-sm text-muted-foreground">
-              Your prospects will be listed here.
+              Your screenings will be listed here.
             </p>
           ) : (
             <ul className="flex flex-col gap-0.5">
@@ -122,7 +122,7 @@ export function WorkspaceShell({
             aria-controls="conversation-list"
             onClick={() => setMenuOpen(true)}
           >
-            <MenuIcon aria-hidden /> Prospects
+            <MenuIcon aria-hidden /> Screenings
           </Button>
         </div>
         {children}

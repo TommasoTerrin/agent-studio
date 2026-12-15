@@ -131,3 +131,43 @@ def test_public_links_are_linkedin_and_github(profile_data: dict[str, Any]) -> N
 def test_public_links_empty_without_contacts(profile_data: dict[str, Any]) -> None:
     profile_data["identity"]["contacts"] = {}
     assert Profile.model_validate(profile_data).public_links() == []
+
+
+def _public(profile_data: dict[str, Any]) -> dict[str, Any]:
+    profile_data["metadata"] = {"public": True, "version": 2}
+    for field in ("phone", "email", "location"):
+        profile_data["identity"]["contacts"].pop(field)
+    return profile_data
+
+
+def test_public_profile_without_contacts_is_valid(profile_data: dict[str, Any]) -> None:
+    profile = Profile.model_validate(_public(profile_data))
+    assert profile.metadata.public is True
+    assert profile.metadata.synthetic is False
+
+
+def _rejects_contact_field(profile_data: dict[str, Any], field: str) -> None:
+    profile_data = _public(profile_data)
+    profile_data["identity"]["contacts"][field] = {
+        "phone": "+1 555 0100",
+        "email": "alex@example.com",
+        "location": "Remote",
+    }[field]
+    assert f"identity.contacts.{field}" in _error_text(profile_data)
+
+
+def test_public_profile_rejects_phone(profile_data: dict[str, Any]) -> None:
+    _rejects_contact_field(profile_data, "phone")
+
+
+def test_public_profile_rejects_email(profile_data: dict[str, Any]) -> None:
+    _rejects_contact_field(profile_data, "email")
+
+
+def test_public_profile_rejects_location(profile_data: dict[str, Any]) -> None:
+    _rejects_contact_field(profile_data, "location")
+
+
+def test_public_and_synthetic_rejected(profile_data: dict[str, Any]) -> None:
+    profile_data["metadata"] = {"public": True, "synthetic": True, "version": 2}
+    assert "metadata" in _error_text(profile_data)

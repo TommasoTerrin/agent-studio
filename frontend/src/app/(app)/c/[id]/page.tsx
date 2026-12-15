@@ -5,7 +5,7 @@ import { backendGet } from "@/lib/backend";
 import { getSession } from "@/lib/session";
 import { toStudioMessages, type AgentInfo, type ConversationDetail } from "@/lib/studio";
 
-export const metadata: Metadata = { title: "Prospect" };
+export const metadata: Metadata = { title: "Screening" };
 
 export default async function ConversationPage({ params }: PageProps<"/c/[id]">) {
   const { id } = await params;
@@ -16,8 +16,11 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
   ]);
   // Another user's conversation and a malformed id both read as "not found".
   if (!conversation.data) notFound();
-  const agent = agents.data?.find((a) => a.id === conversation.data?.agent_id);
-  if (!agent) notFound();
+  // A failed catalog fetch is an error, not a retired agent: otherwise a live conversation would
+  // lose its composer and its pending first input.
+  if (!agents.data) throw new Error(`Agent catalog unavailable (status ${agents.status})`);
+  // A retired agent is still readable: the page renders its messages without a composer.
+  const agent = agents.data.find((a) => a.id === conversation.data?.agent_id) ?? null;
   return (
     <ChatView
       key={conversation.data.id}

@@ -11,7 +11,7 @@ from app.modules.runs.stream import StreamEncoder, sse_stream
 
 pytestmark = pytest.mark.unit
 
-ARTIFACT = {"id": "a1", "title": "Prospect - AI Engineer at Acme", "mime_type": "text/html"}
+ARTIFACT = {"id": "a1", "title": "Job screening · 2 postings", "mime_type": "text/html"}
 
 
 def run_part(status: str) -> dict[str, Any]:
@@ -30,10 +30,12 @@ def test_success_sequence() -> None:
     chunks = encode(
         [
             AgentEvent("status", {"status": "running"}),
-            AgentEvent("progress", {"summary": "", "matches": 0, "gaps": 0}),
-            AgentEvent("progress", {"summary": "Backend", "matches": 0, "gaps": 0}),
-            AgentEvent("progress", {"summary": "Backend role", "matches": 1, "gaps": 0}),
-            AgentEvent("progress", {"summary": "Backend role", "matches": 2, "gaps": 0}),
+            AgentEvent("progress", {"summary": ""}),
+            AgentEvent("progress", {"summary": "Analysed First role: 100/100\n"}),
+            AgentEvent(
+                "progress",
+                {"summary": "Analysed First role: 100/100\nAnalysed Second role: 50/100\n"},
+            ),
             AgentEvent("rendering"),
             AgentEvent("status", {"status": "succeeded"}),
             AgentEvent("artifact", ARTIFACT),
@@ -44,8 +46,8 @@ def test_success_sequence() -> None:
         {"type": "start-step"},
         run_part("running"),
         {"type": "text-start", "id": "text-1"},
-        {"type": "text-delta", "id": "text-1", "delta": "Backend"},
-        {"type": "text-delta", "id": "text-1", "delta": " role"},
+        {"type": "text-delta", "id": "text-1", "delta": "Analysed First role: 100/100\n"},
+        {"type": "text-delta", "id": "text-1", "delta": "Analysed Second role: 50/100\n"},
         {"type": "text-end", "id": "text-1"},
         run_part("rendering"),
         run_part("succeeded"),
@@ -59,7 +61,7 @@ def test_failure_sequence_closes_text_and_reports_the_error() -> None:
     chunks = encode(
         [
             AgentEvent("status", {"status": "running"}),
-            AgentEvent("progress", {"summary": "Partial", "matches": 0, "gaps": 0}),
+            AgentEvent("progress", {"summary": "Partial"}),
             AgentEvent("status", {"status": "failed"}),
             AgentEvent(
                 "error",

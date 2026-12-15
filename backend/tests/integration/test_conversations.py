@@ -6,13 +6,13 @@ import pytest
 from fastapi import FastAPI
 
 from app.models.chat import Conversation, Message
-from app.modules.conversations.service import ConversationService, title_from_brief
+from app.modules.conversations.service import TITLE_MAX_LENGTH, ConversationService
 from tests.integration.conftest import new_client
 from tests.integration.helpers import assert_owned_resource_is_404, register
 
 pytestmark = pytest.mark.integration
 
-AGENT = "prospect-generator"
+AGENT = "job-screening"
 
 
 async def create(client: httpx.AsyncClient) -> dict[str, str]:
@@ -119,27 +119,33 @@ async def test_message_seq_is_unique_per_conversation(
         await add_message(app, conv["id"], 1, "assistant")
 
 
-def test_title_from_brief() -> None:
-    assert title_from_brief("AI Engineer", "Acme") == "AI Engineer · Acme"
-    long = title_from_brief("x" * 100, "y" * 100)
-    assert len(long) == 120
+async def test_title_is_truncated_to_the_column_length(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await create(client)
+    async with app.state.sessionmaker() as session:
+        row = await session.get(Conversation, uuid.UUID(conv["id"]))
+        assert row is not None
+        await ConversationService(session).apply_first_title(row, "x" * 200)
+        assert len(row.title) == TITLE_MAX_LENGTH
 
 
-async def test_title_set_from_first_brief_only(app: FastAPI, client: httpx.AsyncClient) -> None:
+async def test_title_set_from_first_input_only(app: FastAPI, client: httpx.AsyncClient) -> None:
     await register(client)
     conv = await create(client)
     async with app.state.sessionmaker() as session:
         row = await session.get(Conversation, uuid.UUID(conv["id"]))
         assert row is not None
         service = ConversationService(session)
-        await service.apply_first_brief_title(row, "AI Engineer", "Acme")
+        await service.apply_first_title(row, "AI Engineer · Acme")
         assert row.title == "AI Engineer · Acme"
         await session.commit()
     await add_message(app, conv["id"], 1, "user")
     async with app.state.sessionmaker() as session:
         row = await session.get(Conversation, uuid.UUID(conv["id"]))
         assert row is not None
-        await ConversationService(session).apply_first_brief_title(row, "Other", "Corp")
+        await ConversationService(session).apply_first_title(row, "Other · Corp")
         assert row.title == "AI Engineer · Acme"
 
 

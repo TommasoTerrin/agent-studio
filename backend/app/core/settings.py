@@ -34,13 +34,15 @@ class Settings(BaseSettings):
 
     # Credits
     credits_initial_grant: int = 10
-    credits_prospect_run_cost: int = 1
+    credits_screening_group_cost: int = Field(default=1, ge=1)
+    credits_topup_max: int = Field(default=10, ge=1, le=1000)
 
     # Agent / model provider (the key is only needed when a real Anthropic run starts)
     anthropic_api_key: SecretStr | None = None
     agent_model: str = "anthropic:claude-opus-5-5"
     agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     agent_timeout_seconds: int = 240
+    screening_max_postings: int = Field(default=6, ge=1, le=30)
     candidate_profile_path: str = "profiles/example.synthetic.yaml"
 
     # Evaluations

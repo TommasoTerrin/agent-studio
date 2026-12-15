@@ -14,6 +14,7 @@ class AgentInfo(BaseModel):
     name: str
     description: str
     credit_cost: int
+    cost_unit_size: int
     input_schema: dict[str, Any]
 
 
@@ -26,6 +27,7 @@ async def list_agents(request: Request, _user: CurrentUser) -> list[AgentInfo]:
             name=a.name,
             description=a.description,
             credit_cost=a.credit_cost,
+            cost_unit_size=a.cost_unit_size,
             input_schema=a.input_model.model_json_schema(),
         )
         for a in registry.all()
