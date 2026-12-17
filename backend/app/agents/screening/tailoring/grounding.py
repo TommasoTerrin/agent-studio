@@ -65,7 +65,7 @@ def check_proposal(
     try:
         check_summary(summary)
     except ValueError as exc:
-        hard.append(f"The summary {exc}.")
+        hard.append(f"The {exc}.")
 
     for position, sentence in enumerate(output.sentences, start=1):
         unknown_ids = [i for i in sentence.evidence_ids if i not in index]
