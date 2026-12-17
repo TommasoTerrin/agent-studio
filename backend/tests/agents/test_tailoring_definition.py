@@ -1,4 +1,7 @@
 import uuid
+from datetime import UTC, datetime
+from html import escape as html_escape
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,9 +14,11 @@ from app.agents.model_factory import OfflineResponder, last_user_prompt
 from app.agents.registry import AgentEvent, AgentRunContext, InvalidSourceRun, SourceRun
 from app.agents.screening.definition import JobScreeningAgent
 from app.agents.screening.schemas import ScreeningResult
-from app.agents.screening.tailoring.schemas import SummaryProposal, TailorOutput
+from app.agents.screening.tailoring.schemas import SummaryProposal, TailoredCv, TailorOutput
 from app.core.settings import Settings
-from app.profile import EvidenceIndex, load_profile
+from app.modules.artifacts.service import artifact_filename
+from app.profile import EvidenceIndex, Profile, load_profile
+from app.profile.cv import CvAssets
 
 pytestmark = pytest.mark.unit
 
@@ -24,7 +29,7 @@ WEAK = "An office role that needs Rust and Go and nothing else at all."
 
 
 def agent(settings: Settings) -> JobScreeningAgent:
-    return JobScreeningAgent(settings, PROFILE, INDEX)
+    return JobScreeningAgent(settings, PROFILE, INDEX, CvAssets())
 
 
 def screening_data() -> dict[str, Any]:
@@ -187,3 +192,202 @@ async def test_requirements_taken_from_source_not_reanalysed(
     assert "keyword" not in prompt.lower()
     assert isinstance(result.output, SummaryProposal)
     assert result.output.posting_name == target.name
+
+
+def render_cv_input(
+    subject: JobScreeningAgent,
+    *,
+    summary: str,
+    headline: str | None = None,
+) -> Any:
+    return subject.input_model.model_validate(
+        {
+            "kind": "render_cv",
+            "source_run_id": str(uuid.uuid4()),
+            "summary": summary,
+            "headline": PROFILE.headline_options[0] if headline is None else headline,
+        }
+    )
+
+
+async def tailor_source(settings: Settings) -> tuple[SourceRun, SummaryProposal]:
+    subject = agent(settings)
+    screening, _ = await screening_source(settings)
+    result = await subject.execute(
+        tailor_input(subject, 2),
+        AgentRunContext(run_id="tailor-run", settings=settings, source=screening),
+    )
+    proposal = result.output
+    assert isinstance(proposal, SummaryProposal)
+    source = SourceRun(run_id="tailor-run", input={}, output=proposal.model_dump(mode="json"))
+    return source, proposal
+
+
+def manual_proposal_source(posting_name: str) -> SourceRun:
+    summary = "A grounded summary that fits the CV limits."
+    proposal = SummaryProposal.model_validate(
+        {
+            "source_run_id": "screen-run",
+            "posting_index": 1,
+            "posting_name": posting_name,
+            "posting_score": 80,
+            "headline": PROFILE.headline_options[0],
+            "headline_options": PROFILE.headline_options,
+            "summary": summary,
+            "word_count": len(summary.split()),
+            "sentences": [],
+        }
+    )
+    return SourceRun(run_id="tailor-run", input={}, output=proposal.model_dump(mode="json"))
+
+
+async def test_render_cv_uses_submitted_summary_and_headline(settings: Settings) -> None:
+    subject = agent(settings)
+    source, _proposal = await tailor_source(settings)
+    submitted = "Hand edited summary text chosen by the candidate before creating the CV."
+    headline = PROFILE.headline_options[1]
+    events: list[AgentEvent] = []
+
+    async def emit(event: AgentEvent) -> None:
+        events.append(event)
+
+    ctx = AgentRunContext(run_id="render-run", settings=settings, emit=emit, source=source)
+    result = await subject.execute(
+        render_cv_input(subject, summary=submitted, headline=headline), ctx
+    )
+
+    output = result.output
+    assert isinstance(output, TailoredCv)
+    assert output.source_run_id == "tailor-run"
+    assert output.posting_index == 2
+    assert output.posting_name == "Strong"
+    assert output.summary == submitted
+    assert output.headline == headline
+    assert result.artifact is not None
+    assert result.artifact.mime == "text/html"
+    assert result.artifact.title == "CV · Strong"
+    html = result.artifact.data.decode("utf-8")
+    assert submitted in html
+    assert html_escape(headline) in html
+    assert result.model_name == "none"
+    assert "duration_ms" in result.usage
+    assert result.summary == "Tailored CV for Strong is ready."
+    progress = [event for event in events if event.type == "progress"]
+    assert progress[-1].data["summary"] == result.summary
+
+
+async def test_render_cv_edited_and_accepted_get_same_title(settings: Settings) -> None:
+    subject = agent(settings)
+    source, proposal = await tailor_source(settings)
+    ctx = AgentRunContext(run_id="render-run", settings=settings, source=source)
+
+    accepted = await subject.execute(
+        render_cv_input(subject, summary=proposal.summary, headline=proposal.headline), ctx
+    )
+    words = proposal.summary.split()
+    edited_summary = " ".join([*words[:-1], "today."])
+    edited = await subject.execute(
+        render_cv_input(subject, summary=edited_summary, headline=PROFILE.headline_options[1]),
+        ctx,
+    )
+
+    assert accepted.artifact is not None
+    assert edited.artifact is not None
+    assert accepted.artifact.title == edited.artifact.title == "CV · Strong"
+    assert accepted.artifact.filename_hint == edited.artifact.filename_hint
+    assert accepted.summary == edited.summary == "Tailored CV for Strong is ready."
+    accepted_output = accepted.output
+    edited_output = edited.output
+    assert isinstance(accepted_output, TailoredCv)
+    assert isinstance(edited_output, TailoredCv)
+    assert accepted_output.summary == proposal.summary
+    assert edited_output.summary == edited_summary
+    assert accepted_output.headline == proposal.headline
+    assert edited_output.headline == PROFILE.headline_options[1]
+
+
+async def test_render_cv_filename_hint(settings: Settings) -> None:
+    subject = agent(settings)
+    source = manual_proposal_source("Acme - AI Engineer")
+    ctx = AgentRunContext(run_id="render-run", settings=settings, source=source)
+
+    result = await subject.execute(
+        render_cv_input(subject, summary="A grounded summary for the CV."), ctx
+    )
+
+    assert result.artifact is not None
+    today = datetime.now(UTC).date().isoformat()
+    assert result.artifact.filename_hint == f"cv Acme - AI Engineer {today}"
+    assert artifact_filename(result.artifact.filename_hint) == f"cv-acme-ai-engineer-{today}.html"
+    assert (
+        artifact_filename("cv acme - ai engineer 2026-12-20")
+        == "cv-acme-ai-engineer-2026-12-20.html"
+    )
+
+
+def private_profile() -> Profile:
+    data = PROFILE.model_dump()
+    data["metadata"] = {"synthetic": False, "public": False, "version": 2}
+    return Profile.model_validate(data)
+
+
+def public_profile() -> Profile:
+    paths = sorted(Path("profiles").glob("*.public.yaml"))
+    assert paths, "no committed public profile"
+    return load_profile(paths[0])
+
+
+def test_requires_admin_only_for_private_profile_render(settings: Settings) -> None:
+    private = private_profile()
+    private_agent = JobScreeningAgent(
+        settings, private, EvidenceIndex.from_profile(private), CvAssets()
+    )
+    render_input = private_agent.input_model.model_validate(
+        {
+            "kind": "render_cv",
+            "source_run_id": str(uuid.uuid4()),
+            "summary": "A grounded summary for the CV.",
+            "headline": private.headline_options[0],
+        }
+    )
+    assert private_agent.requires_admin(render_input) is True
+    tailor = private_agent.input_model.model_validate(
+        {"kind": "tailor", "source_run_id": str(uuid.uuid4()), "posting_index": 1}
+    )
+    assert private_agent.requires_admin(tailor) is False
+
+    synthetic = agent(settings)
+    assert synthetic.requires_admin(render_cv_input(synthetic, summary="Summary text.")) is False
+
+    public = public_profile()
+    public_agent = JobScreeningAgent(
+        settings, public, EvidenceIndex.from_profile(public), CvAssets()
+    )
+    public_render = public_agent.input_model.model_validate(
+        {
+            "kind": "render_cv",
+            "source_run_id": str(uuid.uuid4()),
+            "summary": "A grounded summary for the CV.",
+            "headline": public.headline_options[0],
+        }
+    )
+    assert public_agent.requires_admin(public_render) is False
+
+
+async def test_render_cv_makes_no_model_call(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def explode(*_args: object, **_kwargs: object) -> Any:
+        raise AssertionError("Create CV must not call the model")
+
+    monkeypatch.setattr("app.agents.screening.definition.build_model", explode)
+    subject = agent(settings)
+    source = manual_proposal_source("Acme - AI Engineer")
+    ctx = AgentRunContext(run_id="render-run", settings=settings, source=source)
+
+    result = await subject.execute(
+        render_cv_input(subject, summary="A grounded summary for the CV."), ctx
+    )
+
+    assert result.artifact is not None
+    assert isinstance(result.output, TailoredCv)

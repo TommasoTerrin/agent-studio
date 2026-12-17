@@ -8,6 +8,7 @@ from app.agents.screening.definition import JobScreeningAgent
 from app.agents.screening.schemas import ScreeningResult
 from app.core.settings import Settings
 from app.profile import EvidenceIndex, load_profile
+from app.profile.cv import CvAssets
 
 PROFILE = load_profile("profiles/example.synthetic.yaml")
 INDEX = EvidenceIndex.from_profile(PROFILE)
@@ -17,7 +18,10 @@ POSTING_TEXT = "We need a backend engineer with Python and PostgreSQL experience
 
 def agent(settings: Settings, group_cost: int = 1) -> JobScreeningAgent:
     return JobScreeningAgent(
-        settings.model_copy(update={"credits_screening_group_cost": group_cost}), PROFILE, INDEX
+        settings.model_copy(update={"credits_screening_group_cost": group_cost}),
+        PROFILE,
+        INDEX,
+        CvAssets(),
     )
 
 

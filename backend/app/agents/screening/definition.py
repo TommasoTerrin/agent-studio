@@ -1,6 +1,7 @@
 """The Job Screening agent wired into the registry: postings -> grounded, ranked report."""
 
 import math
+import time
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import cast
@@ -35,9 +36,10 @@ from app.agents.screening.tailoring.grounding import ground_proposal
 from app.agents.screening.tailoring.offline import make_test_proposal
 from app.agents.screening.tailoring.prompt import build_tailor_prompt
 from app.agents.screening.tailoring.runner import propose
-from app.agents.screening.tailoring.schemas import SummaryProposal
+from app.agents.screening.tailoring.schemas import SummaryProposal, TailoredCv
 from app.core.settings import Settings
 from app.profile import EvidenceIndex, Profile
+from app.profile.cv import CvAssets, render_cv
 
 AGENT_ID = "job-screening"
 GROUP_SIZE = 3
@@ -52,9 +54,12 @@ class JobScreeningAgent:
     )
     cost_unit_size = GROUP_SIZE
 
-    def __init__(self, settings: Settings, profile: Profile, index: EvidenceIndex) -> None:
+    def __init__(
+        self, settings: Settings, profile: Profile, index: EvidenceIndex, cv_assets: CvAssets
+    ) -> None:
         self._profile = profile
         self._index = index
+        self._cv_assets = cv_assets
         self._tailor_cost = settings.credits_tailor_cost
         self.credit_cost = settings.credits_screening_group_cost
         self.input_model = agent_input_model(
@@ -93,7 +98,9 @@ class JobScreeningAgent:
                 raise InvalidSourceRun("The source run is not a summary proposal.") from exc
 
     def requires_admin(self, input: BaseModel) -> bool:
-        return False
+        if not isinstance(_unwrap(input), RenderCvInputBase):
+            return False
+        return not (self._profile.metadata.synthetic or self._profile.metadata.public)
 
     def conversation_title(self, input: BaseModel) -> str:
         member = _unwrap(input)
@@ -194,7 +201,46 @@ class JobScreeningAgent:
     async def _render_cv(
         self, render_input: RenderCvInputBase, ctx: AgentRunContext
     ) -> AgentResult:
-        raise AgentExecutionError("agent_unexpected_error", "Create CV is not wired yet.")
+        started = time.monotonic()
+        source = ctx.source
+        if source is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is no longer available."
+            )
+        try:
+            proposal = SummaryProposal.model_validate(source.output)
+        except ValidationError as exc:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is not a summary proposal."
+            ) from exc
+        html = render_cv(
+            self._profile,
+            self._cv_assets,
+            summary=render_input.summary,
+            headline=render_input.headline,
+        )
+        generated_on = datetime.now(UTC).date()
+        name = proposal.posting_name
+        summary = f"Tailored CV for {name} is ready."
+        await ctx.emit(AgentEvent("progress", {"summary": summary}))
+        return AgentResult(
+            output=TailoredCv(
+                source_run_id=source.run_id,
+                posting_index=proposal.posting_index,
+                posting_name=name,
+                headline=render_input.headline,
+                summary=render_input.summary,
+            ),
+            model_name="none",
+            usage={"duration_ms": int((time.monotonic() - started) * 1000)},
+            summary=summary,
+            artifact=AgentArtifact(
+                data=html.encode("utf-8"),
+                mime="text/html",
+                title=f"CV · {name}",
+                filename_hint=f"cv {name} {generated_on.isoformat()}",
+            ),
+        )
 
     async def _screen(
         self, screening_input: ScreeningInputBase, ctx: AgentRunContext
