@@ -6,10 +6,19 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic_ai.exceptions import ModelHTTPError
+from sqlalchemy import select
 
+from app.models.chat import Artifact
 from tests.integration.helpers import register
 from tests.integration.model_helpers import failing_model, use_model
-from tests.integration.runs_helpers import INPUT, messages_of, new_conversation, post_input
+from tests.integration.runs_helpers import (
+    INPUT,
+    balance,
+    messages_of,
+    new_conversation,
+    post_input,
+    runs_of,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -42,12 +51,14 @@ async def test_stream_of_a_successful_run(app: FastAPI, client: httpx.AsyncClien
     assert statuses == ["running", "rendering", "succeeded"]
     run_ids = {c["data"]["run_id"] for c in chunks if c["type"] == "data-run"}
     assert len(run_ids) == 1
+    screening = next(c for c in chunks if c["type"] == "data-screening")["data"]
     artifact = next(c for c in chunks if c["type"] == "data-artifact")["data"]
     streamed_text = "".join(c["delta"] for c in chunks if c["type"] == "text-delta")
     # The stream and the stored assistant message carry the same text and artifact part.
     _, assistant = await messages_of(app, conv)
     assert assistant.parts == [
         {"type": "text", "text": streamed_text},
+        {"type": "data-screening", "data": screening},
         {"type": "data-artifact", "data": artifact},
     ]
     assert str(assistant.run_id) in run_ids
@@ -104,3 +115,66 @@ async def test_screening_streams_one_delta_per_posting(
     _, assistant = await messages_of(app, conv)
     text_part = next(part for part in assistant.parts if part["type"] == "text")
     assert text_part["text"] == streamed
+
+
+async def test_screening_stream_has_screening_part(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    conv = await new_conversation(client)
+    chunks = chunks_of(await post_input(client, conv))
+    types = [c["type"] for c in chunks]
+    assert types.index("text-end") < types.index("data-screening") < types.index("data-artifact")
+    screening = next(c for c in chunks if c["type"] == "data-screening")["data"]
+    (run,) = await runs_of(app, conv)
+    assert screening == {
+        "run_id": str(run.id),
+        "postings": [{"index": 1, "name": "Acme - AI Engineer", "score": 100, "rank": 1}],
+    }
+    _, assistant = await messages_of(app, conv)
+    assert assistant.parts[1] == {"type": "data-screening", "data": screening}
+
+
+async def test_tailor_stream_has_proposal_part_and_no_artifact(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await new_conversation(client)
+    first = await post_input(client, conv)
+    assert first.status_code == 200
+    await app.state.run_executor.wait_idle()
+    screening_run = (await runs_of(app, conv))[0]
+    tailor_input = {"kind": "tailor", "source_run_id": str(screening_run.id), "posting_index": 1}
+
+    r = await post_input(client, conv, tailor_input)
+
+    assert r.status_code == 200
+    chunks = chunks_of(r)
+    types = [c["type"] for c in chunks]
+    assert "data-artifact" not in types
+    assert types.index("text-end") < types.index("data-summary-proposal")
+    assert [c["data"]["status"] for c in chunks if c["type"] == "data-run"] == [
+        "running",
+        "succeeded",
+    ]
+    proposal = next(c for c in chunks if c["type"] == "data-summary-proposal")["data"]
+    await app.state.run_executor.wait_idle()
+    runs = await runs_of(app, conv)
+    (tailor_run,) = [run for run in runs if run.id != screening_run.id]
+    assert tailor_run.status == "succeeded"
+    assert proposal["run_id"] == str(tailor_run.id)
+    assert proposal["source_run_id"] == str(screening_run.id)
+    assert proposal["posting_index"] == 1
+    assert proposal["sentences"]
+    streamed_text = "".join(c["delta"] for c in chunks if c["type"] == "text-delta")
+    assistant = (await messages_of(app, conv))[-1]
+    assert assistant.parts == [
+        {"type": "text", "text": streamed_text},
+        {"type": "data-summary-proposal", "data": proposal},
+    ]
+    async with app.state.sessionmaker() as session:
+        artifacts = (
+            (await session.execute(select(Artifact).where(Artifact.run_id == tailor_run.id)))
+            .scalars()
+            .all()
+        )
+    assert artifacts == []
+    assert await balance(client) == 8  # screening 1 + tailor 1

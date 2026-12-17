@@ -64,7 +64,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.agent_registry = AgentRegistry()
     app.state.agent_registry.register(
-        JobScreeningAgent(settings, app.state.profile, app.state.evidence_index)
+        JobScreeningAgent(
+            settings, app.state.profile, app.state.evidence_index, app.state.cv_assets
+        )
     )
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
     app.state.sessionmaker = create_sessionmaker(app.state.engine)

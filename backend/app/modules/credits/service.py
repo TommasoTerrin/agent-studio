@@ -54,9 +54,14 @@ class CreditService:
     async def debit_for_run(self, user_id: uuid.UUID, run_id: uuid.UUID, cost: int) -> int:
         """Atomically spend `cost` credits; returns the new balance.
 
-        The conditional UPDATE takes the wallet row lock, so concurrent debits serialise and
-        never overspend. On insufficiency nothing is written (the caller rolls back).
+        A cost of 0 writes no ledger entry and returns the current balance. The conditional
+        UPDATE takes the wallet row lock, so concurrent debits serialise and never overspend.
+        On insufficiency nothing is written (the caller rolls back).
         """
+        if cost < 0:
+            raise ValueError("credit cost must not be negative")
+        if cost == 0:
+            return await self.balance(user_id)
         result = await self.session.execute(
             update(CreditWallet)
             .where(CreditWallet.user_id == user_id, CreditWallet.balance >= cost)

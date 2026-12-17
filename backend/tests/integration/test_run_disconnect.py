@@ -44,7 +44,11 @@ async def test_http_client_disconnect_mid_stream_does_not_stop_the_run(
     assert await balance(client) == 9
     assert [m.role for m in await messages_of(app, conv)] == ["user", "assistant"]
     detail = (await client.get(f"/api/v1/conversations/{conv}")).json()
-    assert [p["type"] for p in detail["messages"][1]["parts"]] == ["text", "data-artifact"]
+    assert [p["type"] for p in detail["messages"][1]["parts"]] == [
+        "text",
+        "data-screening",
+        "data-artifact",
+    ]
 
 
 async def test_subscriber_cancelled_mid_run_does_not_stop_the_run(

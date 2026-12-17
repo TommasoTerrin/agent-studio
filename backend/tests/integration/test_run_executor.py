@@ -7,24 +7,34 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
+from pydantic import BaseModel
 from pydantic_ai.exceptions import ContentFilterError, ModelHTTPError
 from pydantic_ai.models.function import FunctionModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.registry import (
+    AgentArtifact,
+    AgentExecutionError,
+    AgentResult,
+    AgentRunContext,
+    DataPart,
+    SourceRun,
+)
 from app.agents.screening import definition
 from app.models.chat import AgentRun, Artifact
 from app.models.credits import CreditTransaction
 from app.modules.conversations.service import ConversationService
 from app.modules.credits.service import CreditService
 from app.modules.runs.executor import RunExecutor
-from app.modules.runs.service import RunService
+from app.modules.runs.service import Failed, RunService
 from tests.integration.helpers import register
 from tests.integration.model_helpers import failing_model, gated_success_model, use_model
 from tests.integration.runs_helpers import (
     balance,
     messages_of,
     new_conversation,
+    payload,
     post_input,
     runs_of,
 )
@@ -33,6 +43,96 @@ from tests.integration.stream_helpers import open_stream
 pytestmark = pytest.mark.integration
 
 SECRET = "SECRET-PROVIDER-DETAIL"
+
+
+class FreeInput(BaseModel):
+    pass
+
+
+class FreeAgent:
+    """A zero-cost agent that always fails, to exercise uncharged failure texts."""
+
+    id = "free-agent"
+    name = "Free"
+    description = "Fails for free."
+    credit_cost = 0
+    cost_unit_size = 1
+    input_model = FreeInput
+
+    @property
+    def action_costs(self) -> dict[str, int]:
+        return {}
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        return 0
+
+    def conversation_title(self, input: BaseModel) -> str:
+        return "Free"
+
+    def source_run_id(self, input: BaseModel) -> uuid.UUID | None:
+        return None
+
+    def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        return None
+
+    def requires_admin(self, input: BaseModel) -> bool:
+        return False
+
+    async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        raise AgentExecutionError("agent_output_invalid", "The model produced no valid output.")
+
+
+class NoteAgent:
+    """Succeeds with a data part and no document."""
+
+    id = "note-agent"
+    name = "Note"
+    description = "Notes something."
+    credit_cost = 0
+    cost_unit_size = 1
+    input_model = FreeInput
+
+    @property
+    def action_costs(self) -> dict[str, int]:
+        return {}
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        return 0
+
+    def conversation_title(self, input: BaseModel) -> str:
+        return "Note"
+
+    def source_run_id(self, input: BaseModel) -> uuid.UUID | None:
+        return None
+
+    def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        return None
+
+    def requires_admin(self, input: BaseModel) -> bool:
+        return False
+
+    async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        return AgentResult(
+            output=FreeInput(),
+            model_name="none",
+            summary="Noted.",
+            parts=[DataPart("note", {"note": "hi"})],
+        )
+
+
+class DocumentedNoteAgent(NoteAgent):
+    """Succeeds with a data part and a document."""
+
+    id = "doc-note-agent"
+
+    async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        return AgentResult(
+            output=FreeInput(),
+            model_name="none",
+            summary="Documented.",
+            artifact=AgentArtifact(b"<html>note</html>", "text/html", "Note document"),
+            parts=[DataPart("note", {"note": "hi"})],
+        )
 
 
 async def start_and_finish(app: FastAPI, client: httpx.AsyncClient) -> tuple[str, AgentRun]:
@@ -84,9 +184,17 @@ async def test_success_persists_run_artifact_message_and_keeps_the_debit(
         "assistant",
     )
     assert assistant.run_id == run.id
-    assert [p["type"] for p in assistant.parts] == ["text", "data-artifact"]
+    assert [p["type"] for p in assistant.parts] == [
+        "text",
+        "data-screening",
+        "data-artifact",
+    ]
     assert "1. Acme - AI Engineer" in assistant.parts[0]["text"]
     assert assistant.parts[1]["data"] == {
+        "run_id": str(run.id),
+        "postings": [{"index": 1, "name": "Acme - AI Engineer", "score": 100, "rank": 1}],
+    }
+    assert assistant.parts[2]["data"] == {
         "id": str(artifact.id),
         "title": artifact.title,
         "mime_type": "text/html",
@@ -136,6 +244,69 @@ async def test_each_failure_leaves_a_refunded_consistent_state(
     assert SECRET not in part["text"]
 
 
+async def test_failed_zero_cost_run_says_no_credit_charged(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    app.state.agent_registry.register(FreeAgent())
+    conv = await new_conversation(client, "free-agent")
+    r = await client.post(f"/api/v1/conversations/{conv}/messages", json=payload(input={}))
+    assert r.status_code == 200
+    await app.state.run_executor.wait_idle()
+    (run,) = await runs_of(app, conv)
+    assert run.status == "failed"
+    assert run.error_code == "agent_output_invalid"
+    assert await ledger(app, run.id) == []
+    assert await balance(client) == 10
+    _, assistant = await messages_of(app, conv)
+    (part,) = assistant.parts
+    assert "No credit was charged" in part["text"]
+    assert "refund" not in part["text"].lower()
+
+
+async def test_run_without_artifact_succeeds(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    app.state.agent_registry.register(NoteAgent())
+    conv = await new_conversation(client, "note-agent")
+    r = await client.post(f"/api/v1/conversations/{conv}/messages", json=payload(input={}))
+    assert r.status_code == 200
+    await app.state.run_executor.wait_idle()
+    (run,) = await runs_of(app, conv)
+    assert run.status == "succeeded"
+    assert run.model == "none"
+    async with app.state.sessionmaker() as session:
+        artifacts = (
+            (await session.execute(select(Artifact).where(Artifact.run_id == run.id)))
+            .scalars()
+            .all()
+        )
+    assert artifacts == []
+    _, assistant = await messages_of(app, conv)
+    assert assistant.parts == [
+        {"type": "text", "text": "Noted."},
+        {"type": "data-note", "data": {"note": "hi"}},
+    ]
+
+
+async def test_data_parts_precede_artifact(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    app.state.agent_registry.register(DocumentedNoteAgent())
+    conv = await new_conversation(client, "doc-note-agent")
+    r = await client.post(f"/api/v1/conversations/{conv}/messages", json=payload(input={}))
+    assert r.status_code == 200
+    await app.state.run_executor.wait_idle()
+    (run,) = await runs_of(app, conv)
+    assert run.status == "succeeded"
+    _, assistant = await messages_of(app, conv)
+    assert [p["type"] for p in assistant.parts] == ["text", "data-note", "data-artifact"]
+    assert assistant.parts[1]["data"] == {"note": "hi"}
+    async with app.state.sessionmaker() as session:
+        artifact = (
+            await session.execute(select(Artifact).where(Artifact.run_id == run.id))
+        ).scalar_one()
+    assert assistant.parts[2]["data"]["id"] == str(artifact.id)
+
+
 async def test_unexpected_error_in_the_agent_uses_the_unexpected_code(
     app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -161,7 +332,7 @@ async def test_failure_finalisation_is_idempotent(
     async with app.state.sessionmaker() as session:
         again = await RunService(session, app.state.agent_registry).fail(run.id, "x", "again")
         await session.commit()
-    assert again is False
+    assert again is None
     assert await ledger(app, run.id) == [("run_debit", -1), ("run_refund", 1)]
     assert len(await messages_of(app, conv)) == 2
 
@@ -269,7 +440,7 @@ async def test_failure_finalisation_is_retried_when_the_database_hiccups(
     original = RunService.fail
     calls = {"n": 0}
 
-    async def flaky(self: RunService, *a: Any, **k: Any) -> bool:
+    async def flaky(self: RunService, *a: Any, **k: Any) -> Failed | None:
         calls["n"] += 1
         if calls["n"] == 1:
             raise RuntimeError("connection reset")

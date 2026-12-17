@@ -62,14 +62,21 @@ backend/app/
                    stream encoder (UI Message Stream v1), stale-run recovery
     artifacts/     ArtifactStorage protocol + LocalArtifactStorage, ArtifactService
   agents/
-    registry.py      AgentDefinition contract + registry (id → definition)
+    registry.py      AgentDefinition contract + registry (id → definition), AgentArtifact, DataPart, SourceRun
+    run_errors.py    shared error mapping of model failures (timeout, refusal, provider, invalid output)
     model_factory.py settings → Pydantic AI model + provider-specific settings (provider plumbing only)
-    screening/       schemas.py (Posting, ScreeningInput, PostingAnalysis, ScreeningResult), text.py,
-                     keywords.py, scoring.py (score, ground_posting, rank), prompt.py + instructions.md
-                     (tag-delimited untrusted blocks), agent.py (Pydantic AI agent + output validator),
-                     runner.py (one model call per posting, bounded concurrency, one timeout),
-                     offline.py (deterministic analysis for AGENT_MODEL=test),
-                     render.py + templates/ (Jinja2 report + CSS), definition.py (JobScreeningAgent)
+    screening/       inputs.py (Posting, ScreeningInput, TailorInput, RenderCvInput and their)
+                     (discriminated union), schemas.py (PostingAnalysis, GroundedPosting,
+                     ScreeningResult), text.py, keywords.py, scoring.py (score, ground_posting, rank),
+                     prompt.py + instructions.md (tag-delimited untrusted blocks), agent.py
+                     (Pydantic AI agent + output validator), runner.py (one model call per posting,
+                     bounded concurrency, one timeout), offline.py (deterministic analysis for
+                     AGENT_MODEL=test), render.py + templates/ (Jinja2 report + CSS),
+                     definition.py (JobScreeningAgent: screen, tailor, render_cv)
+    screening/tailoring/  schemas.py (TailorOutput, SummaryProposal, TailoredCv), grounding.py (evidence
+                     ids, requirement refs, length and headline checks), prompt.py + instructions.md,
+                     agent.py (grounding validator, bounded retries), runner.py (one model call +
+                     timeout), offline.py (deterministic proposal for AGENT_MODEL=test)
   evals/ (top-level backend/evals)  Pydantic Evals dataset, evaluators, runner
 ```
 
@@ -82,21 +89,44 @@ class AgentDefinition(Protocol):
     id: str                      # "job-screening"
     name: str
     description: str
-    credit_cost: int             # per unit
+    credit_cost: int             # per unit (screening group)
     cost_unit_size: int          # e.g. 3 postings per unit
-    input_model: type[BaseModel]       # validated request payload (ScreeningInput)
-    def credit_cost_for(self, input: BaseModel) -> int: ...   # ceil(n / unit) * credit_cost
+    action_costs: Mapping[str, int]    # e.g. {"tailor": 1, "render_cv": 0} for the input schema
+    input_model: type[BaseModel]       # discriminated union: screen | tailor | render_cv
+    def credit_cost_for(self, input: BaseModel) -> int: ...   # per kind
     def conversation_title(self, input: BaseModel) -> str: ...  # e.g. "Screening · 3 postings"
+    def source_run_id(self, input: BaseModel) -> uuid.UUID | None: ...
+    def check_source(self, input: BaseModel, source: SourceRun) -> None: ...  # else InvalidSourceRun
+    def requires_admin(self, input: BaseModel) -> bool: ...
     async def execute(self, input, ctx: AgentRunContext) -> AgentResult: ...
-    # AgentResult = structured output (BaseModel) + rendered artifact (bytes, mime, title)
-    #               + filename_hint + usage/model metadata; ctx.emit(...) publishes progress events
+
+# AgentResult = structured output (BaseModel) + model_name + usage + summary text
+#               + optional AgentArtifact(data, mime, title, filename_hint)
+#               + DataPart(name, data) parts published as `data-<name>` message parts;
+#               ctx.emit(...) publishes progress events; ctx.source is the resolved SourceRun
 ```
 
-`RunService` knows nothing about screening: it validates input with `input_model`,
-debits `agent.credit_cost_for(input)`, titles the conversation with `agent.conversation_title(input)`,
-calls `execute`, stores the artifact under a slug of `AgentResult.filename_hint` and persists results.
+`RunService` knows nothing about screening: it validates input with the `input_model` union (stripping
+the kind tag from validation error `loc`s), resolves `source_run_id` to a `SourceRun` of the same owner
+and conversation (404 `source_run_not_found` if absent, 422 `invalid_source_run` when
+`check_source` rejects it), rejects non-admins when `requires_admin` is true (404), debits
+`agent.credit_cost_for(input)`, titles the conversation with `agent.conversation_title(input)`, calls
+`execute`, stores the optional artifact under a slug of `AgentArtifact.filename_hint` and persists the
+message parts in order: text, `data-<name>` parts (`data-screening` with run id, postings index, name,
+score and rank; `data-summary-proposal` with the grounded proposal and run id), then `data-artifact`.
+A run whose cost is 0 writes no ledger entry and its failure mentions no refund; a charged run is
+refunded once (idempotent) when it fails.
+
 The screening agent computes the score, the keyword coverage and the ranking in code; the model only
-classifies requirements and cites profile evidence and posting quotes.
+classifies requirements and cites profile evidence and posting quotes. For a tailor request the agent
+reuses the posting text and grounded requirements stored by the source screening (no re-screening):
+the model proposes a headline and 2–6 sentences, each citing profile evidence ids and requirement
+refs, and `tailoring/grounding.py` checks evidence ids, requirement refs, the 60–90-word / 650-char
+summary length and the approved headline option, sending violations back to the model for at most 2
+retries before failing with `agent_output_invalid`. A Create CV request (`render_cv`, zero cost, no
+model call) renders the profile's two-page CV with the submitted summary and approved headline and
+stores it as a printable HTML artifact titled `CV · <posting label>`; with a profile that is neither
+synthetic nor public it is admin-only, following the `GET /cv` visibility rule.
 
 ## 4. Data model
 

@@ -12,21 +12,23 @@ import {
   ConversationScrollButton,
 } from "@/components/chat/conversation";
 import { Message, MessageContent } from "@/components/chat/message";
-import { AssistantParts, RunStatusLine, UserParts } from "@/components/chat/message-parts";
+import { AssistantParts, RunStatusLine, UserParts, lastActionKind, messageKind } from "@/components/chat/message-parts";
 import { ScreeningForm } from "@/components/chat/screening-form";
 import { Button } from "@/components/ui/button";
 import {
+  actionCost,
   describeRunError,
   EMPTY_INPUT,
   lastInput,
   pendingBriefKey,
-  runCost,
+  runCostFor,
   screeningLimits,
   screeningSummary,
   toStudioMessages,
   type AgentInfo,
   type ArtifactData,
   type ConversationDetail,
+  type RunInput,
   type ScreeningInput,
   type StudioMessage,
 } from "@/lib/studio";
@@ -45,6 +47,7 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
   const [composerOpen, setComposerOpen] = useState(false);
   const [artifact, setArtifact] = useState<ArtifactData | null>(null);
   const cost = useRef(agent?.credit_cost ?? 0);
+  const kind = useRef<RunInput["kind"]>("screen");
 
   // The structured input is authoritative on the backend; the UI message is its text summary.
   const transport = useMemo(
@@ -70,7 +73,11 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
   });
 
   async function handleError(error: unknown) {
-    const initial = describeRunError(error, { balance, cost: cost.current });
+    const initial = describeRunError(error, {
+      balance,
+      cost: cost.current,
+      kind: kind.current,
+    });
     if (!initial.rejected) {
       setNotice(initial.message);
       await syncFromServer();
@@ -79,7 +86,10 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
       setMessages((current) => (current.at(-1)?.role === "user" ? current.slice(0, -1) : current));
       // The balance in the message must be the real one, not the one rendered with the page.
       const current = initial.code === "insufficient_credits" ? await currentBalance() : balance;
-      setNotice(describeRunError(error, { balance: current, cost: cost.current }).message);
+      setNotice(
+        describeRunError(error, { balance: current, cost: cost.current, kind: kind.current })
+          .message,
+      );
     }
     router.refresh();
   }
@@ -108,27 +118,25 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
 
   const busy = status === "submitted" || status === "streaming";
 
-  // `input` travels as per-request body and is authoritative. The UI message carries the text
-  // summary plus the input itself, so a follow-up can prefill before the page is ever reloaded.
-  function submit(input: ScreeningInput) {
+  // `input` travels as per-request body and is authoritative. The UI message carries only the
+  // text summary (plus the screening brief, so a follow-up can prefill before a reload).
+  function submit(input: RunInput, text: string) {
     if (!agent) return;
-    cost.current = runCost(input.postings.length, agent);
-    void sendMessage(
-      {
-        role: "user",
-        parts: [
-          { type: "text", text: screeningSummary(input) },
-          { type: "data-brief", data: input },
-        ],
-      },
-      { body: { input } },
-    );
+    cost.current = runCostFor(input, agent);
+    kind.current = input.kind;
+    const parts: StudioMessage["parts"] = [{ type: "text", text }];
+    if (input.kind === "screen") parts.push({ type: "data-brief", data: input });
+    void sendMessage({ role: "user", parts }, { body: { input } });
   }
 
-  function run(input: ScreeningInput) {
+  function startRun(input: RunInput, text: string) {
     setNotice(null);
     setComposerOpen(false);
-    submit(input);
+    submit(input, text);
+  }
+
+  function runScreening(input: ScreeningInput) {
+    startRun(input, screeningSummary(input));
   }
 
   // A conversation created from /c/new carries its first input in sessionStorage.
@@ -139,7 +147,8 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
     if (!stored) return;
     sessionStorage.removeItem(key); // first, so a double effect cannot send twice
     try {
-      submit(JSON.parse(stored) as ScreeningInput);
+      const input = JSON.parse(stored) as ScreeningInput;
+      submit(input, screeningSummary(input));
     } catch {
       // An unreadable input is dropped; the empty composer is shown instead.
     }
@@ -148,6 +157,7 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
 
   const previous = lastInput(messages);
   const waitingForFirstChunk = status === "submitted";
+  const currentKind = lastActionKind(messages);
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -171,8 +181,13 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
                   ) : (
                     <AssistantParts
                       message={message}
+                      kind={messageKind(message, currentKind)}
                       openArtifactId={artifact?.id ?? null}
                       onOpenArtifact={setArtifact}
+                      busy={busy}
+                      balance={balance}
+                      tailorCost={agent ? actionCost(agent, "tailor") : 0}
+                      onRun={agent ? startRun : null}
                     />
                   )}
                 </MessageContent>
@@ -181,7 +196,7 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
             {waitingForFirstChunk ? (
               <Message from="assistant">
                 <MessageContent>
-                  <RunStatusLine status="starting" />
+                  <RunStatusLine status="starting" kind={currentKind} />
                 </MessageContent>
               </Message>
             ) : null}
@@ -214,7 +229,7 @@ export function ChatView({ conversationId, initialMessages, agent, balance }: Pr
                 balance={balance}
                 disabled={busy}
                 submitLabel={messages.length === 0 ? "Screen postings" : "Run again"}
-                onSubmit={run}
+                onSubmit={runScreening}
               />
             ) : (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

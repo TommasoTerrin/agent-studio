@@ -25,6 +25,10 @@ each fork brings its own model, key and candidate profile (ADR 0007).
 5. The report is rendered deterministically to HTML (Jinja2), stored, previewed inline, downloadable,
    and printable to PDF from the browser, one posting per page.
 6. Failed runs are refunded exactly once.
+7. From a screening, **Tailor CV** proposes a grounded summary (60–90 words) and an approved headline
+   for one posting, shown as a card in the chat with a why table of requirements and cited evidence —
+   no document. Review or edit it locally, then **Create CV** renders the two-page CV with the chosen
+   summary and headline as a printable HTML artifact (zero cost, no model call).
 
 The candidate profile is deployment configuration. This repository ships the owner's **public**
 profile by default; see [Use your own profile](#use-your-own-profile).
@@ -163,6 +167,39 @@ since been removed still open: their documents stay readable and printable, with
 To try the whole flow without an API key, set `AGENT_MODEL=test` in `.env` (a deterministic offline
 model that builds analyses from the configured profile; it is refused when `ENVIRONMENT=production`).
 
+### Tailor CV and create the CV
+
+1. Below a finished screening the chat lists its postings in rank order, each with **Tailor CV** and its
+   cost. Choosing it starts a tailor run for that posting only, with the user message
+   `Tailor CV for <posting label>`.
+2. The tailor run reuses the requirements and evidence the screening stored for that posting (the
+   posting is not analysed twice) and costs `CREDITS_TAILOR_COST` (default 1 credit; refunded if the
+   run fails). It produces no document: the answer is a **proposal card** with an English summary of
+   60–90 words, a headline chosen from the profile's `headline_options`, and a **why table** that pairs
+   every summary sentence with the posting requirements it addresses and the profile evidence it cites
+   (id and label).
+3. **Accept** keeps the proposal as is; **Edit** opens a summary box with live word and character
+   counts (at most 90 words and 650 characters, shorter is fine) and a headline picker limited to the
+   approved options. Editing happens in the browser: no request, no model call, no credit is spent.
+4. **Create CV** — enabled while the summary is non-blank and within the limits — starts a zero-cost
+   run (no model call, no ledger entry) that renders the profile's two-page CV with the accepted or
+   edited summary and headline. The result is a document card titled `CV · <posting label>` that opens
+   in the preview panel; **Download** saves `cv-<posting label>-<date>.html` and **Print** opens the
+   browser's print dialog for the CV. Accepted and edited summaries produce the same title, card and
+   document: no edit marker is stored.
+5. Reloading the conversation shows the persisted proposal card again (local edits are discarded) and
+   any CV already created.
+
+![A tailor proposal card with the why table and the Accept, Edit and Create CV actions](docs/images/tailored-cv.png)
+
+*Captured with `AGENT_MODEL=test`: the offline proposal stitches profile sentences together and its
+requirement matches are placeholders; a real model writes the summary and matches adjacent skills.*
+
+Run costs with the defaults: a screening costs `CREDITS_SCREENING_GROUP_COST` (1) per started group of 3
+postings, a tailor run costs `CREDITS_TAILOR_COST` (1) per posting, and Create CV is free — a zero-cost
+run writes no ledger entry. With a configured profile that is neither synthetic nor public (a private
+copy), only administrators can create the CV; other users get a 404.
+
 ## Use your own profile
 
 This repository commits the owner's **public** profile, `backend/profiles/tommaso-terrin.public.yaml`
@@ -186,13 +223,57 @@ The backend validates the profile at startup and refuses to start on errors (mis
 duplicate ids, a detail id without its parent prefix, a headline that is not an approved option, an
 image path outside the profile directory).
 
-## Observability and evaluation
+## Use your own CV
 
-- Logfire traces every request and agent run (model, latency, tokens, retries) with prompt and profile
-  content excluded by default. Example public trace: _placeholder — link will be added after a real run._
-- Agent quality is measured with a Pydantic Evals dataset and mostly deterministic evaluators
-  (grounding, gap detection, forbidden claims, completeness) plus one LLM judge. Real-model evals are run
-  manually, never in CI.
+You do not have to write the profile by hand: give the prompt below together with your CV and the
+contents of `backend/profiles/TEMPLATE.yaml` to any chat assistant, and save what it returns as your
+profile (steps below the prompt).
+
+```text
+Fill in this candidate profile YAML file (schema version 2) from my CV.
+Keep every key and its nesting; do not add new keys or sections.
+
+Here is the template:
+
+<paste the contents of backend/profiles/TEMPLATE.yaml here>
+
+Here is my CV:
+
+<paste your CV text here>
+
+Rules:
+- Output only the completed YAML, in the template's shape, with `metadata.version: 2`,
+  `metadata.synthetic: false` and `metadata.public: false`.
+- Never invent facts, numbers, tools, dates, degrees or languages: use only what my CV says.
+  If my CV does not say something, use `null` where the template allows it or omit the item.
+- Give each experience, skill group and project a stable id (lowercase letters, digits and single
+  hyphens, e.g. `exp-1`, `proj-2`, `skill-backend`), unique across the whole file. Hidden details
+  get ids of their parent plus `.d1`, `.d2`, ... (e.g. `exp-1.d1`).
+- List experience newest first; dates are `YYYY-MM`; use `end: null` for the current role.
+- `headline_options` holds 1 to 10 short headlines; `identity.headline` must be one of them.
+- Write a `summary` of two or three sentences (at most 90 words and 650 characters).
+- Put concrete responsibilities and results in the optional hidden `details` of experience,
+  skill groups and projects: they are never printed on the CV and are the evidence the screening
+  cites.
+- Keep phone, email and location in `identity.contacts` only if this file stays a private copy
+  (never in a public profile).
+```
+
+1. Save the answer as `backend/profiles/private/<your-name>.private.yaml` (gitignored, never baked
+   into the Docker image; put your photo and education badges next to it if it references them).
+2. Check it: `uv run python -m app.cli validate-profile profiles/private/<your-name>.private.yaml`
+   (run from `backend/`). Fix any error it reports before starting the stack.
+3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart.
+
+## Next: observability and evaluation
+
+Planned in `evaluations-and-observability` (not built yet):
+
+- Logfire tracing of every request and agent run (model, latency, tokens, retries), with prompt and
+  profile content excluded by default.
+- A Pydantic Evals dataset that measures agent quality with real models: grounding, gap detection,
+  adjacent-skill matching, forbidden claims, summary word range and grounding retries, mostly with
+  deterministic evaluators plus one LLM judge. Real-model evals run manually, never in CI.
 
 ## Roadmap
 
@@ -204,7 +285,7 @@ image path outside the profile directory).
 | 4 | `chat-and-artifacts` | Conversations, run lifecycle + refunds, SSE streaming, chat UI, preview/download/print |
 | 5 | `cv-profile-and-template` | Candidate profile v2, printable two-page CV |
 | 6 | `job-screening` | Job Screening agent replacing the prospect report; multi-posting ranking, self-service credit top-up, account page |
-| 7 | `tailored-summary` | Per-job tailored CV summary and headline |
+| 7 | `tailored-summary` | Tailor CV per posting: grounded summary proposal with why table, approved headline, editable in the card; Create CV with the chosen summary at zero cost |
 | 8 | `company-context` | Company context for screening |
 | 9 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
 | 10 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |

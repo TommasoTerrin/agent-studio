@@ -1,12 +1,8 @@
 """Code-side display names, grounding, score, counts and ranking of grounded postings."""
 
+from app.agents.screening.inputs import Posting
 from app.agents.screening.keywords import keyword_coverage
-from app.agents.screening.schemas import (
-    GroundedPosting,
-    GroundedRequirement,
-    Posting,
-    PostingAnalysis,
-)
+from app.agents.screening.schemas import GroundedPosting, GroundedRequirement, PostingAnalysis
 from app.profile import EvidenceIndex, Profile
 
 _PRIORITY_WEIGHT: dict[str, int] = {"must_have": 3, "nice_to_have": 1}

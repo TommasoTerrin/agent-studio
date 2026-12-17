@@ -11,6 +11,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.registry import (
@@ -19,12 +20,13 @@ from app.agents.registry import (
     AgentRegistry,
     AgentResult,
     AgentRunContext,
+    SourceRun,
 )
 from app.core.settings import Settings
 from app.models.chat import AgentRun
 from app.modules.artifacts.storage import ArtifactStorage
 from app.modules.runs.channel import RunChannel
-from app.modules.runs.service import INTERRUPTED_CODE, RunService, artifact_part
+from app.modules.runs.service import INTERRUPTED_CODE, Completed, RunService, artifact_part
 
 logger = logging.getLogger(__name__)
 
@@ -107,41 +109,70 @@ class RunExecutor:
                 raise AgentExecutionError(UNEXPECTED_CODE, "The run does not exist.")
             agent = self._registry.get(run.agent_id)
             run_input: dict[str, Any] = run.input
+            user_id = run.user_id
         brief = agent.input_model.model_validate(run_input)
-        ctx = AgentRunContext(run_id=str(run_id), settings=self._settings, emit=emit)
+        source = await self._load_source(user_id, agent.source_run_id(brief))
+        ctx = AgentRunContext(run_id=str(run_id), settings=self._settings, emit=emit, source=source)
         async with asyncio.timeout(self._settings.agent_timeout_seconds + TIMEOUT_GRACE_SECONDS):
             return await agent.execute(brief, ctx)
 
+    async def _load_source(
+        self, user_id: uuid.UUID, source_run_id: uuid.UUID | None
+    ) -> SourceRun | None:
+        """Load the run the input references; a source that vanished fails the run."""
+        if source_run_id is None:
+            return None
+        async with self._sessionmaker() as session:
+            source = (
+                await session.execute(
+                    select(AgentRun).where(
+                        AgentRun.id == source_run_id, AgentRun.user_id == user_id
+                    )
+                )
+            ).scalar_one_or_none()
+        if source is None or source.output is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is no longer available."
+            )
+        return SourceRun(run_id=str(source.id), input=source.input, output=source.output)
+
     async def _succeed(self, run_id: uuid.UUID, channel: RunChannel, result: AgentResult) -> None:
-        artifact = None
+        completed: Completed | None = None
         try:
             async with self._sessionmaker() as session:
-                artifact = await RunService(session, self._registry).complete_success(
+                completed = await RunService(session, self._registry).complete_success(
                     run_id, result, self._storage
                 )
                 await session.commit()
         except Exception:
             logger.error("Persisting the result of run %s failed", run_id, exc_info=False)
-            if artifact is not None:  # e.g. the commit failed: the row is gone, drop the file
+            if completed is not None and completed.artifact is not None:
+                # e.g. the commit failed: the row is gone, drop the file
                 with contextlib.suppress(OSError):
-                    await asyncio.to_thread(self._storage.delete, artifact.storage_key)
+                    await asyncio.to_thread(self._storage.delete, completed.artifact.storage_key)
             await self._fail(run_id, channel, PERSISTENCE_CODE, "The result could not be saved.")
             return
-        if artifact is None:  # already finalised elsewhere (recovery): nothing to announce
+        if completed is None:  # already finalised elsewhere (recovery): nothing to announce
             return
         await channel.publish(AgentEvent("status", {"status": "succeeded"}))
-        await channel.publish(AgentEvent("artifact", artifact_part(artifact)))
+        for part in completed.parts:
+            await channel.publish(AgentEvent("part", part))
+        if completed.artifact is not None:
+            await channel.publish(AgentEvent("artifact", artifact_part(completed.artifact)))
 
     async def _fail(self, run_id: uuid.UUID, channel: RunChannel, code: str, message: str) -> None:
         # A transient database error must not leave the run active (blocking the user with 409
         # and holding the credit until the next restart), so the refund is retried.
         refunded = False
+        charged = True
         for delay in (*self.FAIL_RETRY_DELAYS, None):
             try:
                 async with self._sessionmaker() as session:
-                    await RunService(session, self._registry).fail(run_id, code, message)
+                    failed = await RunService(session, self._registry).fail(run_id, code, message)
                     await session.commit()
                 refunded = True
+                if failed is not None:
+                    charged = failed.charged
                 break
             except Exception:
                 logger.error("Failing run %s could not be persisted", run_id, exc_info=False)
@@ -150,5 +181,8 @@ class RunExecutor:
                 await asyncio.sleep(delay)
         await channel.publish(AgentEvent("status", {"status": "failed"}))
         await channel.publish(
-            AgentEvent("error", {"code": code, "message": message, "refunded": refunded})
+            AgentEvent(
+                "error",
+                {"code": code, "message": message, "refunded": refunded, "charged": charged},
+            )
         )

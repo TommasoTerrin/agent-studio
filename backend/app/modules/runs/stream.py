@@ -54,11 +54,17 @@ class StreamEncoder:
                 return self._text_delta(str(event.data.get("summary") or ""))
             case "artifact":
                 return [*self._close_text(), {"type": "data-artifact", "data": dict(event.data)}]
+            case "part":
+                return [
+                    *self._close_text(),
+                    {"type": str(event.data["type"]), "data": dict(event.data["data"])},
+                ]
             case "error":
                 text = failure_text(
                     str(event.data["message"]),
                     str(event.data["code"]),
                     refunded=bool(event.data.get("refunded", True)),
+                    charged=bool(event.data.get("charged", True)),
                 )
                 return [*self._close_text(), {"type": "error", "errorText": text}]
             case _:

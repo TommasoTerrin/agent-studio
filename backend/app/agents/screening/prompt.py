@@ -25,13 +25,13 @@ def build_posting_prompt(profile: Profile, context: str, posting_text: str) -> s
     return "\n".join(
         [
             f"<candidate_profile>\n{profile_block(profile)}\n</candidate_profile>",
-            f"<user_context>\n{_neutralise(context)}\n</user_context>",
-            f"<job_posting>\n{_neutralise(posting_text)}\n</job_posting>",
+            f"<user_context>\n{neutralise(context)}\n</user_context>",
+            f"<job_posting>\n{neutralise(posting_text)}\n</job_posting>",
         ]
     )
 
 
-def _neutralise(value: str) -> str:
+def neutralise(value: str) -> str:
     return value.replace("<", "&lt;")
 
 

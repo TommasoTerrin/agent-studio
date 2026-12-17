@@ -4,15 +4,23 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
+from pydantic import BaseModel
 from sqlalchemy import select
 
-from app.models.chat import Conversation, Message
+from app.agents.registry import (
+    AgentResult,
+    AgentRunContext,
+    InvalidSourceRun,
+    SourceRun,
+)
+from app.models.chat import AgentRun, Conversation, Message
 from app.models.credits import CreditTransaction
 from tests.integration.conftest import new_client
 from tests.integration.helpers import register, set_balance
 from tests.integration.runs_helpers import (
     INPUT,
     balance,
+    insert_succeeded_run,
     messages_of,
     new_conversation,
     payload,
@@ -103,6 +111,17 @@ async def test_invalid_input_is_422_and_persists_nothing(
     assert await runs_of(app, conv) == []
     assert await messages_of(app, conv) == []
     assert await balance(client) == 10
+
+
+async def test_short_posting_error_loc_has_no_kind_tag(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await new_conversation(client)
+    r = await post_input(client, conv, {**INPUT, "postings": [{"text": "too short"}]})
+    assert r.status_code == 422
+    locs = [error["loc"] for error in r.json()["errors"]]
+    assert ["body", "input", "postings", 0, "text"] in locs
 
 
 async def test_message_must_be_a_user_message(app: FastAPI, client: httpx.AsyncClient) -> None:
@@ -216,3 +235,176 @@ async def test_create_conversation_for_retired_agent_is_404(
     r = await client.post("/api/v1/conversations", json={"agent_id": "prospect-generator"})
     assert r.status_code == 404
     assert r.json()["code"] == "agent_not_found"
+
+
+class SourceInput(BaseModel):
+    source_run_id: uuid.UUID | None = None
+    admin_only: bool = False
+
+
+class SourceOutput(BaseModel):
+    ok: bool = True
+
+
+class SourceAgent:
+    """Test agent whose input may reference a source run and record it."""
+
+    id = "source-agent"
+    name = "Source"
+    description = "Takes an optional source run."
+    credit_cost = 1
+    cost_unit_size = 1
+    input_model = SourceInput
+
+    def __init__(self) -> None:
+        self.seen_sources: list[SourceRun | None] = []
+
+    @property
+    def action_costs(self) -> dict[str, int]:
+        return {}
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        return self.credit_cost
+
+    def conversation_title(self, input: BaseModel) -> str:
+        return "Source run"
+
+    def source_run_id(self, input: BaseModel) -> uuid.UUID | None:
+        assert isinstance(input, SourceInput)
+        return input.source_run_id
+
+    def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        if source.output.get("reject"):
+            raise InvalidSourceRun("The test agent rejected this source.")
+
+    def requires_admin(self, input: BaseModel) -> bool:
+        assert isinstance(input, SourceInput)
+        return input.admin_only
+
+    async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        self.seen_sources.append(ctx.source)
+        return AgentResult(output=SourceOutput(), model_name="none", summary="Done.")
+
+
+async def test_source_run_passed_to_agent(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    agent = SourceAgent()
+    app.state.agent_registry.register(agent)
+    conv = await new_conversation(client, "source-agent")
+    uid = await user_id(client)
+    async with app.state.sessionmaker() as session:
+        source = await insert_succeeded_run(
+            session, uid, uuid.UUID(conv), {"text": "brief"}, {"ok": True}
+        )
+        await session.commit()
+        source_id = source.id
+    r = await post_input(client, conv, {"source_run_id": str(source_id)})
+    assert r.status_code == 200
+    await app.state.run_executor.wait_idle()
+    assert agent.seen_sources == [
+        SourceRun(run_id=str(source_id), input={"text": "brief"}, output={"ok": True})
+    ]
+    assert await balance(client) == 9
+    _, assistant = await messages_of(app, conv)
+    assert assistant.parts[0]["text"] == "Done."
+
+
+async def test_source_in_other_conversation_is_404(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    app.state.agent_registry.register(SourceAgent())
+    conv = await new_conversation(client, "source-agent")
+    other_conv = await new_conversation(client, "source-agent")
+    uid = await user_id(client)
+    async with app.state.sessionmaker() as session:
+        source = await insert_succeeded_run(session, uid, uuid.UUID(other_conv), {}, {"ok": True})
+        await session.commit()
+        source_id = source.id
+    r = await post_input(client, conv, {"source_run_id": str(source_id)})
+    assert r.status_code == 404
+    assert r.json()["code"] == "source_run_not_found"
+    assert await runs_of(app, conv) == []
+    assert await messages_of(app, conv) == []
+    assert await balance(client) == 10
+
+
+async def test_source_of_other_user_is_404(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client, "a@example.com")
+    app.state.agent_registry.register(SourceAgent())
+    conv = await new_conversation(client, "source-agent")
+    async with new_client(app) as other:
+        await register(other, "b@example.com")
+        other_conv = await new_conversation(other, "source-agent")
+        other_uid = await user_id(other)
+        async with app.state.sessionmaker() as session:
+            source = await insert_succeeded_run(
+                session, other_uid, uuid.UUID(other_conv), {}, {"ok": True}
+            )
+            await session.commit()
+            source_id = source.id
+    r = await post_input(client, conv, {"source_run_id": str(source_id)})
+    assert r.status_code == 404
+    assert r.json()["code"] == "source_run_not_found"
+    assert await runs_of(app, conv) == []
+    assert await balance(client) == 10
+
+
+async def test_failed_source_is_422_and_nothing_persisted(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    app.state.agent_registry.register(SourceAgent())
+    conv = await new_conversation(client, "source-agent")
+    uid = await user_id(client)
+    async with app.state.sessionmaker() as session:
+        source = AgentRun(
+            user_id=uid,
+            conversation_id=uuid.UUID(conv),
+            agent_id="source-agent",
+            status="failed",
+            input={},
+            output={"ok": True},
+        )
+        session.add(source)
+        await session.commit()
+        source_id = source.id
+    r = await post_input(client, conv, {"source_run_id": str(source_id)})
+    assert r.status_code == 422
+    assert r.json()["code"] == "invalid_source_run"
+    assert [run.id for run in await runs_of(app, conv)] == [source_id]
+    assert await messages_of(app, conv) == []
+    assert await balance(client) == 10
+
+
+async def test_check_source_rejection_is_422_and_nothing_debited(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    app.state.agent_registry.register(SourceAgent())
+    conv = await new_conversation(client, "source-agent")
+    uid = await user_id(client)
+    async with app.state.sessionmaker() as session:
+        source = await insert_succeeded_run(
+            session, uid, uuid.UUID(conv), {}, {"ok": True, "reject": True}
+        )
+        await session.commit()
+        source_id = source.id
+    r = await post_input(client, conv, {"source_run_id": str(source_id)})
+    assert r.status_code == 422
+    assert r.json()["code"] == "invalid_source_run"
+    assert [run.id for run in await runs_of(app, conv)] == [source_id]
+    assert await messages_of(app, conv) == []
+    assert await balance(client) == 10
+
+
+async def test_requires_admin_is_404_for_regular_user(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    app.state.agent_registry.register(SourceAgent())
+    conv = await new_conversation(client, "source-agent")
+    r = await post_input(client, conv, {"admin_only": True})
+    assert r.status_code == 404
+    assert r.json()["code"] == "not_found"
+    assert await runs_of(app, conv) == []
+    assert await messages_of(app, conv) == []
+    assert await balance(client) == 10

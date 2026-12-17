@@ -6,17 +6,78 @@ import type { UIMessage } from "ai";
 export type Posting = { text: string; label: string };
 
 export type ScreeningInput = {
+  kind: "screen";
   postings: Posting[];
   context: string;
 };
+
+/** Run input for one screened posting of the same conversation (1-based input position). */
+export type TailorInput = {
+  kind: "tailor";
+  source_run_id: string;
+  posting_index: number;
+};
+
+/** Run input that renders the two-page CV with a summary and an approved headline. */
+export type RenderCvInput = {
+  kind: "render_cv";
+  source_run_id: string;
+  summary: string;
+  headline: string;
+};
+
+export type RunInput = ScreeningInput | TailorInput | RenderCvInput;
 
 export type RunStatus = "running" | "rendering" | "succeeded" | "failed";
 export type RunData = { run_id: string; status: RunStatus };
 export type ArtifactData = { id: string; title: string; mime_type: string };
 
+export type ScreeningPosting = { index: number; name: string; score: number; rank: number };
+export type ScreeningPostingsData = { run_id: string; postings: ScreeningPosting[] };
+
+export type Priority = "must_have" | "nice_to_have";
+export type RequirementStatus = "met" | "partial" | "missing";
+
+export type RequirementRef = {
+  ref: number;
+  requirement: string;
+  priority: Priority;
+  status: RequirementStatus;
+};
+
+export type EvidenceRef = { id: string; kind: string; label: string };
+
+export type ProposalSentence = {
+  text: string;
+  requirements: RequirementRef[];
+  evidence: EvidenceRef[];
+  dropped_ids: string[];
+  dropped_refs: number[];
+};
+
+/** The `data-summary-proposal` part of a succeeded tailor run (its stored output plus run id). */
+export type SummaryProposalData = {
+  run_id: string;
+  source_run_id: string;
+  posting_index: number;
+  posting_name: string;
+  posting_score: number;
+  headline: string;
+  headline_options: string[];
+  summary: string;
+  word_count: number;
+  sentences: ProposalSentence[];
+};
+
 export type StudioMessage = UIMessage<
   unknown,
-  { run: RunData; artifact: ArtifactData; brief: ScreeningInput }
+  {
+    run: RunData;
+    artifact: ArtifactData;
+    brief: ScreeningInput;
+    screening: ScreeningPostingsData;
+    "summary-proposal": SummaryProposalData;
+  }
 >;
 
 type SchemaField = { minLength?: number; maxLength?: number; maxItems?: number };
@@ -27,6 +88,8 @@ export type AgentInfo = {
   description: string;
   credit_cost: number;
   cost_unit_size: number;
+  /** Fixed cost of each additional action the agent supports (e.g. tailor, render_cv). */
+  action_costs: Record<string, number>;
   input_schema: {
     properties?: Record<string, SchemaField>;
     $defs?: Record<string, { properties?: Record<string, SchemaField> }>;
@@ -53,6 +116,7 @@ export type StoredMessage = {
 export type ConversationDetail = ConversationSummary & { messages: StoredMessage[] };
 
 export const EMPTY_INPUT: ScreeningInput = {
+  kind: "screen",
   postings: [{ text: "", label: "" }],
   context: "",
 };
@@ -91,12 +155,15 @@ const FALLBACK_LIMITS: ScreeningLimits = {
 /** Limits come from the agent's input schema so they never drift from the backend. */
 export function screeningLimits(agent: AgentInfo): ScreeningLimits {
   const properties = agent.input_schema.properties ?? {};
+  // The screening variant is one branch of the input union (`$defs.ScreeningInput`); older
+  // agents exposed its fields at the top level.
+  const screening = agent.input_schema.$defs?.ScreeningInput?.properties ?? properties;
   const posting = agent.input_schema.$defs?.Posting?.properties ?? {};
   const text = posting.text ?? {};
   const label = posting.label ?? {};
-  const context = properties.context ?? {};
+  const context = screening.context ?? properties.context ?? {};
   return {
-    maxPostings: properties.postings?.maxItems ?? FALLBACK_LIMITS.maxPostings,
+    maxPostings: screening.postings?.maxItems ?? FALLBACK_LIMITS.maxPostings,
     text: {
       min: text.minLength ?? FALLBACK_LIMITS.text.min,
       max: text.maxLength ?? FALLBACK_LIMITS.text.max,
@@ -110,6 +177,18 @@ export function screeningLimits(agent: AgentInfo): ScreeningLimits {
 export function runCost(postings: number, agent: AgentInfo): number {
   const unit = Math.max(1, agent.cost_unit_size);
   return agent.credit_cost * Math.max(1, Math.ceil(postings / unit));
+}
+
+/** Fixed cost of an additional action from the agent listing (0 when not listed). */
+export function actionCost(agent: AgentInfo, action: "tailor" | "render_cv"): number {
+  const value = agent.action_costs?.[action];
+  return typeof value === "number" ? value : 0;
+}
+
+/** The cost of one run input: screening scales with the postings, other actions are fixed. */
+export function runCostFor(input: RunInput, agent: AgentInfo): number {
+  if (input.kind === "screen") return runCost(input.postings.length, agent);
+  return actionCost(agent, input.kind);
 }
 
 /** The text the user sees for their input in the conversation. */
@@ -137,7 +216,7 @@ type Problem = { code?: string };
 /** Turns a chat transport error into copy for people. Never shows raw response bodies. */
 export function describeRunError(
   error: unknown,
-  context: { balance: number; cost: number },
+  context: { balance: number; cost: number; kind?: RunInput["kind"] },
 ): RunProblem {
   const { statusCode, responseBody } = error as { statusCode?: number; responseBody?: string };
   if (typeof statusCode === "number") {
@@ -148,15 +227,20 @@ export function describeRunError(
       // not problem+json (e.g. a proxy error page): fall through to the generic copy
     }
     const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
+    const invalidInput =
+      context.kind === "tailor" || context.kind === "render_cv"
+        ? "The input was not accepted. Check the summary and headline, then try again. Nothing was charged."
+        : "The input was not accepted. Check that each posting is within its limits. Nothing was charged.";
     const messages: Record<string, string> = {
       insufficient_credits: `You don't have enough credits for this run. It costs ${credits(context.cost)} and your balance is ${context.balance}.`,
       run_in_progress:
         "Another run is still in progress. Wait for it to finish, then submit again. Nothing was charged.",
-      validation_error:
-        "The input was not accepted. Check that each posting is within its limits. Nothing was charged.",
+      validation_error: invalidInput,
       not_authenticated: "Your session has expired. Sign in again to continue.",
       csrf_failed: "This request was blocked. Reload the page and try again.",
       not_found: "This conversation no longer exists.",
+      source_run_not_found: "This result is no longer available; run the screening again.",
+      invalid_source_run: "This result is no longer available; run the screening again.",
     };
     return {
       rejected: true,

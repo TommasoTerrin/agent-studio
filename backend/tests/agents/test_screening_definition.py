@@ -1,3 +1,5 @@
+import math
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
@@ -6,6 +8,7 @@ from app.agents.screening.definition import JobScreeningAgent
 from app.agents.screening.schemas import ScreeningResult
 from app.core.settings import Settings
 from app.profile import EvidenceIndex, load_profile
+from app.profile.cv import CvAssets
 
 PROFILE = load_profile("profiles/example.synthetic.yaml")
 INDEX = EvidenceIndex.from_profile(PROFILE)
@@ -15,7 +18,10 @@ POSTING_TEXT = "We need a backend engineer with Python and PostgreSQL experience
 
 def agent(settings: Settings, group_cost: int = 1) -> JobScreeningAgent:
     return JobScreeningAgent(
-        settings.model_copy(update={"credits_screening_group_cost": group_cost}), PROFILE, INDEX
+        settings.model_copy(update={"credits_screening_group_cost": group_cost}),
+        PROFILE,
+        INDEX,
+        CvAssets(),
     )
 
 
@@ -41,6 +47,29 @@ def test_cost_per_started_group_of_three(settings: Settings) -> None:
     assert _costs(one, range(1, 7)) == [1, 1, 1, 2, 2, 2]
     two = agent(settings, group_cost=2)
     assert _costs(two, range(1, 7)) == [2, 2, 2, 4, 4, 4]
+
+
+def test_costs_per_kind(settings: Settings) -> None:
+    subject = agent(settings, group_cost=2)
+    for count in range(1, 7):
+        validated = subject.input_model.model_validate(screening_input(count))
+        assert subject.credit_cost_for(validated) == 2 * math.ceil(count / 3)
+
+    tailor = subject.input_model.model_validate(
+        {"kind": "tailor", "source_run_id": str(uuid.uuid4()), "posting_index": 1}
+    )
+    assert subject.credit_cost_for(tailor) == settings.credits_tailor_cost
+
+    render_cv = subject.input_model.model_validate(
+        {
+            "kind": "render_cv",
+            "source_run_id": str(uuid.uuid4()),
+            "summary": "A grounded summary that fits the CV limits.",
+            "headline": PROFILE.headline_options[0],
+        }
+    )
+    assert subject.credit_cost_for(render_cv) == 0
+    assert dict(subject.action_costs) == {"tailor": settings.credits_tailor_cost, "render_cv": 0}
 
 
 def test_conversation_titles(settings: Settings) -> None:
@@ -78,11 +107,12 @@ async def test_execute_offline(settings: Settings) -> None:
     ctx = AgentRunContext(run_id="run-1", settings=settings, emit=emit)
     result = await subject.execute(subject.input_model.model_validate(data), ctx)
 
-    html = result.artifact_bytes.decode("utf-8")
+    assert result.artifact is not None
+    html = result.artifact.data.decode("utf-8")
     assert "First role" in html
     assert "Second role" in html
     today = datetime.now(UTC).date().isoformat()
-    assert result.filename_hint == f"screening-2-postings-{today}"
+    assert result.artifact.filename_hint == f"screening-2-postings-{today}"
     assert isinstance(result.output, ScreeningResult)
     assert len(result.output.postings) == 2
 
@@ -118,3 +148,34 @@ async def test_offline_run_ranks_the_stronger_posting_first(settings: Settings) 
     assert isinstance(result.output, ScreeningResult)
     assert [posting.name for posting in result.output.postings] == ["Strong", "Weak"]
     assert [posting.rank for posting in result.output.postings] == [1, 2]
+
+
+async def test_execute_offline_adds_screening_part(settings: Settings) -> None:
+    subject = agent(settings)
+    data = {
+        "postings": [
+            {
+                "label": "Weak",
+                "text": "An office role that needs Rust and Go and nothing else at all.",
+            },
+            {"label": "Strong", "text": POSTING_TEXT},
+        ]
+    }
+    ctx = AgentRunContext(run_id="run-part", settings=settings)
+    result = await subject.execute(subject.input_model.model_validate(data), ctx)
+
+    assert isinstance(result.output, ScreeningResult)
+    assert [part.name for part in result.parts] == ["screening"]
+    payload = result.parts[0].data
+    assert payload["run_id"] == "run-part"
+    assert payload["postings"] == [
+        {
+            "index": posting.index,
+            "name": posting.name,
+            "score": posting.score,
+            "rank": posting.rank,
+        }
+        for posting in result.output.postings
+    ]
+    assert [item["rank"] for item in payload["postings"]] == [1, 2]
+    assert [item["name"] for item in payload["postings"]] == ["Strong", "Weak"]

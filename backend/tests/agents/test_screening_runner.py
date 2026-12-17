@@ -18,8 +18,9 @@ from pydantic_ai.usage import RequestUsage
 
 from app.agents.model_factory import last_user_prompt
 from app.agents.registry import AgentEvent, AgentExecutionError
+from app.agents.screening.inputs import ScreeningInputBase, screening_input_model
 from app.agents.screening.runner import analyse_postings
-from app.agents.screening.schemas import PostingAnalysis, ScreeningInputBase, screening_input_model
+from app.agents.screening.schemas import PostingAnalysis
 from app.profile import EvidenceIndex, load_profile
 
 PROFILE = load_profile("profiles/example.synthetic.yaml")

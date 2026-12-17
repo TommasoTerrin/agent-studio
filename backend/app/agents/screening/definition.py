@@ -1,24 +1,45 @@
 """The Job Screening agent wired into the registry: postings -> grounded, ranked report."""
 
 import math
+import time
+from collections.abc import Mapping
 from datetime import UTC, datetime
+from typing import cast
+from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel, ValidationError
 
 from app.agents.model_factory import build_model
-from app.agents.registry import AgentEvent, AgentResult, AgentRunContext
+from app.agents.registry import (
+    AgentArtifact,
+    AgentEvent,
+    AgentExecutionError,
+    AgentResult,
+    AgentRunContext,
+    DataPart,
+    InvalidSourceRun,
+    SourceRun,
+)
+from app.agents.screening.inputs import (
+    RenderCvInputBase,
+    ScreeningInputBase,
+    TailorInput,
+    agent_input_model,
+)
 from app.agents.screening.offline import make_test_analysis
 from app.agents.screening.render import render_screening
 from app.agents.screening.runner import analyse_postings
-from app.agents.screening.schemas import (
-    GroundedPosting,
-    ScreeningInputBase,
-    ScreeningResult,
-    screening_input_model,
-)
+from app.agents.screening.schemas import GroundedPosting, ScreeningResult
 from app.agents.screening.scoring import rank
+from app.agents.screening.tailoring.agent import TailorDeps
+from app.agents.screening.tailoring.grounding import ground_proposal
+from app.agents.screening.tailoring.offline import make_test_proposal
+from app.agents.screening.tailoring.prompt import build_tailor_prompt
+from app.agents.screening.tailoring.runner import propose
+from app.agents.screening.tailoring.schemas import SummaryProposal, TailoredCv
 from app.core.settings import Settings
 from app.profile import EvidenceIndex, Profile
+from app.profile.cv import CvAssets, render_cv
 
 AGENT_ID = "job-screening"
 GROUP_SIZE = 3
@@ -33,18 +54,61 @@ class JobScreeningAgent:
     )
     cost_unit_size = GROUP_SIZE
 
-    def __init__(self, settings: Settings, profile: Profile, index: EvidenceIndex) -> None:
+    def __init__(
+        self, settings: Settings, profile: Profile, index: EvidenceIndex, cv_assets: CvAssets
+    ) -> None:
         self._profile = profile
         self._index = index
+        self._cv_assets = cv_assets
+        self._tailor_cost = settings.credits_tailor_cost
         self.credit_cost = settings.credits_screening_group_cost
-        self.input_model = screening_input_model(settings.screening_max_postings)
+        self.input_model = agent_input_model(
+            settings.screening_max_postings, profile.headline_options
+        )
+
+    @property
+    def action_costs(self) -> Mapping[str, int]:
+        return {"tailor": self._tailor_cost, "render_cv": 0}
 
     def credit_cost_for(self, input: BaseModel) -> int:
-        postings = ScreeningInputBase.model_validate(input).postings
-        return self.credit_cost * math.ceil(len(postings) / self.cost_unit_size)
+        member = _unwrap(input)
+        if isinstance(member, ScreeningInputBase):
+            return self.credit_cost * math.ceil(len(member.postings) / self.cost_unit_size)
+        if isinstance(member, TailorInput):
+            return self._tailor_cost
+        return 0
+
+    def source_run_id(self, input: BaseModel) -> UUID | None:
+        member = _unwrap(input)
+        if isinstance(member, (TailorInput, RenderCvInputBase)):
+            return member.source_run_id
+        return None
+
+    def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        member = _unwrap(input)
+        if isinstance(member, TailorInput):
+            try:
+                self._tailor_source(member, source)
+            except AgentExecutionError as exc:
+                raise InvalidSourceRun(str(exc)) from exc
+        elif isinstance(member, RenderCvInputBase):
+            try:
+                SummaryProposal.model_validate(source.output)
+            except ValidationError as exc:
+                raise InvalidSourceRun("The source run is not a summary proposal.") from exc
+
+    def requires_admin(self, input: BaseModel) -> bool:
+        if not isinstance(_unwrap(input), RenderCvInputBase):
+            return False
+        return not (self._profile.metadata.synthetic or self._profile.metadata.public)
 
     def conversation_title(self, input: BaseModel) -> str:
-        postings = ScreeningInputBase.model_validate(input).postings
+        member = _unwrap(input)
+        if isinstance(member, TailorInput):
+            return "Tailor CV"
+        if isinstance(member, RenderCvInputBase):
+            return "Create CV"
+        postings = member.postings
         label = postings[0].label.strip()
         if label:
             more = f" (+{len(postings) - 1} more)" if len(postings) > 1 else ""
@@ -53,7 +117,134 @@ class JobScreeningAgent:
         return f"Screening · {len(postings)} posting{suffix}"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
-        screening_input = ScreeningInputBase.model_validate(input)
+        member = _unwrap(input)
+        if isinstance(member, TailorInput):
+            return await self._tailor(member, ctx)
+        if isinstance(member, RenderCvInputBase):
+            return await self._render_cv(member, ctx)
+        return await self._screen(member, ctx)
+
+    async def _tailor(self, tailor: TailorInput, ctx: AgentRunContext) -> AgentResult:
+        source = ctx.source
+        if source is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is no longer available."
+            )
+        screening_input, posting = self._tailor_source(tailor, source)
+        settings = ctx.settings
+        model, model_settings = build_model(
+            settings, lambda prompt: make_test_proposal(self._profile, self._index, prompt)
+        )
+        prompt = build_tailor_prompt(
+            self._profile,
+            screening_input.context,
+            screening_input.postings[tailor.posting_index - 1].text,
+            posting.requirements,
+        )
+        deps = TailorDeps(
+            index=self._index,
+            requirement_count=len(posting.requirements),
+            headline_options=list(self._profile.headline_options),
+        )
+        run = await propose(prompt, deps, model, model_settings, settings.agent_timeout_seconds)
+        proposal = ground_proposal(
+            run.output,
+            self._index,
+            source_run_id=source.run_id,
+            posting_index=posting.index,
+            posting=posting,
+            headline_options=list(self._profile.headline_options),
+        )
+        summary = (
+            f"Proposed summary for {posting.name}: {proposal.word_count} words. "
+            "Review it below, edit it if needed, then create the CV."
+        )
+        await ctx.emit(AgentEvent("progress", {"summary": summary}))
+        return AgentResult(
+            output=proposal,
+            model_name=settings.agent_model,
+            usage={**run.usage, "duration_ms": run.duration_ms},
+            summary=summary,
+            parts=[
+                DataPart(
+                    "summary-proposal",
+                    {**proposal.model_dump(mode="json"), "run_id": ctx.run_id},
+                )
+            ],
+        )
+
+    def _tailor_source(
+        self, tailor: TailorInput, source: SourceRun
+    ) -> tuple[ScreeningInputBase, GroundedPosting]:
+        """Re-validate the screening source and pick the grounded posting `posting_index`."""
+        try:
+            screening_input = ScreeningInputBase.model_validate(source.input)
+            screening_result = ScreeningResult.model_validate(source.output)
+        except ValidationError as exc:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is not a screening."
+            ) from exc
+        if not 1 <= tailor.posting_index <= len(screening_input.postings):
+            raise AgentExecutionError(
+                "invalid_source_run", "The source screening has no such posting."
+            )
+        posting = next(
+            (item for item in screening_result.postings if item.index == tailor.posting_index),
+            None,
+        )
+        if posting is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source screening has no such posting."
+            )
+        return screening_input, posting
+
+    async def _render_cv(
+        self, render_input: RenderCvInputBase, ctx: AgentRunContext
+    ) -> AgentResult:
+        started = time.monotonic()
+        source = ctx.source
+        if source is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is no longer available."
+            )
+        try:
+            proposal = SummaryProposal.model_validate(source.output)
+        except ValidationError as exc:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is not a summary proposal."
+            ) from exc
+        html = render_cv(
+            self._profile,
+            self._cv_assets,
+            summary=render_input.summary,
+            headline=render_input.headline,
+        )
+        generated_on = datetime.now(UTC).date()
+        name = proposal.posting_name
+        summary = f"Tailored CV for {name} is ready."
+        await ctx.emit(AgentEvent("progress", {"summary": summary}))
+        return AgentResult(
+            output=TailoredCv(
+                source_run_id=source.run_id,
+                posting_index=proposal.posting_index,
+                posting_name=name,
+                headline=render_input.headline,
+                summary=render_input.summary,
+            ),
+            model_name="none",
+            usage={"duration_ms": int((time.monotonic() - started) * 1000)},
+            summary=summary,
+            artifact=AgentArtifact(
+                data=html.encode("utf-8"),
+                mime="text/html",
+                title=f"CV · {name}",
+                filename_hint=f"cv {name} {generated_on.isoformat()}",
+            ),
+        )
+
+    async def _screen(
+        self, screening_input: ScreeningInputBase, ctx: AgentRunContext
+    ) -> AgentResult:
         settings = ctx.settings
         model, model_settings = build_model(
             settings, lambda prompt: make_test_analysis(self._profile, prompt)
@@ -87,14 +278,44 @@ class JobScreeningAgent:
         plural = "s" if count != 1 else ""
         return AgentResult(
             output=ScreeningResult(postings=ranked),
-            artifact_bytes=html.encode("utf-8"),
-            artifact_mime="text/html",
-            artifact_title=f"Job screening · {count} posting{plural}",
             model_name=settings.agent_model,
             usage={**run.usage, "duration_ms": run.duration_ms},
             summary=summary,
-            filename_hint=f"screening-{count}-postings-{generated_on.isoformat()}",
+            artifact=AgentArtifact(
+                data=html.encode("utf-8"),
+                mime="text/html",
+                title=f"Job screening · {count} posting{plural}",
+                filename_hint=f"screening-{count}-postings-{generated_on.isoformat()}",
+            ),
+            parts=[
+                DataPart(
+                    "screening",
+                    {
+                        "run_id": ctx.run_id,
+                        "postings": [
+                            {
+                                "index": posting.index,
+                                "name": posting.name,
+                                "score": posting.score,
+                                "rank": posting.rank,
+                            }
+                            for posting in ranked
+                        ],
+                    },
+                )
+            ],
         )
+
+
+InputKind = ScreeningInputBase | TailorInput | RenderCvInputBase
+
+
+def _unwrap(input: BaseModel) -> InputKind:
+    """The validated member of the agent input union (accepts the RootModel or the member)."""
+    member: object = cast(RootModel[object], input).root if isinstance(input, RootModel) else input
+    if isinstance(member, (ScreeningInputBase, TailorInput, RenderCvInputBase)):
+        return member
+    raise TypeError(f"unknown agent input: {type(member).__name__}")
 
 
 def _ranked_lines(postings: list[GroundedPosting]) -> str:

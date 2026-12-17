@@ -5,27 +5,17 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from pydantic_ai import UnexpectedModelBehavior
-from pydantic_ai.exceptions import (
-    AgentRunError,
-    ContentFilterError,
-    ModelAPIError,
-    UsageLimitExceeded,
-)
 from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import UsageLimits
 
 from app.agents.registry import AgentEvent, AgentExecutionError
+from app.agents.run_errors import mapped_run_errors
 from app.agents.screening.agent import ScreeningDeps, screening_agent
+from app.agents.screening.inputs import Posting, ScreeningInputBase
 from app.agents.screening.prompt import build_posting_prompt
-from app.agents.screening.schemas import (
-    GroundedPosting,
-    Posting,
-    PostingAnalysis,
-    ScreeningInputBase,
-)
+from app.agents.screening.schemas import GroundedPosting, PostingAnalysis
 from app.agents.screening.scoring import ground_posting
 from app.profile import EvidenceIndex, Profile
 
@@ -109,7 +99,10 @@ async def _run_one(
     model_settings: ModelSettings | None,
     index: EvidenceIndex,
 ) -> AgentRunResult[PostingAnalysis]:
-    try:
+    with mapped_run_errors(
+        timeout_message="The screening timed out.",
+        invalid_message="The model did not produce a valid screening analysis.",
+    ):
         return await screening_agent.run(
             prompt,
             model=model,
@@ -117,22 +110,6 @@ async def _run_one(
             deps=ScreeningDeps(index),
             usage_limits=UsageLimits(request_limit=REQUEST_LIMIT),
         )
-    except TimeoutError as exc:
-        raise AgentExecutionError("agent_timeout", "The screening timed out.") from exc
-    except ContentFilterError as exc:
-        raise AgentExecutionError("agent_refused", "The model refused the request.") from exc
-    except ModelAPIError as exc:
-        raise AgentExecutionError(
-            "agent_provider_error", "The model provider returned an error."
-        ) from exc
-    except (UnexpectedModelBehavior, UsageLimitExceeded) as exc:
-        raise AgentExecutionError(
-            "agent_output_invalid", "The model did not produce a valid screening analysis."
-        ) from exc
-    except AgentRunError as exc:  # any other run failure (e.g. concurrency limit)
-        raise AgentExecutionError(
-            "agent_provider_error", "The model provider returned an error."
-        ) from exc
 
 
 def _lowest_failure(failures: dict[int, BaseException]) -> BaseException:
