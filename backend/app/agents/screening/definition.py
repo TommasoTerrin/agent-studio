@@ -6,15 +6,17 @@ from datetime import UTC, datetime
 from typing import cast
 from uuid import UUID
 
-from pydantic import BaseModel, RootModel
+from pydantic import BaseModel, RootModel, ValidationError
 
 from app.agents.model_factory import build_model
 from app.agents.registry import (
     AgentArtifact,
     AgentEvent,
+    AgentExecutionError,
     AgentResult,
     AgentRunContext,
     DataPart,
+    InvalidSourceRun,
     SourceRun,
 )
 from app.agents.screening.inputs import (
@@ -28,6 +30,12 @@ from app.agents.screening.render import render_screening
 from app.agents.screening.runner import analyse_postings
 from app.agents.screening.schemas import GroundedPosting, ScreeningResult
 from app.agents.screening.scoring import rank
+from app.agents.screening.tailoring.agent import TailorDeps
+from app.agents.screening.tailoring.grounding import ground_proposal
+from app.agents.screening.tailoring.offline import make_test_proposal
+from app.agents.screening.tailoring.prompt import build_tailor_prompt
+from app.agents.screening.tailoring.runner import propose
+from app.agents.screening.tailoring.schemas import SummaryProposal
 from app.core.settings import Settings
 from app.profile import EvidenceIndex, Profile
 
@@ -72,7 +80,17 @@ class JobScreeningAgent:
         return None
 
     def check_source(self, input: BaseModel, source: SourceRun) -> None:
-        return None
+        member = _unwrap(input)
+        if isinstance(member, TailorInput):
+            try:
+                self._tailor_source(member, source)
+            except AgentExecutionError as exc:
+                raise InvalidSourceRun(str(exc)) from exc
+        elif isinstance(member, RenderCvInputBase):
+            try:
+                SummaryProposal.model_validate(source.output)
+            except ValidationError as exc:
+                raise InvalidSourceRun("The source run is not a summary proposal.") from exc
 
     def requires_admin(self, input: BaseModel) -> bool:
         return False
@@ -92,7 +110,95 @@ class JobScreeningAgent:
         return f"Screening · {len(postings)} posting{suffix}"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
-        screening_input = cast(ScreeningInputBase, _unwrap(input))
+        member = _unwrap(input)
+        if isinstance(member, TailorInput):
+            return await self._tailor(member, ctx)
+        if isinstance(member, RenderCvInputBase):
+            return await self._render_cv(member, ctx)
+        return await self._screen(member, ctx)
+
+    async def _tailor(self, tailor: TailorInput, ctx: AgentRunContext) -> AgentResult:
+        source = ctx.source
+        if source is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is no longer available."
+            )
+        screening_input, posting = self._tailor_source(tailor, source)
+        settings = ctx.settings
+        model, model_settings = build_model(
+            settings, lambda prompt: make_test_proposal(self._profile, self._index, prompt)
+        )
+        prompt = build_tailor_prompt(
+            self._profile,
+            screening_input.context,
+            screening_input.postings[tailor.posting_index - 1].text,
+            posting.requirements,
+        )
+        deps = TailorDeps(
+            index=self._index,
+            requirement_count=len(posting.requirements),
+            headline_options=list(self._profile.headline_options),
+        )
+        run = await propose(prompt, deps, model, model_settings, settings.agent_timeout_seconds)
+        proposal = ground_proposal(
+            run.output,
+            self._index,
+            source_run_id=source.run_id,
+            posting_index=posting.index,
+            posting=posting,
+            headline_options=list(self._profile.headline_options),
+        )
+        summary = (
+            f"Proposed summary for {posting.name}: {proposal.word_count} words. "
+            "Review it below, edit it if needed, then create the CV."
+        )
+        await ctx.emit(AgentEvent("progress", {"summary": summary}))
+        return AgentResult(
+            output=proposal,
+            model_name=settings.agent_model,
+            usage={**run.usage, "duration_ms": run.duration_ms},
+            summary=summary,
+            parts=[
+                DataPart(
+                    "summary-proposal",
+                    {**proposal.model_dump(mode="json"), "run_id": ctx.run_id},
+                )
+            ],
+        )
+
+    def _tailor_source(
+        self, tailor: TailorInput, source: SourceRun
+    ) -> tuple[ScreeningInputBase, GroundedPosting]:
+        """Re-validate the screening source and pick the grounded posting `posting_index`."""
+        try:
+            screening_input = ScreeningInputBase.model_validate(source.input)
+            screening_result = ScreeningResult.model_validate(source.output)
+        except ValidationError as exc:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is not a screening."
+            ) from exc
+        if not 1 <= tailor.posting_index <= len(screening_input.postings):
+            raise AgentExecutionError(
+                "invalid_source_run", "The source screening has no such posting."
+            )
+        posting = next(
+            (item for item in screening_result.postings if item.index == tailor.posting_index),
+            None,
+        )
+        if posting is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source screening has no such posting."
+            )
+        return screening_input, posting
+
+    async def _render_cv(
+        self, render_input: RenderCvInputBase, ctx: AgentRunContext
+    ) -> AgentResult:
+        raise AgentExecutionError("agent_unexpected_error", "Create CV is not wired yet.")
+
+    async def _screen(
+        self, screening_input: ScreeningInputBase, ctx: AgentRunContext
+    ) -> AgentResult:
         settings = ctx.settings
         model, model_settings = build_model(
             settings, lambda prompt: make_test_analysis(self._profile, prompt)
