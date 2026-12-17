@@ -179,6 +179,18 @@ export function runCost(postings: number, agent: AgentInfo): number {
   return agent.credit_cost * Math.max(1, Math.ceil(postings / unit));
 }
 
+/** Fixed cost of an additional action from the agent listing (0 when not listed). */
+export function actionCost(agent: AgentInfo, action: "tailor" | "render_cv"): number {
+  const value = agent.action_costs?.[action];
+  return typeof value === "number" ? value : 0;
+}
+
+/** The cost of one run input: screening scales with the postings, other actions are fixed. */
+export function runCostFor(input: RunInput, agent: AgentInfo): number {
+  if (input.kind === "screen") return runCost(input.postings.length, agent);
+  return actionCost(agent, input.kind);
+}
+
 /** The text the user sees for their input in the conversation. */
 export function screeningSummary(input: ScreeningInput): string {
   const count = input.postings.length;
@@ -204,7 +216,7 @@ type Problem = { code?: string };
 /** Turns a chat transport error into copy for people. Never shows raw response bodies. */
 export function describeRunError(
   error: unknown,
-  context: { balance: number; cost: number },
+  context: { balance: number; cost: number; kind?: RunInput["kind"] },
 ): RunProblem {
   const { statusCode, responseBody } = error as { statusCode?: number; responseBody?: string };
   if (typeof statusCode === "number") {
@@ -215,12 +227,15 @@ export function describeRunError(
       // not problem+json (e.g. a proxy error page): fall through to the generic copy
     }
     const credits = (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`;
+    const invalidInput =
+      context.kind === "tailor" || context.kind === "render_cv"
+        ? "The input was not accepted. Check the summary and headline, then try again. Nothing was charged."
+        : "The input was not accepted. Check that each posting is within its limits. Nothing was charged.";
     const messages: Record<string, string> = {
       insufficient_credits: `You don't have enough credits for this run. It costs ${credits(context.cost)} and your balance is ${context.balance}.`,
       run_in_progress:
         "Another run is still in progress. Wait for it to finish, then submit again. Nothing was charged.",
-      validation_error:
-        "The input was not accepted. Check that each posting is within its limits. Nothing was charged.",
+      validation_error: invalidInput,
       not_authenticated: "Your session has expired. Sign in again to continue.",
       csrf_failed: "This request was blocked. Reload the page and try again.",
       not_found: "This conversation no longer exists.",
