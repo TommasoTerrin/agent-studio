@@ -72,6 +72,15 @@ def test_screening_defaults() -> None:
     assert s.credits_topup_max == 10
 
 
+def test_tailor_cost_default_is_1() -> None:
+    assert make().credits_tailor_cost == 1
+
+
+def test_tailor_cost_must_be_positive() -> None:
+    with pytest.raises(ValidationError):
+        make(credits_tailor_cost=0)
+
+
 @pytest.mark.parametrize("value", [0, 31])
 def test_screening_max_postings_bounds(value: int) -> None:
     with pytest.raises(ValidationError):
