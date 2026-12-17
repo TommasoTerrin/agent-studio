@@ -4,7 +4,11 @@ Agent Studio is a personal job-application kit and public portfolio project (ADR
 the only user. Users sign in, spend credits (a spend cap) to run agents through a chat UI, and receive
 generated documents; the candidate profile also renders as a printable two-page CV. Its agent is
 **Job Screening**: it compares one or more job postings with a structured candidate profile and produces
-a grounded, printable HTML report that ranks the postings by fit and flags what is missing. It is a
+a grounded, printable HTML report that ranks the postings by fit and flags what is missing. The same
+agent also tailors the CV to one screened posting: it proposes a grounded 60–90-word summary and an
+approved headline (shown in the chat as a proposal card with a why table, never as a document) and
+renders the two-page CV with the accepted or edited summary and headline at zero cost, without a model
+call. It is a
 candidate-side tool, not a hiring/ranking system. The app is never deployed for real: it runs locally
 with Docker, and each fork brings its own model, key and profile, with the owner's public profile as the
 default (ADR 0007).
