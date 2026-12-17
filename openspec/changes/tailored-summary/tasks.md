@@ -75,7 +75,7 @@ Run `npm run lint && npm run typecheck && npm run build` from `frontend/` as the
 
 ## 11. Final verification (pi stops after this group)
 
-- [ ] 11.1 Full local verification as in CI: backend `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`; on the test DB `uv run alembic upgrade head && uv run alembic check && uv run alembic downgrade base && uv run alembic upgrade head && uv run pytest -m integration`; frontend `npm ci && npm run lint && npm run typecheck && npm run build`; `docker compose up --build -d` smoke check (`/api/v1/health/ready` 200 through `http://localhost:3000/api/v1/health/ready`). Record the outputs in the commit message.
+- [x] 11.1 Full local verification as in CI: backend `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`; on the test DB `uv run alembic upgrade head && uv run alembic check && uv run alembic downgrade base && uv run alembic upgrade head && uv run pytest -m integration`; frontend `npm ci && npm run lint && npm run typecheck && npm run build`; `docker compose up --build -d` smoke check (`/api/v1/health/ready` 200 through `http://localhost:3000/api/v1/health/ready`). Record the outputs in the commit message.
 - [ ] 11.2 Privacy check of the branch: `git diff main --name-only` contains no file under `backend/profiles/private/`, no `*.private.*`, no `.env` and nothing under `backend/var/`; `git diff main -- backend/profiles` is empty (no profile changed); `openspec validate tailored-summary --strict` passes. Then **stop**: do not run section 12, do not push, archive or open a PR (AGENTS.md rule 4).
 
 ## 12. Owner tasks in Claude Code (not for the implementing agent)
