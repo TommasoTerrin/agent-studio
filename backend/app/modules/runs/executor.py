@@ -136,12 +136,15 @@ class RunExecutor:
         # A transient database error must not leave the run active (blocking the user with 409
         # and holding the credit until the next restart), so the refund is retried.
         refunded = False
+        charged = True
         for delay in (*self.FAIL_RETRY_DELAYS, None):
             try:
                 async with self._sessionmaker() as session:
-                    await RunService(session, self._registry).fail(run_id, code, message)
+                    failed = await RunService(session, self._registry).fail(run_id, code, message)
                     await session.commit()
                 refunded = True
+                if failed is not None:
+                    charged = failed.charged
                 break
             except Exception:
                 logger.error("Failing run %s could not be persisted", run_id, exc_info=False)
@@ -150,5 +153,8 @@ class RunExecutor:
                 await asyncio.sleep(delay)
         await channel.publish(AgentEvent("status", {"status": "failed"}))
         await channel.publish(
-            AgentEvent("error", {"code": code, "message": message, "refunded": refunded})
+            AgentEvent(
+                "error",
+                {"code": code, "message": message, "refunded": refunded, "charged": charged},
+            )
         )

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.registry import AgentRegistry, AgentResult
 from app.core.errors import AppError
 from app.models.chat import AgentRun, Artifact
+from app.models.credits import CreditTransaction
 from app.models.user import User
 from app.modules.artifacts.service import ArtifactService, artifact_filename
 from app.modules.artifacts.storage import ArtifactStorage
@@ -47,6 +48,13 @@ class StartedRun:
     run_id: uuid.UUID
     conversation_id: uuid.UUID
     agent_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class Failed:
+    """Outcome of failing a run: whether the run had charged a credit."""
+
+    charged: bool
 
 
 def _user_parts(payload: SendMessageIn, brief: dict[str, Any]) -> list[dict[str, Any]]:
@@ -157,28 +165,35 @@ class RunService:
             raise
         return artifact
 
-    async def fail(self, run_id: uuid.UUID, code: str, message: str) -> bool:
+    async def fail(self, run_id: uuid.UUID, code: str, message: str) -> Failed | None:
         """Mark the run failed, refund its debit and append a failure message, exactly once.
 
-        Returns False (and writes nothing) when the run is not active any more, so running the
+        Returns None (and writes nothing) when the run is not active any more, so running the
         failure path twice (executor + recovery) yields one refund and one message.
         """
         run = await self._lock_active(run_id)
         if run is None:
-            return False
+            return None
         run.status = "failed"
         run.error_code = code
         run.error_message = message[:500]
         run.ended_at = func.now()  # pyright: ignore[reportAttributeAccessIssue]
         await self.session.flush()
+        debit = (
+            await self.session.execute(
+                select(CreditTransaction.id).where(
+                    CreditTransaction.idempotency_key == f"run:{run_id}:debit"
+                )
+            )
+        ).scalar_one_or_none()
         await CreditService(self.session).refund_run(run.id)
         conversations = ConversationService(self.session)
         conversation = await conversations.get_owned(run.user_id, run.conversation_id)
-        text = failure_text(message, code)
+        text = failure_text(message, code, charged=debit is not None)
         await conversations.append_message(
             conversation, "assistant", [{"type": "text", "text": text}], run_id=run.id
         )
-        return True
+        return Failed(charged=debit is not None)
 
     async def recover_interrupted(self) -> int:
         """Fail and refund every run left active by a crash; returns how many were recovered.
@@ -194,8 +209,11 @@ class RunService:
         )
         recovered = 0
         for run_id in run_ids:
-            if await self.fail(
-                run_id, INTERRUPTED_CODE, "The run was interrupted by a server restart."
+            if (
+                await self.fail(
+                    run_id, INTERRUPTED_CODE, "The run was interrupted by a server restart."
+                )
+                is not None
             ):
                 recovered += 1
             await self.session.commit()

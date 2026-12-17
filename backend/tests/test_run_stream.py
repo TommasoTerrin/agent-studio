@@ -96,6 +96,27 @@ def test_failure_whose_refund_is_pending_says_so() -> None:
     )
 
 
+def test_error_chunk_for_uncharged_run() -> None:
+    chunks = encode(
+        [
+            AgentEvent("status", {"status": "failed"}),
+            AgentEvent(
+                "error",
+                {
+                    "code": "agent_unexpected_error",
+                    "message": "The run failed unexpectedly.",
+                    "refunded": True,
+                    "charged": False,
+                },
+            ),
+        ]
+    )
+    (error,) = [c for c in chunks if c["type"] == "error"]
+    assert error["errorText"] == (
+        "The run failed unexpectedly. (agent_unexpected_error) No credit was charged."
+    )
+
+
 def test_a_summary_that_is_not_an_extension_is_ignored() -> None:
     chunks = encode(
         [
