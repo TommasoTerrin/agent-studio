@@ -103,7 +103,13 @@ async def test_listing_includes_registered_agents_without_other_changes(
 
 
 async def test_job_screening_is_listed_with_configured_cost(settings: Settings) -> None:
-    s = settings.model_copy(update={"credits_screening_group_cost": 3, "screening_max_postings": 4})
+    s = settings.model_copy(
+        update={
+            "credits_screening_group_cost": 3,
+            "screening_max_postings": 4,
+            "credits_tailor_cost": 2,
+        }
+    )
     app = create_app(s)
     app.dependency_overrides[get_current_user] = lambda: object()
     async with client(app) as c:
@@ -113,7 +119,11 @@ async def test_job_screening_is_listed_with_configured_cost(settings: Settings) 
     screening = by_id["job-screening"]
     assert screening["credit_cost"] == 3
     assert screening["cost_unit_size"] == 3
-    assert screening["input_schema"]["properties"]["postings"]["maxItems"] == 4
+    assert screening["action_costs"] == {"tailor": 2, "render_cv": 0}
+    defs = screening["input_schema"]["$defs"]
+    assert defs["ScreeningInput"]["properties"]["postings"]["maxItems"] == 4
+    assert "TailorInput" in defs
+    assert "RenderCvInput" in defs
 
 
 async def test_job_screening_executes_offline(settings: Settings) -> None:

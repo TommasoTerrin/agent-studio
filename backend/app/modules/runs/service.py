@@ -6,6 +6,7 @@ rejected submission (404/409/422/402) never persists anything.
 
 import asyncio
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,6 +23,7 @@ from app.agents.registry import (
     InvalidSourceRun,
     SourceRun,
 )
+from app.agents.screening.inputs import KIND_TAGS
 from app.core.errors import AppError, NotFoundError
 from app.models.chat import AgentRun, Artifact
 from app.models.credits import CreditTransaction
@@ -71,6 +73,11 @@ class Completed:
     parts: list[dict[str, Any]]
 
 
+def _drop_kind_tag(loc: Sequence[int | str]) -> tuple[int | str, ...]:
+    """Errors of the tagged input union start with the kind tag; report the field path alone."""
+    return tuple(loc[1:]) if loc and loc[0] in KIND_TAGS else tuple(loc)
+
+
 def _user_parts(payload: SendMessageIn, brief: dict[str, Any]) -> list[dict[str, Any]]:
     parts: list[dict[str, Any]] = []
     for part in payload.message.parts:
@@ -97,7 +104,7 @@ class RunService:
             brief = agent.input_model.model_validate(payload.input)
         except ValidationError as exc:
             raise RequestValidationError(
-                [{**e, "loc": ("body", "input", *e["loc"])} for e in exc.errors()]
+                [{**e, "loc": ("body", "input", *_drop_kind_tag(e["loc"]))} for e in exc.errors()]
             ) from None
         brief_data: dict[str, Any] = brief.model_dump(mode="json")
 

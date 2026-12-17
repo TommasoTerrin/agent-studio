@@ -113,6 +113,17 @@ async def test_invalid_input_is_422_and_persists_nothing(
     assert await balance(client) == 10
 
 
+async def test_short_posting_error_loc_has_no_kind_tag(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    conv = await new_conversation(client)
+    r = await post_input(client, conv, {**INPUT, "postings": [{"text": "too short"}]})
+    assert r.status_code == 422
+    locs = [error["loc"] for error in r.json()["errors"]]
+    assert ["body", "input", "postings", 0, "text"] in locs
+
+
 async def test_message_must_be_a_user_message(app: FastAPI, client: httpx.AsyncClient) -> None:
     await register(client)
     conv = await new_conversation(client)

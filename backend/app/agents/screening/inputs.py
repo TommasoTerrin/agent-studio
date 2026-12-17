@@ -21,6 +21,7 @@ POSTING_TEXT_MAX = 20000
 POSTING_LABEL_MAX = 200
 CONTEXT_MAX = 4000
 TAILOR_POSTING_INDEX_MAX = 30
+KIND_TAGS: frozenset[str] = frozenset({"screen", "tailor", "render_cv"})
 
 
 class _Strict(BaseModel):

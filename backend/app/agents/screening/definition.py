@@ -3,13 +3,26 @@
 import math
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from typing import cast
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel
 
 from app.agents.model_factory import build_model
-from app.agents.registry import AgentArtifact, AgentEvent, AgentResult, AgentRunContext, SourceRun
-from app.agents.screening.inputs import ScreeningInputBase, screening_input_model
+from app.agents.registry import (
+    AgentArtifact,
+    AgentEvent,
+    AgentResult,
+    AgentRunContext,
+    DataPart,
+    SourceRun,
+)
+from app.agents.screening.inputs import (
+    RenderCvInputBase,
+    ScreeningInputBase,
+    TailorInput,
+    agent_input_model,
+)
 from app.agents.screening.offline import make_test_analysis
 from app.agents.screening.render import render_screening
 from app.agents.screening.runner import analyse_postings
@@ -34,18 +47,28 @@ class JobScreeningAgent:
     def __init__(self, settings: Settings, profile: Profile, index: EvidenceIndex) -> None:
         self._profile = profile
         self._index = index
+        self._tailor_cost = settings.credits_tailor_cost
         self.credit_cost = settings.credits_screening_group_cost
-        self.input_model = screening_input_model(settings.screening_max_postings)
+        self.input_model = agent_input_model(
+            settings.screening_max_postings, profile.headline_options
+        )
 
     @property
     def action_costs(self) -> Mapping[str, int]:
-        return {}
+        return {"tailor": self._tailor_cost, "render_cv": 0}
 
     def credit_cost_for(self, input: BaseModel) -> int:
-        postings = ScreeningInputBase.model_validate(input).postings
-        return self.credit_cost * math.ceil(len(postings) / self.cost_unit_size)
+        member = _unwrap(input)
+        if isinstance(member, ScreeningInputBase):
+            return self.credit_cost * math.ceil(len(member.postings) / self.cost_unit_size)
+        if isinstance(member, TailorInput):
+            return self._tailor_cost
+        return 0
 
     def source_run_id(self, input: BaseModel) -> UUID | None:
+        member = _unwrap(input)
+        if isinstance(member, (TailorInput, RenderCvInputBase)):
+            return member.source_run_id
         return None
 
     def check_source(self, input: BaseModel, source: SourceRun) -> None:
@@ -55,7 +78,12 @@ class JobScreeningAgent:
         return False
 
     def conversation_title(self, input: BaseModel) -> str:
-        postings = ScreeningInputBase.model_validate(input).postings
+        member = _unwrap(input)
+        if isinstance(member, TailorInput):
+            return "Tailor CV"
+        if isinstance(member, RenderCvInputBase):
+            return "Create CV"
+        postings = member.postings
         label = postings[0].label.strip()
         if label:
             more = f" (+{len(postings) - 1} more)" if len(postings) > 1 else ""
@@ -64,7 +92,7 @@ class JobScreeningAgent:
         return f"Screening · {len(postings)} posting{suffix}"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
-        screening_input = ScreeningInputBase.model_validate(input)
+        screening_input = cast(ScreeningInputBase, _unwrap(input))
         settings = ctx.settings
         model, model_settings = build_model(
             settings, lambda prompt: make_test_analysis(self._profile, prompt)
@@ -107,7 +135,35 @@ class JobScreeningAgent:
                 title=f"Job screening · {count} posting{plural}",
                 filename_hint=f"screening-{count}-postings-{generated_on.isoformat()}",
             ),
+            parts=[
+                DataPart(
+                    "screening",
+                    {
+                        "run_id": ctx.run_id,
+                        "postings": [
+                            {
+                                "index": posting.index,
+                                "name": posting.name,
+                                "score": posting.score,
+                                "rank": posting.rank,
+                            }
+                            for posting in ranked
+                        ],
+                    },
+                )
+            ],
         )
+
+
+InputKind = ScreeningInputBase | TailorInput | RenderCvInputBase
+
+
+def _unwrap(input: BaseModel) -> InputKind:
+    """The validated member of the agent input union (accepts the RootModel or the member)."""
+    member: object = cast(RootModel[object], input).root if isinstance(input, RootModel) else input
+    if isinstance(member, (ScreeningInputBase, TailorInput, RenderCvInputBase)):
+        return member
+    raise TypeError(f"unknown agent input: {type(member).__name__}")
 
 
 def _ranked_lines(postings: list[GroundedPosting]) -> str:
