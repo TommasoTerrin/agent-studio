@@ -186,6 +186,48 @@ The backend validates the profile at startup and refuses to start on errors (mis
 duplicate ids, a detail id without its parent prefix, a headline that is not an approved option, an
 image path outside the profile directory).
 
+## Use your own CV
+
+You do not have to write the profile by hand: give the prompt below together with your CV and the
+contents of `backend/profiles/TEMPLATE.yaml` to any chat assistant, and save what it returns as your
+profile (steps below the prompt).
+
+```text
+Fill in this candidate profile YAML file (schema version 2) from my CV.
+Keep every key and its nesting; do not add new keys or sections.
+
+Here is the template:
+
+<paste the contents of backend/profiles/TEMPLATE.yaml here>
+
+Here is my CV:
+
+<paste your CV text here>
+
+Rules:
+- Output only the completed YAML, in the template's shape, with `metadata.version: 2`,
+  `metadata.synthetic: false` and `metadata.public: false`.
+- Never invent facts, numbers, tools, dates, degrees or languages: use only what my CV says.
+  If my CV does not say something, use `null` where the template allows it or omit the item.
+- Give each experience, skill group and project a stable id (lowercase letters, digits and single
+  hyphens, e.g. `exp-1`, `proj-2`, `skill-backend`), unique across the whole file. Hidden details
+  get ids of their parent plus `.d1`, `.d2`, ... (e.g. `exp-1.d1`).
+- List experience newest first; dates are `YYYY-MM`; use `end: null` for the current role.
+- `headline_options` holds 1 to 10 short headlines; `identity.headline` must be one of them.
+- Write a `summary` of two or three sentences (at most 90 words and 650 characters).
+- Put concrete responsibilities and results in the optional hidden `details` of experience,
+  skill groups and projects: they are never printed on the CV and are the evidence the screening
+  cites.
+- Keep phone, email and location in `identity.contacts` only if this file stays a private copy
+  (never in a public profile).
+```
+
+1. Save the answer as `backend/profiles/private/<your-name>.private.yaml` (gitignored, never baked
+   into the Docker image; put your photo and education badges next to it if it references them).
+2. Check it: `uv run python -m app.cli validate-profile profiles/private/<your-name>.private.yaml`
+   (run from `backend/`). Fix any error it reports before starting the stack.
+3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart.
+
 ## Observability and evaluation
 
 - Logfire traces every request and agent run (model, latency, tokens, retries) with prompt and profile
