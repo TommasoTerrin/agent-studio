@@ -17,15 +17,16 @@ to the profile and to the posting requirements found by the screening.
   only from the profile's `headline_options`, and a "why" table (visible only to the user) mapping
   each summary sentence to the posting requirements it addresses and the profile evidence ids.
 - **Grounding computed in code**: every sentence cites profile ids (details included); invented ids
-  are dropped; a sentence with no valid evidence, a posting keyword the profile does not cover, a
-  summary outside 60-90 words / 650 characters or a headline outside the approved list is sent back
-  to the model (at most 2 retries); if it still fails, the run fails and is refunded.
+  are dropped; a sentence with no valid evidence, a summary outside 60-90 words / 650 characters or a
+  headline outside the approved list is sent back to the model (at most 2 retries); if it still
+  fails, the run fails and is refunded. There is no keyword filter: the model may relate the profile
+  to adjacent skills the posting asks for (phrased honestly), because the user reviews every proposal
+  and its cited evidence before creating the CV.
 - The user **accepts** the proposal or **edits** it (summary text; headline only from the approved
   list), then **"Create CV"** renders the existing two-page CV with those overrides as a printable
   artifact. Accept, edit and Create CV make no model call and cost nothing (zero-cost runs write no
-  ledger entry). A hand-edited summary is checked only against the CV limits (no 60-word minimum)
-  and the CV is marked "summary edited by hand" in its title, card and run output, never in the
-  printed document.
+  ledger entry). A hand-edited summary is checked only against the CV limits (no 60-word minimum);
+  accepted and edited summaries produce the same kind of CV, with no edit marker.
 - The single Job Screening agent gains a discriminated input (`screen` | `tailor` | `render_cv`);
   stored screening inputs without a kind keep validating. The agent contract gains optional
   artifacts, extra message data parts, a source run and per-action costs, so `agents/` still never
@@ -34,6 +35,9 @@ to the profile and to the posting requirements found by the screening.
   name, score) that the Tailor actions use. Screenings created before this change get no Tailor action.
 - The offline test model (`AGENT_MODEL=test`) produces a deterministic grounded proposal, so the
   whole flow runs in Docker without a key.
+- README gains a "Use your own CV" section: a ready-to-copy prompt that turns an existing CV into the
+  profile YAML following `backend/profiles/TEMPLATE.yaml`, then the `validate-profile` CLI check. No
+  converter agent; the profile structure is unchanged (hidden `details` stay optional).
 
 Out of scope: reordering or filtering skills/experience, cover letters, fetching links
 (`company-context`), real-model runs and evaluations (`evaluations-and-observability`; the key is
@@ -45,7 +49,7 @@ Depends on: `job-screening`, `cv-profile-and-template`, `chat-and-artifacts`.
 
 ### New Capabilities
 - `cv-tailoring`: tailor request and cost, source run rules, summary proposal, grounding and retry
-  rules, review/edit, Create CV, edited-by-hand marker, offline model.
+  rules, adjacent skills under user review, review/edit, Create CV, offline model.
 
 ### Modified Capabilities
 - `job-screening`: screening results expose their postings for tailoring (`data-screening` part).

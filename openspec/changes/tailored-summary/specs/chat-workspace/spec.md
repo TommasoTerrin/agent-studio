@@ -60,13 +60,8 @@ count and a headline choice limited to the approved options.
 
 ### Requirement: Tailored CV card
 Create CV SHALL add an assistant message with a document card for the tailored CV, which opens in the
-preview panel with download and print. When the summary was edited by hand the card SHALL say that the
-summary was edited by hand and not checked against the profile.
+preview panel with download and print.
 
 #### Scenario: Print the tailored CV
 - **WHEN** the user opens the tailored CV card and chooses Print
 - **THEN** the browser print dialog opens for the two-page CV only
-
-#### Scenario: Edited CV card
-- **WHEN** the CV was created from an edited summary
-- **THEN** its card shows the edited-by-hand note
