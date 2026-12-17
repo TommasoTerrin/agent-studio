@@ -96,6 +96,25 @@ def test_failure_whose_refund_is_pending_says_so() -> None:
     )
 
 
+def test_part_event_becomes_data_chunk() -> None:
+    chunks = encode(
+        [
+            AgentEvent("progress", {"summary": "Text"}),
+            AgentEvent("part", {"type": "data-note", "data": {"note": "hi"}}),
+        ]
+    )
+    assert chunks == [
+        {"type": "start", "messageId": "m1"},
+        {"type": "start-step"},
+        {"type": "text-start", "id": "text-1"},
+        {"type": "text-delta", "id": "text-1", "delta": "Text"},
+        {"type": "text-end", "id": "text-1"},
+        {"type": "data-note", "data": {"note": "hi"}},
+        {"type": "finish-step"},
+        {"type": "finish"},
+    ]
+
+
 def test_error_chunk_for_uncharged_run() -> None:
     chunks = encode(
         [

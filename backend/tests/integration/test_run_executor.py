@@ -14,9 +14,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.registry import (
+    AgentArtifact,
     AgentExecutionError,
     AgentResult,
     AgentRunContext,
+    DataPart,
     SourceRun,
 )
 from app.agents.screening import definition
@@ -78,6 +80,59 @@ class FreeAgent:
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
         raise AgentExecutionError("agent_output_invalid", "The model produced no valid output.")
+
+
+class NoteAgent:
+    """Succeeds with a data part and no document."""
+
+    id = "note-agent"
+    name = "Note"
+    description = "Notes something."
+    credit_cost = 0
+    cost_unit_size = 1
+    input_model = FreeInput
+
+    @property
+    def action_costs(self) -> dict[str, int]:
+        return {}
+
+    def credit_cost_for(self, input: BaseModel) -> int:
+        return 0
+
+    def conversation_title(self, input: BaseModel) -> str:
+        return "Note"
+
+    def source_run_id(self, input: BaseModel) -> uuid.UUID | None:
+        return None
+
+    def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        return None
+
+    def requires_admin(self, input: BaseModel) -> bool:
+        return False
+
+    async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        return AgentResult(
+            output=FreeInput(),
+            model_name="none",
+            summary="Noted.",
+            parts=[DataPart("note", {"note": "hi"})],
+        )
+
+
+class DocumentedNoteAgent(NoteAgent):
+    """Succeeds with a data part and a document."""
+
+    id = "doc-note-agent"
+
+    async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        return AgentResult(
+            output=FreeInput(),
+            model_name="none",
+            summary="Documented.",
+            artifact=AgentArtifact(b"<html>note</html>", "text/html", "Note document"),
+            parts=[DataPart("note", {"note": "hi"})],
+        )
 
 
 async def start_and_finish(app: FastAPI, client: httpx.AsyncClient) -> tuple[str, AgentRun]:
@@ -199,6 +254,49 @@ async def test_failed_zero_cost_run_says_no_credit_charged(
     (part,) = assistant.parts
     assert "No credit was charged" in part["text"]
     assert "refund" not in part["text"].lower()
+
+
+async def test_run_without_artifact_succeeds(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    app.state.agent_registry.register(NoteAgent())
+    conv = await new_conversation(client, "note-agent")
+    r = await client.post(f"/api/v1/conversations/{conv}/messages", json=payload(input={}))
+    assert r.status_code == 200
+    await app.state.run_executor.wait_idle()
+    (run,) = await runs_of(app, conv)
+    assert run.status == "succeeded"
+    assert run.model == "none"
+    async with app.state.sessionmaker() as session:
+        artifacts = (
+            (await session.execute(select(Artifact).where(Artifact.run_id == run.id)))
+            .scalars()
+            .all()
+        )
+    assert artifacts == []
+    _, assistant = await messages_of(app, conv)
+    assert assistant.parts == [
+        {"type": "text", "text": "Noted."},
+        {"type": "data-note", "data": {"note": "hi"}},
+    ]
+
+
+async def test_data_parts_precede_artifact(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    app.state.agent_registry.register(DocumentedNoteAgent())
+    conv = await new_conversation(client, "doc-note-agent")
+    r = await client.post(f"/api/v1/conversations/{conv}/messages", json=payload(input={}))
+    assert r.status_code == 200
+    await app.state.run_executor.wait_idle()
+    (run,) = await runs_of(app, conv)
+    assert run.status == "succeeded"
+    _, assistant = await messages_of(app, conv)
+    assert [p["type"] for p in assistant.parts] == ["text", "data-note", "data-artifact"]
+    assert assistant.parts[1]["data"] == {"note": "hi"}
+    async with app.state.sessionmaker() as session:
+        artifact = (
+            await session.execute(select(Artifact).where(Artifact.run_id == run.id))
+        ).scalar_one()
+    assert assistant.parts[2]["data"]["id"] == str(artifact.id)
 
 
 async def test_unexpected_error_in_the_agent_uses_the_unexpected_code(

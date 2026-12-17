@@ -57,6 +57,14 @@ class Failed:
     charged: bool
 
 
+@dataclass(frozen=True, slots=True)
+class Completed:
+    """Outcome of completing a run: its artifact, if any, and the data parts to publish."""
+
+    artifact: Artifact | None
+    parts: list[dict[str, Any]]
+
+
 def _user_parts(payload: SendMessageIn, brief: dict[str, Any]) -> list[dict[str, Any]]:
     parts: list[dict[str, Any]] = []
     for part in payload.message.parts:
@@ -126,7 +134,7 @@ class RunService:
 
     async def complete_success(
         self, run_id: uuid.UUID, result: AgentResult, storage: ArtifactStorage
-    ) -> Artifact | None:
+    ) -> Completed | None:
         """Mark the run succeeded, store its artifact and append the assistant message.
 
         Returns None (and writes nothing) when the run is no longer active, e.g. because
@@ -145,6 +153,7 @@ class RunService:
                 title=result.artifact.title,
                 filename=artifact_filename(result.artifact.filename_hint),
             )
+        data_parts = [{"type": f"data-{part.name}", "data": part.data} for part in result.parts]
         try:
             run.status = "succeeded"
             run.output = result.output.model_dump(mode="json")
@@ -154,6 +163,7 @@ class RunService:
             parts: list[dict[str, Any]] = []
             if result.summary:
                 parts.append({"type": "text", "text": result.summary})
+            parts.extend(data_parts)
             if artifact is not None:
                 parts.append({"type": "data-artifact", "data": artifact_part(artifact)})
             conversations = ConversationService(self.session)
@@ -163,7 +173,7 @@ class RunService:
             if artifact is not None:
                 await asyncio.to_thread(storage.delete, artifact.storage_key)
             raise
-        return artifact
+        return Completed(artifact=artifact, parts=data_parts)
 
     async def fail(self, run_id: uuid.UUID, code: str, message: str) -> Failed | None:
         """Mark the run failed, refund its debit and append a failure message, exactly once.

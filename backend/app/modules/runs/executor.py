@@ -24,7 +24,7 @@ from app.core.settings import Settings
 from app.models.chat import AgentRun
 from app.modules.artifacts.storage import ArtifactStorage
 from app.modules.runs.channel import RunChannel
-from app.modules.runs.service import INTERRUPTED_CODE, RunService, artifact_part
+from app.modules.runs.service import INTERRUPTED_CODE, Completed, RunService, artifact_part
 
 logger = logging.getLogger(__name__)
 
@@ -113,24 +113,28 @@ class RunExecutor:
             return await agent.execute(brief, ctx)
 
     async def _succeed(self, run_id: uuid.UUID, channel: RunChannel, result: AgentResult) -> None:
-        artifact = None
+        completed: Completed | None = None
         try:
             async with self._sessionmaker() as session:
-                artifact = await RunService(session, self._registry).complete_success(
+                completed = await RunService(session, self._registry).complete_success(
                     run_id, result, self._storage
                 )
                 await session.commit()
         except Exception:
             logger.error("Persisting the result of run %s failed", run_id, exc_info=False)
-            if artifact is not None:  # e.g. the commit failed: the row is gone, drop the file
+            if completed is not None and completed.artifact is not None:
+                # e.g. the commit failed: the row is gone, drop the file
                 with contextlib.suppress(OSError):
-                    await asyncio.to_thread(self._storage.delete, artifact.storage_key)
+                    await asyncio.to_thread(self._storage.delete, completed.artifact.storage_key)
             await self._fail(run_id, channel, PERSISTENCE_CODE, "The result could not be saved.")
             return
-        if artifact is None:  # already finalised elsewhere (recovery): nothing to announce
+        if completed is None:  # already finalised elsewhere (recovery): nothing to announce
             return
         await channel.publish(AgentEvent("status", {"status": "succeeded"}))
-        await channel.publish(AgentEvent("artifact", artifact_part(artifact)))
+        for part in completed.parts:
+            await channel.publish(AgentEvent("part", part))
+        if completed.artifact is not None:
+            await channel.publish(AgentEvent("artifact", artifact_part(completed.artifact)))
 
     async def _fail(self, run_id: uuid.UUID, channel: RunChannel, code: str, message: str) -> None:
         # A transient database error must not leave the run active (blocking the user with 409
