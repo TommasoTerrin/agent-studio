@@ -71,7 +71,7 @@ Run `npm run lint && npm run typecheck && npm run build` from `frontend/` as the
 
 ## 10. Image and stack
 
-- [ ] 10.1 From the repo root: `docker build -t agent-studio-backend backend` and `docker build -t agent-studio-frontend frontend` succeed; `docker run --rm --entrypoint ls agent-studio-backend -R /app/profiles` lists no `private` entry. Record the output in the commit message (empty commit allowed).
+- [x] 10.1 From the repo root: `docker build -t agent-studio-backend backend` and `docker build -t agent-studio-frontend frontend` succeed; `docker run --rm --entrypoint ls agent-studio-backend -R /app/profiles` lists no `private` entry. Record the output in the commit message (empty commit allowed).
 
 ## 11. Final verification (pi stops after this group)
 
