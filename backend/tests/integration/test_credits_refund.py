@@ -79,3 +79,17 @@ async def test_refund_without_debit_writes_nothing(app: FastAPI) -> None:
         svc = CreditService(session)
         assert await svc.balance(uid) == 3
         assert await svc.ledger_sum(uid) == 3
+
+
+async def test_refund_after_zero_cost_debit_writes_nothing(app: FastAPI) -> None:
+    uid = await make_user(app, balance=3)
+    run_id = await make_run(app, uid)
+    async with app.state.sessionmaker() as session:
+        await CreditService(session).debit_for_run(uid, run_id, 0)
+        await session.commit()
+    assert await _refund(app, run_id) is False
+    assert await _refund_entries(app, run_id) == []
+    async with app.state.sessionmaker() as session:
+        svc = CreditService(session)
+        assert await svc.balance(uid) == 3
+        assert await svc.ledger_sum(uid) == 3
