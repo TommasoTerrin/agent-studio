@@ -184,9 +184,17 @@ async def test_success_persists_run_artifact_message_and_keeps_the_debit(
         "assistant",
     )
     assert assistant.run_id == run.id
-    assert [p["type"] for p in assistant.parts] == ["text", "data-artifact"]
+    assert [p["type"] for p in assistant.parts] == [
+        "text",
+        "data-screening",
+        "data-artifact",
+    ]
     assert "1. Acme - AI Engineer" in assistant.parts[0]["text"]
     assert assistant.parts[1]["data"] == {
+        "run_id": str(run.id),
+        "postings": [{"index": 1, "name": "Acme - AI Engineer", "score": 100, "rank": 1}],
+    }
+    assert assistant.parts[2]["data"] == {
         "id": str(artifact.id),
         "title": artifact.title,
         "mime_type": "text/html",

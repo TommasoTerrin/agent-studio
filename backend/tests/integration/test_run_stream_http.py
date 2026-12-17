@@ -42,12 +42,14 @@ async def test_stream_of_a_successful_run(app: FastAPI, client: httpx.AsyncClien
     assert statuses == ["running", "rendering", "succeeded"]
     run_ids = {c["data"]["run_id"] for c in chunks if c["type"] == "data-run"}
     assert len(run_ids) == 1
+    screening = next(c for c in chunks if c["type"] == "data-screening")["data"]
     artifact = next(c for c in chunks if c["type"] == "data-artifact")["data"]
     streamed_text = "".join(c["delta"] for c in chunks if c["type"] == "text-delta")
     # The stream and the stored assistant message carry the same text and artifact part.
     _, assistant = await messages_of(app, conv)
     assert assistant.parts == [
         {"type": "text", "text": streamed_text},
+        {"type": "data-screening", "data": screening},
         {"type": "data-artifact", "data": artifact},
     ]
     assert str(assistant.run_id) in run_ids
