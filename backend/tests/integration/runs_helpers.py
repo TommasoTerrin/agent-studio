@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 from fastapi import FastAPI
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.chat import AgentRun, Message
 
@@ -35,6 +36,31 @@ def payload(
         },
         "input": INPUT if input is None else input,
     }
+
+
+async def insert_succeeded_run(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    input: dict[str, Any],
+    output: dict[str, Any],
+    agent_id: str = "job-screening",
+) -> AgentRun:
+    """Insert a succeeded run directly (no model), e.g. to seed a source run.
+
+    The caller commits.
+    """
+    run = AgentRun(
+        user_id=user_id,
+        conversation_id=conversation_id,
+        agent_id=agent_id,
+        status="succeeded",
+        input=input,
+        output=output,
+    )
+    session.add(run)
+    await session.flush()
+    return run
 
 
 async def new_conversation(client: httpx.AsyncClient, agent_id: str = "job-screening") -> str:

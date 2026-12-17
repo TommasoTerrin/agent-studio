@@ -10,13 +10,19 @@ from dataclasses import dataclass
 from typing import Any
 
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.registry import AgentRegistry, AgentResult
-from app.core.errors import AppError
+from app.agents.registry import (
+    AgentDefinition,
+    AgentRegistry,
+    AgentResult,
+    InvalidSourceRun,
+    SourceRun,
+)
+from app.core.errors import AppError, NotFoundError
 from app.models.chat import AgentRun, Artifact
 from app.models.credits import CreditTransaction
 from app.models.user import User
@@ -95,6 +101,10 @@ class RunService:
             ) from None
         brief_data: dict[str, Any] = brief.model_dump(mode="json")
 
+        if agent.requires_admin(brief) and user.role != "admin":
+            raise NotFoundError()
+        await self._check_source(agent, brief, user.id, conversation.id)
+
         active = (
             await self.session.execute(
                 select(AgentRun.id).where(
@@ -129,6 +139,39 @@ class RunService:
             conversation, "user", _user_parts(payload, brief_data), run_id=run.id
         )
         return StartedRun(run_id=run.id, conversation_id=conversation.id, agent_id=agent.id)
+
+    async def _check_source(
+        self,
+        agent: AgentDefinition,
+        brief: BaseModel,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+    ) -> None:
+        """Resolve the run an input references as its source (owner, conversation, kind)."""
+        source_run_id = agent.source_run_id(brief)
+        if source_run_id is None:
+            return
+        source = (
+            await self.session.execute(
+                select(AgentRun).where(
+                    AgentRun.id == source_run_id,
+                    AgentRun.user_id == user_id,
+                    AgentRun.conversation_id == conversation_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if source is None:
+            raise AppError(
+                "source_run_not_found",
+                404,
+                "Source run not found",
+                "The run this input refers to is not in this conversation.",
+            )
+        if source.status != "succeeded" or source.output is None:
+            raise InvalidSourceRun("The source run has not succeeded.")
+        agent.check_source(
+            brief, SourceRun(run_id=str(source.id), input=source.input, output=source.output)
+        )
 
     # ---- finalisation (own session and transaction per call; the caller commits) ----
 

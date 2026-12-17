@@ -11,6 +11,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.registry import (
@@ -19,6 +20,7 @@ from app.agents.registry import (
     AgentRegistry,
     AgentResult,
     AgentRunContext,
+    SourceRun,
 )
 from app.core.settings import Settings
 from app.models.chat import AgentRun
@@ -107,10 +109,32 @@ class RunExecutor:
                 raise AgentExecutionError(UNEXPECTED_CODE, "The run does not exist.")
             agent = self._registry.get(run.agent_id)
             run_input: dict[str, Any] = run.input
+            user_id = run.user_id
         brief = agent.input_model.model_validate(run_input)
-        ctx = AgentRunContext(run_id=str(run_id), settings=self._settings, emit=emit)
+        source = await self._load_source(user_id, agent.source_run_id(brief))
+        ctx = AgentRunContext(run_id=str(run_id), settings=self._settings, emit=emit, source=source)
         async with asyncio.timeout(self._settings.agent_timeout_seconds + TIMEOUT_GRACE_SECONDS):
             return await agent.execute(brief, ctx)
+
+    async def _load_source(
+        self, user_id: uuid.UUID, source_run_id: uuid.UUID | None
+    ) -> SourceRun | None:
+        """Load the run the input references; a source that vanished fails the run."""
+        if source_run_id is None:
+            return None
+        async with self._sessionmaker() as session:
+            source = (
+                await session.execute(
+                    select(AgentRun).where(
+                        AgentRun.id == source_run_id, AgentRun.user_id == user_id
+                    )
+                )
+            ).scalar_one_or_none()
+        if source is None or source.output is None:
+            raise AgentExecutionError(
+                "invalid_source_run", "The source run is no longer available."
+            )
+        return SourceRun(run_id=str(source.id), input=source.input, output=source.output)
 
     async def _succeed(self, run_id: uuid.UUID, channel: RunChannel, result: AgentResult) -> None:
         completed: Completed | None = None
