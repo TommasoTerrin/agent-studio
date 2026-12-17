@@ -4,6 +4,7 @@ import { FileTextIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MessageResponse } from "@/components/chat/message";
 import { ScreeningPostings } from "@/components/chat/screening-postings";
+import { SummaryProposalCard } from "@/components/chat/summary-proposal-card";
 import {
   type ArtifactData,
   type RunInput,
@@ -172,6 +173,16 @@ export function AssistantParts({
               artifact={part.data}
               selected={openArtifactId === part.data.id}
               onOpen={onOpenArtifact}
+            />
+          );
+        }
+        if (part.type === "data-summary-proposal") {
+          return (
+            <SummaryProposalCard
+              key={index}
+              proposal={part.data}
+              busy={busy}
+              onCreate={onRun ? (input, text) => onRun(input, text) : null}
             />
           );
         }
