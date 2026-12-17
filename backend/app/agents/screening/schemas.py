@@ -2,12 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, create_model
-
-POSTING_TEXT_MIN = 50
-POSTING_TEXT_MAX = 20000
-POSTING_LABEL_MAX = 200
-CONTEXT_MAX = 4000
+from pydantic import BaseModel, ConfigDict, Field
 
 Priority = Literal["must_have", "nice_to_have"]
 Status = Literal["met", "partial", "missing"]
@@ -15,26 +10,6 @@ Status = Literal["met", "partial", "missing"]
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class Posting(_Model):
-    text: str = Field(min_length=POSTING_TEXT_MIN, max_length=POSTING_TEXT_MAX)
-    label: str = Field(default="", max_length=POSTING_LABEL_MAX)
-
-
-class ScreeningInputBase(_Model):
-    postings: list[Posting]
-    context: str = Field(default="", max_length=CONTEXT_MAX)
-
-
-def screening_input_model(max_postings: int) -> type[ScreeningInputBase]:
-    """The screening input with a cap of ``max_postings``, so `/agents` exposes `maxItems`."""
-    model: type[ScreeningInputBase] = create_model(  # pyright: ignore[reportCallIssue]
-        "ScreeningInput",
-        __base__=ScreeningInputBase,
-        postings=(list[Posting], Field(min_length=1, max_length=max_postings)),
-    )
-    return model
 
 
 class RequirementAssessment(_Model):

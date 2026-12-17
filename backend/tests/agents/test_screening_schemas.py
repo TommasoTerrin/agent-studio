@@ -1,11 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from app.agents.screening.schemas import (
-    Posting,
-    PostingAnalysis,
-    screening_input_model,
-)
+from app.agents.screening.inputs import Posting, screening_input_model
+from app.agents.screening.schemas import PostingAnalysis
 
 
 def _posting(text: str = "x" * 60) -> dict[str, str]:

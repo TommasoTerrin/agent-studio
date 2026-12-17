@@ -1,10 +1,10 @@
 from typing import Literal
 
+from app.agents.screening.inputs import Posting
 from app.agents.screening.schemas import (
     GroundedPosting,
     GroundedRequirement,
     KeywordCoverage,
-    Posting,
     PostingAnalysis,
     RequirementAssessment,
 )

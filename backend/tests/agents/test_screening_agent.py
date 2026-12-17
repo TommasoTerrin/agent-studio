@@ -8,8 +8,9 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agents.screening.agent import OUTPUT_RETRIES, ScreeningDeps, screening_agent
+from app.agents.screening.inputs import Posting
 from app.agents.screening.prompt import build_posting_prompt
-from app.agents.screening.schemas import Posting, PostingAnalysis
+from app.agents.screening.schemas import PostingAnalysis
 from app.agents.screening.scoring import ground_posting
 from app.profile import EvidenceIndex, load_profile
 

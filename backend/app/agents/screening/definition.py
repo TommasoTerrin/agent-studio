@@ -9,15 +9,11 @@ from pydantic import BaseModel
 
 from app.agents.model_factory import build_model
 from app.agents.registry import AgentArtifact, AgentEvent, AgentResult, AgentRunContext, SourceRun
+from app.agents.screening.inputs import ScreeningInputBase, screening_input_model
 from app.agents.screening.offline import make_test_analysis
 from app.agents.screening.render import render_screening
 from app.agents.screening.runner import analyse_postings
-from app.agents.screening.schemas import (
-    GroundedPosting,
-    ScreeningInputBase,
-    ScreeningResult,
-    screening_input_model,
-)
+from app.agents.screening.schemas import GroundedPosting, ScreeningResult
 from app.agents.screening.scoring import rank
 from app.core.settings import Settings
 from app.profile import EvidenceIndex, Profile

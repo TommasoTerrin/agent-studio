@@ -19,13 +19,9 @@ from pydantic_ai.usage import UsageLimits
 
 from app.agents.registry import AgentEvent, AgentExecutionError
 from app.agents.screening.agent import ScreeningDeps, screening_agent
+from app.agents.screening.inputs import Posting, ScreeningInputBase
 from app.agents.screening.prompt import build_posting_prompt
-from app.agents.screening.schemas import (
-    GroundedPosting,
-    Posting,
-    PostingAnalysis,
-    ScreeningInputBase,
-)
+from app.agents.screening.schemas import GroundedPosting, PostingAnalysis
 from app.agents.screening.scoring import ground_posting
 from app.profile import EvidenceIndex, Profile
 
