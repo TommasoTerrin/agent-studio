@@ -190,6 +190,11 @@ model that builds analyses from the configured profile; it is refused when `ENVI
 5. Reloading the conversation shows the persisted proposal card again (local edits are discarded) and
    any CV already created.
 
+![A tailor proposal card with the why table and the Accept, Edit and Create CV actions](docs/images/tailored-cv.png)
+
+*Captured with `AGENT_MODEL=test`: the offline proposal stitches profile sentences together and its
+requirement matches are placeholders; a real model writes the summary and matches adjacent skills.*
+
 Run costs with the defaults: a screening costs `CREDITS_SCREENING_GROUP_COST` (1) per started group of 3
 postings, a tailor run costs `CREDITS_TAILOR_COST` (1) per posting, and Create CV is free — a zero-cost
 run writes no ledger entry. With a configured profile that is neither synthetic nor public (a private
@@ -260,13 +265,15 @@ Rules:
    (run from `backend/`). Fix any error it reports before starting the stack.
 3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart.
 
-## Observability and evaluation
+## Next: observability and evaluation
 
-- Logfire traces every request and agent run (model, latency, tokens, retries) with prompt and profile
-  content excluded by default. Example public trace: _placeholder — link will be added after a real run._
-- Agent quality is measured with a Pydantic Evals dataset and mostly deterministic evaluators
-  (grounding, gap detection, forbidden claims, completeness) plus one LLM judge. Real-model evals are run
-  manually, never in CI.
+Planned in `evaluations-and-observability` (not built yet):
+
+- Logfire tracing of every request and agent run (model, latency, tokens, retries), with prompt and
+  profile content excluded by default.
+- A Pydantic Evals dataset that measures agent quality with real models: grounding, gap detection,
+  adjacent-skill matching, forbidden claims, summary word range and grounding retries, mostly with
+  deterministic evaluators plus one LLM judge. Real-model evals run manually, never in CI.
 
 ## Roadmap
 

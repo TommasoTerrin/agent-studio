@@ -80,10 +80,10 @@ Run `npm run lint && npm run typecheck && npm run build` from `frontend/` as the
 
 ## 12. Owner tasks in Claude Code (not for the implementing agent)
 
-- [ ] 12.1 Owner: set `AGENT_MODEL=test` in `.env` temporarily (the real key is broken), `docker compose up --build`, then check manually: screen 2 postings; each posting shows "Tailor CV · 1 credit"; tailor one (balance −1), the proposal card shows headline, summary (60-90 words) and the why table; edit the summary (the word count updates, over 90 words disables Create CV), pick another approved headline, Create CV (balance unchanged); the preview and Print show the two-page CV with the new summary and headline; reload the conversation and the cards are still there; the workflow is usable at 375 px. Save the screenshot `docs/images/tailored-cv.png`, reference it in README and commit. Restore `AGENT_MODEL` afterwards.
-- [ ] 12.2 Owner with Claude Code, before the push: re-read every committed public profile file (`backend/profiles/*.public.*`) as it stands on the branch and confirm it holds no phone, email, home location, client names or internal numbers.
-- [ ] 12.3 Owner: final `/code-review` (Sonnet or Opus) on the branch diff in Claude Code; fix the findings and re-run 11.1.
-- [ ] 12.4 Owner: no real-model run in this change (key broken). Real-model quality of the proposal (word range hit rate, grounding retries, English) is measured in `evaluations-and-observability`; record "no real-model run" in the PR body's Verification line.
+- [x] 12.1 Owner: set `AGENT_MODEL=test` in `.env` temporarily (the real key is broken), `docker compose up --build`, then check manually: screen 2 postings; each posting shows "Tailor CV · 1 credit"; tailor one (balance −1), the proposal card shows headline, summary (60-90 words) and the why table; edit the summary (the word count updates, over 90 words disables Create CV), pick another approved headline, Create CV (balance unchanged); the preview and Print show the two-page CV with the new summary and headline; reload the conversation and the cards are still there; the workflow is usable at 375 px. Save the screenshot `docs/images/tailored-cv.png`, reference it in README and commit. Restore `AGENT_MODEL` afterwards.
+- [x] 12.2 Owner with Claude Code, before the push: re-read every committed public profile file (`backend/profiles/*.public.*`) as it stands on the branch and confirm it holds no phone, email, home location, client names or internal numbers.
+- [x] 12.3 Owner: final `/code-review` (Sonnet or Opus) on the branch diff in Claude Code; fix the findings and re-run 11.1.
+- [x] 12.4 Owner: no real-model run in this change (key broken). Real-model quality of the proposal (word range hit rate, grounding retries, English) is measured in `evaluations-and-observability`; record "no real-model run" in the PR body's Verification line.
 
 ## Workflow follow-up
 
