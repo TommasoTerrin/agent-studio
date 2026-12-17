@@ -1,10 +1,10 @@
 from pathlib import Path
 
 import pytest
-from app.agents.screening.tailoring.offline import make_test_proposal
 
 from app.agents.screening.schemas import GroundedRequirement
 from app.agents.screening.tailoring.grounding import check_proposal
+from app.agents.screening.tailoring.offline import make_test_proposal
 from app.agents.screening.tailoring.prompt import build_tailor_prompt
 from app.agents.screening.tailoring.schemas import summary_text
 from app.profile import EvidenceIndex, Profile, load_profile
