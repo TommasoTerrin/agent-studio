@@ -98,6 +98,7 @@ async def test_listing_includes_registered_agents_without_other_changes(
     by_id = {a["id"]: a for a in response.json()}
     assert by_id["echo"]["credit_cost"] == 7
     assert by_id["echo"]["cost_unit_size"] == 1
+    assert by_id["echo"]["action_costs"] == {}
     assert by_id["echo"]["input_schema"]["properties"]["text"]["type"] == "string"
 
 
