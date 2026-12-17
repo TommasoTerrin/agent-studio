@@ -78,11 +78,12 @@ async def test_execute_offline(settings: Settings) -> None:
     ctx = AgentRunContext(run_id="run-1", settings=settings, emit=emit)
     result = await subject.execute(subject.input_model.model_validate(data), ctx)
 
-    html = result.artifact_bytes.decode("utf-8")
+    assert result.artifact is not None
+    html = result.artifact.data.decode("utf-8")
     assert "First role" in html
     assert "Second role" in html
     today = datetime.now(UTC).date().isoformat()
-    assert result.filename_hint == f"screening-2-postings-{today}"
+    assert result.artifact.filename_hint == f"screening-2-postings-{today}"
     assert isinstance(result.output, ScreeningResult)
     assert len(result.output.postings) == 2
 

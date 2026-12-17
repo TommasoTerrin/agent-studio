@@ -1,9 +1,19 @@
+import uuid
+from collections.abc import Mapping
+
 import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from app.agents.registry import AgentNotFound, AgentRegistry, AgentResult, AgentRunContext
+from app.agents.registry import (
+    AgentArtifact,
+    AgentNotFound,
+    AgentRegistry,
+    AgentResult,
+    AgentRunContext,
+    SourceRun,
+)
 from app.api.deps import get_current_user
 from app.core.settings import Settings
 from app.main import create_app
@@ -23,15 +33,33 @@ class EchoAgent:
     cost_unit_size = 1
     input_model = EchoInput
 
+    @property
+    def action_costs(self) -> Mapping[str, int]:
+        return {}
+
     def credit_cost_for(self, input: BaseModel) -> int:
         return self.credit_cost
 
     def conversation_title(self, input: BaseModel) -> str:
         return "Echo"
 
+    def source_run_id(self, input: BaseModel) -> uuid.UUID | None:
+        return None
+
+    def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        return None
+
+    def requires_admin(self, input: BaseModel) -> bool:
+        return False
+
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
         assert isinstance(input, EchoInput)
-        return AgentResult(input, input.text.encode(), "text/plain", "Echo", "none")
+        return AgentResult(
+            output=input,
+            model_name="none",
+            summary=input.text,
+            artifact=AgentArtifact(input.text.encode(), "text/plain", "Echo"),
+        )
 
 
 def client(app: FastAPI) -> httpx.AsyncClient:
@@ -101,7 +129,8 @@ async def test_job_screening_executes_offline(settings: Settings) -> None:
         }
     )
     result = await agent.execute(data, AgentRunContext(run_id="r1", settings=settings))
-    assert result.artifact_mime == "text/html"
-    assert b"Acme - Backend Engineer" in result.artifact_bytes
+    assert result.artifact is not None
+    assert result.artifact.mime == "text/html"
+    assert b"Acme - Backend Engineer" in result.artifact.data
     assert result.model_name == "test"
     assert "duration_ms" in result.usage

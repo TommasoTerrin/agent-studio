@@ -1,12 +1,14 @@
 """The Job Screening agent wired into the registry: postings -> grounded, ranked report."""
 
 import math
+from collections.abc import Mapping
 from datetime import UTC, datetime
+from uuid import UUID
 
 from pydantic import BaseModel
 
 from app.agents.model_factory import build_model
-from app.agents.registry import AgentEvent, AgentResult, AgentRunContext
+from app.agents.registry import AgentArtifact, AgentEvent, AgentResult, AgentRunContext, SourceRun
 from app.agents.screening.offline import make_test_analysis
 from app.agents.screening.render import render_screening
 from app.agents.screening.runner import analyse_postings
@@ -39,9 +41,22 @@ class JobScreeningAgent:
         self.credit_cost = settings.credits_screening_group_cost
         self.input_model = screening_input_model(settings.screening_max_postings)
 
+    @property
+    def action_costs(self) -> Mapping[str, int]:
+        return {}
+
     def credit_cost_for(self, input: BaseModel) -> int:
         postings = ScreeningInputBase.model_validate(input).postings
         return self.credit_cost * math.ceil(len(postings) / self.cost_unit_size)
+
+    def source_run_id(self, input: BaseModel) -> UUID | None:
+        return None
+
+    def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        return None
+
+    def requires_admin(self, input: BaseModel) -> bool:
+        return False
 
     def conversation_title(self, input: BaseModel) -> str:
         postings = ScreeningInputBase.model_validate(input).postings
@@ -87,13 +102,15 @@ class JobScreeningAgent:
         plural = "s" if count != 1 else ""
         return AgentResult(
             output=ScreeningResult(postings=ranked),
-            artifact_bytes=html.encode("utf-8"),
-            artifact_mime="text/html",
-            artifact_title=f"Job screening · {count} posting{plural}",
             model_name=settings.agent_model,
             usage={**run.usage, "duration_ms": run.duration_ms},
             summary=summary,
-            filename_hint=f"screening-{count}-postings-{generated_on.isoformat()}",
+            artifact=AgentArtifact(
+                data=html.encode("utf-8"),
+                mime="text/html",
+                title=f"Job screening · {count} posting{plural}",
+                filename_hint=f"screening-{count}-postings-{generated_on.isoformat()}",
+            ),
         )
 
 

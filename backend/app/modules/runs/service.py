@@ -127,14 +127,16 @@ class RunService:
         run = await self._lock_active(run_id)
         if run is None:
             return None
-        artifact = await ArtifactService(self.session, storage).create(
-            user_id=run.user_id,
-            run_id=run.id,
-            data=result.artifact_bytes,
-            mime_type=result.artifact_mime,
-            title=result.artifact_title,
-            filename=artifact_filename(result.filename_hint),
-        )
+        artifact: Artifact | None = None
+        if result.artifact is not None:
+            artifact = await ArtifactService(self.session, storage).create(
+                user_id=run.user_id,
+                run_id=run.id,
+                data=result.artifact.data,
+                mime_type=result.artifact.mime,
+                title=result.artifact.title,
+                filename=artifact_filename(result.artifact.filename_hint),
+            )
         try:
             run.status = "succeeded"
             run.output = result.output.model_dump(mode="json")
@@ -144,12 +146,14 @@ class RunService:
             parts: list[dict[str, Any]] = []
             if result.summary:
                 parts.append({"type": "text", "text": result.summary})
-            parts.append({"type": "data-artifact", "data": artifact_part(artifact)})
+            if artifact is not None:
+                parts.append({"type": "data-artifact", "data": artifact_part(artifact)})
             conversations = ConversationService(self.session)
             conversation = await conversations.get_owned(run.user_id, run.conversation_id)
             await conversations.append_message(conversation, "assistant", parts, run_id=run.id)
         except BaseException:
-            await asyncio.to_thread(storage.delete, artifact.storage_key)
+            if artifact is not None:
+                await asyncio.to_thread(storage.delete, artifact.storage_key)
             raise
         return artifact
 
