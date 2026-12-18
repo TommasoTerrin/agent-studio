@@ -46,7 +46,7 @@ All tests in `tests/agents/test_model_factory.py`; rewrite the existing tests to
 
 ## 5. Image
 
-- [ ] 5.1 From the repo root: `docker build -t agent-studio-backend backend` succeeds and `docker run --rm --entrypoint python agent-studio-backend -c "import pydantic_ai.providers.openai_compatible"` exits 0. Record the output in the commit message (empty commit allowed).
+- [x] 5.1 From the repo root: `docker build -t agent-studio-backend backend` succeeds and `docker run --rm --entrypoint python agent-studio-backend -c "import pydantic_ai.providers.openai_compatible"` exits 0. Record the output in the commit message (empty commit allowed).
 
 ## 6. Final verification (pi stops after this group)
 
