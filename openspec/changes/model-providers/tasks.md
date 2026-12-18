@@ -51,7 +51,7 @@ All tests in `tests/agents/test_model_factory.py`; rewrite the existing tests to
 ## 6. Final verification (pi stops after this group)
 
 - [x] 6.1 Full local verification as in CI: backend `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`; on the test DB `uv run alembic upgrade head && uv run alembic check && uv run pytest -m integration`; frontend `npm ci && npm run lint && npm run typecheck && npm run build` (no frontend change expected); `docker compose up --build -d` smoke check (`http://localhost:3000/api/v1/health/ready` returns 200). Record the outputs in the commit message.
-- [ ] 6.2 Privacy check of the branch: `git diff main --name-only` contains no `.env`, nothing under `backend/profiles/private/`, no `*.private.*`, nothing under `backend/var/`; `git diff main -- backend/profiles` is empty; `git diff main | Select-String -Pattern "sk-[A-Za-z0-9]{16,}"` (or `grep -E`) finds nothing; `openspec validate model-providers --strict` passes. Then **stop**: do not run section 7, do not push, archive or open a PR.
+- [x] 6.2 Privacy check of the branch: `git diff main --name-only` contains no `.env`, nothing under `backend/profiles/private/`, no `*.private.*`, nothing under `backend/var/`; `git diff main -- backend/profiles` is empty; `git diff main | Select-String -Pattern "sk-[A-Za-z0-9]{16,}"` (or `grep -E`) finds nothing; `openspec validate model-providers --strict` passes. Then **stop**: do not run section 7, do not push, archive or open a PR.
 
 ## 7. Owner tasks in Claude Code (not for the implementing agent)
 
