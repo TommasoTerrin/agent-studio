@@ -27,8 +27,15 @@ def test_other_providers_pass_through_to_pydantic_ai(
 
     monkeypatch.setattr(model_factory, "infer_model", fake_infer)
     s = settings.model_copy(update={"agent_model": "other:some-model"})
-    assert build_model(s) == (resolved, None)
+    built = build_model(s)
+    assert built.model == resolved
+    assert built.settings is None
     assert seen == ["other:some-model"]
+
+
+def test_test_model_is_native(settings: Settings) -> None:
+    built = build_model(settings, lambda _prompt: Answer(text="ok"))
+    assert built.output_mode == "native"
 
 
 @pytest.mark.parametrize("name", ["openai:gpt-whatever", "anthropic:", "nonsense"])
@@ -51,10 +58,10 @@ async def test_test_model_uses_the_given_responder(settings: Settings) -> None:
         prompts.append(prompt)
         return Answer(text="ok")
 
-    model, model_settings = build_model(settings, responder)
-    assert isinstance(model, FunctionModel)
-    assert model_settings is None
-    agent = Agent(model, output_type=NativeOutput(Answer))
+    built = build_model(settings, responder)
+    assert isinstance(built.model, FunctionModel)
+    assert built.settings is None
+    agent = Agent(built.model, output_type=NativeOutput(Answer))
     result = await agent.run("Analyse this")
     assert result.output.text == "ok"
     assert prompts == ["Analyse this"]

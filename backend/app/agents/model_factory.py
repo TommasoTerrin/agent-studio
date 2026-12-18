@@ -6,6 +6,8 @@ passed to Pydantic AI unchanged and resolved there (`infer_model`); a string it 
 """
 
 from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel
 from pydantic_ai import ModelResponse, TextPart
@@ -24,23 +26,38 @@ _MAX_CHUNK = 40
 
 OfflineResponder = Callable[[str], BaseModel]
 
+OutputMode = Literal["native", "prompted"]
 
-def build_model(
-    settings: Settings, offline: OfflineResponder | None = None
-) -> tuple[Model | str, ModelSettings | None]:
+
+@dataclass(frozen=True, slots=True)
+class BuiltModel:
+    """The model for one run, its settings, and how structured output has to be requested."""
+
+    model: Model
+    settings: ModelSettings | None
+    output_mode: OutputMode
+
+
+def build_model(settings: Settings, offline: OfflineResponder | None = None) -> BuiltModel:
     name = settings.agent_model
     if name == TEST_MODEL_NAME:
         if offline is None:
             raise ValueError("AGENT_MODEL=test needs an offline responder from the calling agent")
-        return _test_model(offline), None
+        return BuiltModel(_test_model(offline), None, "native")
     # Resolve now, so an unknown or uninstalled provider fails with a stable code instead of a
     # raw exception in the middle of a run.
     try:
-        return infer_model(name), None
+        model = infer_model(name)
     except (UserError, ImportError, ValueError) as exc:
         raise AgentExecutionError(
             "agent_not_configured", "AGENT_MODEL names a model that cannot be used here."
         ) from exc
+    return BuiltModel(model, None, _output_mode(model))
+
+
+def _output_mode(model: Model) -> OutputMode:
+    """Native structured output when the model's profile supports JSON-schema output."""
+    return "native" if model.profile.get("supports_json_schema_output", False) else "prompted"
 
 
 def last_user_prompt(messages: list[ModelMessage]) -> str:

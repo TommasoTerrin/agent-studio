@@ -16,7 +16,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.usage import RequestUsage
 
-from app.agents.model_factory import last_user_prompt
+from app.agents.model_factory import BuiltModel, last_user_prompt
 from app.agents.registry import AgentEvent, AgentExecutionError
 from app.agents.screening.inputs import ScreeningInputBase, screening_input_model
 from app.agents.screening.runner import analyse_postings
@@ -76,6 +76,10 @@ def usage_model() -> FunctionModel:
     return FunctionModel(respond)
 
 
+def built(model: FunctionModel) -> BuiltModel:
+    return BuiltModel(model, None, "native")
+
+
 def raising_on(number: int, exc: Exception) -> FunctionModel:
     def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
         if marker(messages) == number:
@@ -87,14 +91,14 @@ def raising_on(number: int, exc: Exception) -> FunctionModel:
 
 async def test_results_in_input_order() -> None:
     model = timed_model({1: 0.06, 2: 0.03, 3: 0.0})
-    run = await analyse_postings(screening_input(3), PROFILE, INDEX, model, None, 30)
+    run = await analyse_postings(screening_input(3), PROFILE, INDEX, built(model), 30)
     assert [posting.index for posting in run.postings] == [1, 2, 3]
     assert [posting.name for posting in run.postings] == ["P1", "P2", "P3"]
     assert run.duration_ms >= 0
 
 
 async def test_usage_is_summed() -> None:
-    run = await analyse_postings(screening_input(3), PROFILE, INDEX, usage_model(), None, 30)
+    run = await analyse_postings(screening_input(3), PROFILE, INDEX, built(usage_model()), 30)
     assert run.usage == {"input_tokens": 30, "output_tokens": 15, "requests": 3}
 
 
@@ -105,7 +109,7 @@ async def test_progress_lines_grow_per_posting() -> None:
         summaries.append(str(event.data["summary"]))
 
     model = timed_model({1: 0.03, 2: 0.02, 3: 0.01})
-    await analyse_postings(screening_input(3), PROFILE, INDEX, model, None, 30, emit)
+    await analyse_postings(screening_input(3), PROFILE, INDEX, built(model), 30, emit)
     assert len(summaries) == 3
     assert all(later.startswith(earlier) for earlier, later in itertools.pairwise(summaries))
     assert [summary.count("Analysed ") for summary in summaries] == [1, 2, 3]
@@ -127,7 +131,7 @@ async def test_progress_lines_grow_per_posting() -> None:
 async def test_provider_failures_map_to_distinct_codes(exc: Exception, code: str) -> None:
     model = raising_on(2, exc)
     with pytest.raises(AgentExecutionError) as caught:
-        await analyse_postings(screening_input(3), PROFILE, INDEX, model, None, 30)
+        await analyse_postings(screening_input(3), PROFILE, INDEX, built(model), 30)
     assert caught.value.code == code
 
 
@@ -138,7 +142,7 @@ async def test_timeout_maps_to_agent_timeout() -> None:
 
     with pytest.raises(AgentExecutionError) as caught:
         await analyse_postings(
-            screening_input(2), PROFILE, INDEX, FunctionModel(respond), None, 0.05
+            screening_input(2), PROFILE, INDEX, built(FunctionModel(respond)), 0.05
         )
     assert caught.value.code == "agent_timeout"
 
@@ -153,5 +157,5 @@ async def test_at_most_three_calls_in_flight() -> None:
         state["in_flight"] -= 1
         return ModelResponse(parts=[TextPart(analysis_json())])
 
-    await analyse_postings(screening_input(5), PROFILE, INDEX, FunctionModel(respond), None, 30)
+    await analyse_postings(screening_input(5), PROFILE, INDEX, built(FunctionModel(respond)), 30)
     assert state["max"] == 3
