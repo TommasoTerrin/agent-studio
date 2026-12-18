@@ -10,7 +10,9 @@ from pydantic_ai.exceptions import (
     ConcurrencyLimitExceeded,
     ContentFilterError,
     ModelAPIError,
+    ModelFeatureUnsupportedError,
     ModelHTTPError,
+    UserError,
 )
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -133,6 +135,21 @@ async def test_provider_failures_map_to_distinct_codes(exc: Exception, code: str
     with pytest.raises(AgentExecutionError) as caught:
         await analyse_postings(screening_input(3), PROFILE, INDEX, built(model), 30)
     assert caught.value.code == code
+
+
+async def test_feature_unsupported_maps_to_not_configured() -> None:
+    exc = ModelFeatureUnsupportedError("qwen/qwen3", "native_output", "No native output.")
+    model = raising_on(2, exc)
+    with pytest.raises(AgentExecutionError) as caught:
+        await analyse_postings(screening_input(3), PROFILE, INDEX, built(model), 30)
+    assert caught.value.code == "agent_not_configured"
+
+
+async def test_user_error_maps_to_not_configured() -> None:
+    model = raising_on(2, UserError("unsupported setting"))
+    with pytest.raises(AgentExecutionError) as caught:
+        await analyse_postings(screening_input(3), PROFILE, INDEX, built(model), 30)
+    assert caught.value.code == "agent_not_configured"
 
 
 async def test_timeout_maps_to_agent_timeout() -> None:
