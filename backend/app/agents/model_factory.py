@@ -1,8 +1,8 @@
 """The only module that knows about model providers.
 
-`anthropic:*` builds an `AnthropicModel`; `test` is a deterministic offline model built from the
-caller's responder; anything else is passed to Pydantic AI unchanged and resolved there
-(`infer_model`); a string it cannot resolve is `agent_not_configured`.
+`test` is a deterministic offline model built from the caller's responder; anything else is
+passed to Pydantic AI unchanged and resolved there (`infer_model`); a string it cannot resolve is
+`agent_not_configured`.
 """
 
 from collections.abc import AsyncIterator, Callable
@@ -12,9 +12,7 @@ from pydantic_ai import ModelResponse, TextPart
 from pydantic_ai.exceptions import UserError
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.models import Model, infer_model
-from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.settings import ModelSettings
 
 from app.agents.registry import AgentExecutionError
@@ -35,19 +33,6 @@ def build_model(
         if offline is None:
             raise ValueError("AGENT_MODEL=test needs an offline responder from the calling agent")
         return _test_model(offline), None
-    provider, _, model_id = name.partition(":")
-    if provider == "anthropic":
-        if not model_id:
-            raise AgentExecutionError("agent_not_configured", "AGENT_MODEL names no model id.")
-        if settings.anthropic_api_key is None or not settings.anthropic_api_key.get_secret_value():
-            raise AgentExecutionError(
-                "agent_not_configured", "ANTHROPIC_API_KEY is not set for a real model run."
-            )
-        model = AnthropicModel(
-            model_id,
-            provider=AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value()),
-        )
-        return model, AnthropicModelSettings(anthropic_effort=settings.agent_effort)
     # Resolve now, so an unknown or uninstalled provider fails with a stable code instead of a
     # raw exception in the middle of a run.
     try:

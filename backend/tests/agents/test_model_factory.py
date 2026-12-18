@@ -1,7 +1,6 @@
 import pytest
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel
 from pydantic_ai import Agent, ModelResponse, NativeOutput, TextPart
-from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.function import FunctionModel
 
 from app.agents import model_factory
@@ -14,27 +13,6 @@ pytestmark = pytest.mark.unit
 
 class Answer(BaseModel):
     text: str
-
-
-def test_anthropic_model_with_effort(settings: Settings) -> None:
-    s = settings.model_copy(
-        update={
-            "agent_model": "anthropic:claude-opus-5-5",
-            "anthropic_api_key": SecretStr("sk-not-real"),
-            "agent_effort": "medium",
-        }
-    )
-    model, model_settings = build_model(s)
-    assert isinstance(model, AnthropicModel)
-    assert model_settings is not None
-    assert model_settings.get("anthropic_effort") == "medium"  # pyright: ignore[reportAttributeAccessIssue]
-
-
-def test_anthropic_requires_api_key(settings: Settings) -> None:
-    s = settings.model_copy(update={"agent_model": "anthropic:claude-opus-5-5"})
-    with pytest.raises(AgentExecutionError) as exc:
-        build_model(s)
-    assert exc.value.code == "agent_not_configured"
 
 
 def test_other_providers_pass_through_to_pydantic_ai(
@@ -80,12 +58,3 @@ async def test_test_model_uses_the_given_responder(settings: Settings) -> None:
     result = await agent.run("Analyse this")
     assert result.output.text == "ok"
     assert prompts == ["Analyse this"]
-
-
-def test_blank_api_key_counts_as_missing(settings: Settings) -> None:
-    s = settings.model_copy(
-        update={"agent_model": "anthropic:claude-opus-5-5", "anthropic_api_key": SecretStr("")}
-    )
-    with pytest.raises(AgentExecutionError) as exc:
-        build_model(s)
-    assert exc.value.code == "agent_not_configured"
