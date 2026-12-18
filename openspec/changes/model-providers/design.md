@@ -5,61 +5,70 @@ its own model and key). ADR 0008, written in this change, supersedes 0002. Pydan
 were checked in the installed package (`pydantic-ai-slim` ≥ 2.78) and must be re-checked with the
 `building-pydantic-ai-agents` skill and the package source before coding.
 
+OrcaRouter facts (from its public docs, docs.orcarouter.ai): OpenAI SDK base URL
+`https://api.orcarouter.ai/v1` (the `/v1` is required), keys `sk-orca-…` sent as
+`Authorization: Bearer`, model ids `vendor/model`, list at `GET /v1/models`, Chat Completions with tool
+calling and `json_schema` structured output, 429 with `Retry-After` on rate limits (the OpenAI SDK
+retries). Not documented: `reasoning_effort` handling, Responses API support, data retention.
+
 ## Decisions
 
-### 1. Model strings and providers
+### 1. Model string and provider
 
 `AGENT_MODEL` is split on the **first** `:` into provider and model id (ids may contain `/` or `:`,
-e.g. `openai-compatible:deepseek/deepseek-v4.1-flash`, `openai-compatible:llama3.3:70b`).
+e.g. `openai-compatible:anthropic/claude-sonnet-4.6`, `openai-compatible:llama3.3:70b`).
 
 | Prefix | Model object | Provider | Credentials (from `Settings`) |
 |---|---|---|---|
 | `test` | `FunctionModel` (unchanged) | — | — |
-| `anthropic` | `AnthropicModel` | `AnthropicProvider(api_key=...)` | `ANTHROPIC_API_KEY` required |
-| `openai` | `OpenAIResponsesModel` | `OpenAIProvider(api_key=...)` | `OPENAI_API_KEY` required |
-| `google` | `GoogleModel` | `GoogleProvider(api_key=...)` (Gemini API, not Vertex) | `GOOGLE_API_KEY` required |
-| `openai-compatible` | `OpenAIChatModel` | `OpenAICompatibleProvider("openai-compatible", base_url=..., api_key=...)` | `OPENAI_COMPATIBLE_BASE_URL` required, `OPENAI_COMPATIBLE_API_KEY` optional |
+| `openai-compatible` | `OpenAIChatModel` | `OpenAICompatibleProvider("openai-compatible", base_url=..., api_key=...)` | `OPENAI_COMPATIBLE_BASE_URL` required, `OPENAI_COMPATIBLE_API_KEY` optional in code |
 
-- Keys are always passed explicitly. `OpenAIProvider` and `GoogleProvider` fall back to
-  `OPENAI_API_KEY`/`GOOGLE_API_KEY` in the process environment, and Compose injects the whole `.env`
-  into the container; the factory checks the `Settings` value first so a missing key is
-  `agent_not_configured` with a clear message, not a provider exception. `OpenAICompatibleProvider`
-  never reads `OPENAI_API_KEY`, so the OpenAI key cannot leak to a third-party endpoint; with no
-  compatible key it sends a placeholder (local Ollama/vLLM need none).
-- Responses API for OpenAI itself (current API); Chat Completions for compatible endpoints, the API
-  almost all of them implement. The compatible provider derives the model profile from the
-  `vendor/model` prefix of the id (DeepSeek, Qwen, Llama, Mistral…), so features are not guessed.
-- Unknown prefixes are refused (`agent_not_configured`, message lists the supported prefixes). The
-  `infer_model` pass-through is removed: it read keys from the process environment, which ADR 0008
-  forbids, and every supported provider is now explicit.
+- The key is optional in the factory so a local Ollama/vLLM works; a remote router rejects a missing
+  key itself (`agent_provider_error`, refunded). Keys are always passed explicitly from `Settings`.
+  `OpenAICompatibleProvider` never reads `OPENAI_API_KEY` or `OPENAI_BASE_URL` from the process
+  environment (Compose injects the whole `.env` into the container); with no key it sends a
+  placeholder. This must be verified in the installed package.
+- Chat Completions, the API every compatible endpoint implements. The provider derives the model
+  profile from the `vendor/model` prefix of the id (anthropic, openai, google, deepseek, qwen, llama,
+  mistral…), so features are not guessed.
+- Any other prefix (including `anthropic:`, `openai:`, `google:`) is refused (`agent_not_configured`,
+  message lists the supported prefixes). The `infer_model` pass-through is removed: it read keys from
+  the process environment, which ADR 0008 forbids.
 - Empty model id, blank key (`SecretStr("")`) and blank base URL count as missing. Messages name the
   variable (`OPENAI_COMPATIBLE_BASE_URL is not set for openai-compatible models.`) and never echo a
   key or the URL.
+- The Anthropic wiring is removed (`AnthropicModel`, `AnthropicProvider`, `anthropic_effort`,
+  `anthropic_api_key`). Claude stays available through the router id `anthropic/claude-…`.
 
 ### 2. Settings
 
-New optional fields: `openai_api_key`, `google_api_key`, `openai_compatible_api_key`
-(`SecretStr | None = None`) and `openai_compatible_base_url: str | None = None` (validated as an
-`http(s)://` URL when set, trailing slash kept as given). `.env.example` gains them in the
-"Agent / model provider" block in the same commit (the env-example test enforces it). `agent_effort`
-keeps its `Literal`, its comment no longer says "Anthropic".
+New optional fields: `openai_compatible_api_key` (`SecretStr | None = None`) and
+`openai_compatible_base_url: str | None = None` (validated as an `http(s)://` URL when set, trailing
+slash kept as given, blank becomes `None`). Removed: `anthropic_api_key`. The code default of
+`agent_model` changes from the Anthropic id to `openai-compatible:openai/gpt-4o-mini`, so an
+unconfigured install fails with a clear `agent_not_configured` (missing base URL) instead of a missing
+Anthropic key; `.env.example` shows the OrcaRouter values as placeholders.
+`eval_judge_model` (used later by evaluations) gets the same `openai-compatible:` form as default.
+`.env.example` gains the variables in the "Agent / model provider" block in the same commit (the
+env-example test enforces it). `agent_effort` keeps its `Literal`, its comment no longer says
+"Anthropic".
 
 ### 3. Model settings (effort)
 
-- Anthropic: `AnthropicModelSettings(anthropic_effort=AGENT_EFFORT)` as today.
-- OpenAI, Google, compatible: `ModelSettings(thinking=AGENT_EFFORT)` — Pydantic AI's unified thinking
-  setting, translated per provider (`reasoning.effort`, `thinking_config`, `reasoning_effort`) and
-  ignored by models that have no thinking parameter. No provider-specific tuning beyond this.
-- Known risk: some compatible routes may reject a level such as `xhigh`/`max`, or the parameter
-  itself; the provider error maps to `agent_provider_error` (refunded). The README says to lower
-  `AGENT_EFFORT` in that case. No automatic retry or downgrade.
+`ModelSettings(thinking=AGENT_EFFORT)` — Pydantic AI's unified thinking setting, translated for the
+OpenAI chat API (`reasoning_effort`) and ignored by models that have no thinking parameter. No
+provider-specific tuning.
+
+- Known risk: some routes may reject a level such as `xhigh`/`max`, or the parameter itself; the
+  provider error maps to `agent_provider_error` (refunded). The README says to lower `AGENT_EFFORT` in
+  that case. No automatic retry or downgrade.
 
 ### 4. Structured output per model
 
 Both agents have output validators, so Pydantic AI does not allow a per-run `output_type` override,
 and `NativeOutput` on a model whose profile lacks `supports_json_schema_output` raises
 `ModelFeatureUnsupportedError` before the request. The `auto`/default mode is not used: its default is
-tool output, which ADR 0002 avoids on newer Claude models.
+tool output, which ADR 0002 avoids on newer models.
 
 - `build_model` returns a small frozen dataclass `BuiltModel(model, settings, output_mode)` with
   `output_mode: Literal["native", "prompted"]`: `"native"` when
@@ -78,19 +87,21 @@ tool output, which ADR 0002 avoids on newer Claude models.
 
 ### 5. Dependencies
 
-`pydantic-ai-slim[anthropic,openai,google,logfire]` in `backend/pyproject.toml`, `uv lock`. The
-Docker image must still build; the size increase is accepted (no lazy install).
+`pydantic-ai-slim[openai,logfire]` in `backend/pyproject.toml` (the `anthropic` extra is removed),
+`uv lock`. Tests or code importing `pydantic_ai.models.anthropic` (e.g.
+`tests/agents/test_pydantic_ai_api.py`) are rewritten to the OpenAI classes or dropped if they only
+checked Anthropic. The Docker image must still build.
 
 ### 6. Model name recorded on runs
 
-`AgentResult.model_name` stays `settings.agent_model` (e.g. `openai-compatible:deepseek/...`). It
-never contains a key or the base URL. Logs follow the existing rule: no keys, no URLs with
+`AgentResult.model_name` stays `settings.agent_model` (e.g. `openai-compatible:openai/gpt-4o-mini`).
+It never contains a key or the base URL. Logs follow the existing rule: no keys, no URLs with
 credentials, no prompts or outputs.
 
 ## Risks
 
 - Prompted output on weak models fails more often; the grounding retries (2) and refunds cover it,
   quality is measured later in `evaluations-and-observability`.
-- A compatible router may serve a different model than requested or change it silently: recorded in
-  ADR 0008 as a reproducibility limit; evaluations must record the exact `AGENT_MODEL` and endpoint
-  host.
+- A router may serve a different model than requested or change it silently: recorded in ADR 0008 as a
+  reproducibility limit; evaluations must record the exact `AGENT_MODEL` and endpoint host.
+- OrcaRouter's handling of `reasoning_effort` is undocumented; see the effort fallback in decision 3.
