@@ -11,7 +11,7 @@ from pydantic_ai.usage import UsageLimits
 from app.agents.model_factory import BuiltModel
 from app.agents.registry import AgentEvent, AgentExecutionError
 from app.agents.run_errors import mapped_run_errors
-from app.agents.screening.agent import ScreeningDeps, screening_agent
+from app.agents.screening.agent import ScreeningDeps, screening_agent_for
 from app.agents.screening.inputs import Posting, ScreeningInputBase
 from app.agents.screening.prompt import build_posting_prompt
 from app.agents.screening.schemas import GroundedPosting, PostingAnalysis
@@ -99,7 +99,7 @@ async def _run_one(
         timeout_message="The screening timed out.",
         invalid_message="The model did not produce a valid screening analysis.",
     ):
-        return await screening_agent.run(
+        return await screening_agent_for(built.output_mode).run(
             prompt,
             model=built.model,
             model_settings=built.settings,

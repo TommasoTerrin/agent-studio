@@ -8,7 +8,7 @@ from pydantic_ai.usage import UsageLimits
 
 from app.agents.model_factory import BuiltModel
 from app.agents.run_errors import mapped_run_errors
-from app.agents.screening.tailoring.agent import TailorDeps, tailor_agent
+from app.agents.screening.tailoring.agent import TailorDeps, tailor_agent_for
 from app.agents.screening.tailoring.schemas import TailorOutput
 
 REQUEST_LIMIT = 4
@@ -34,7 +34,7 @@ async def propose(
         invalid_message="The model did not produce a valid summary proposal.",
     ):
         async with asyncio.timeout(timeout_seconds):
-            result = await tailor_agent.run(
+            result = await tailor_agent_for(built.output_mode).run(
                 prompt,
                 model=built.model,
                 model_settings=built.settings,

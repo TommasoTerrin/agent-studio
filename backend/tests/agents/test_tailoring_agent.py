@@ -1,12 +1,17 @@
 from collections.abc import AsyncIterator
 
 import pytest
-from pydantic_ai import ModelResponse, TextPart
+from pydantic_ai import ModelResponse, NativeOutput, PromptedOutput, TextPart
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agents.screening.tailoring.agent import OUTPUT_RETRIES, TailorDeps, tailor_agent
+from app.agents.screening.tailoring.agent import (
+    OUTPUT_RETRIES,
+    TailorDeps,
+    tailor_agent,
+    tailor_agent_for,
+)
 from app.agents.screening.tailoring.schemas import TailorOutput, summary_text
 from app.profile import EvidenceIndex, load_profile
 
@@ -162,3 +167,27 @@ async def test_retry_message_lists_measured_counts_and_ids() -> None:
     assert "characters" in retry_text
     assert "exp-999" in retry_text
     assert "R9" in retry_text
+
+
+async def test_prompted_agent_corrects_short_summary() -> None:
+    short = output_json([sentence(words(20, "alpha"), (1,)), sentence(words(25, "beta"), (2,))])
+    fixed = output_json([sentence(words(36, "alpha"), (1,)), sentence(words(36, "beta"), (2,))])
+    texts = [short, fixed]
+    calls: list[ModelMessage] = []
+    instructions: list[str] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        calls.append(messages[0])
+        instructions.append(info.instructions or "")
+        return ModelResponse(parts=[TextPart(texts[min(len(calls) - 1, len(texts) - 1)])])
+
+    result = await tailor_agent_for("prompted").run(PROMPT, model=FunctionModel(respond), deps=DEPS)
+    assert len(calls) == 2
+    assert len(summary_text(result.output).split()) == 72
+    assert '"sentences"' in instructions[0]
+
+
+def test_agent_for_mode_returns_matching_output_type() -> None:
+    assert tailor_agent_for("native") is tailor_agent
+    assert isinstance(tailor_agent_for("native").output_type, NativeOutput)
+    assert isinstance(tailor_agent_for("prompted").output_type, PromptedOutput)

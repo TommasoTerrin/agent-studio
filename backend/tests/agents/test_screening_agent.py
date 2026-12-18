@@ -2,12 +2,17 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
-from pydantic_ai import ModelResponse, TextPart
+from pydantic_ai import ModelResponse, NativeOutput, PromptedOutput, TextPart
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agents.screening.agent import OUTPUT_RETRIES, ScreeningDeps, screening_agent
+from app.agents.screening.agent import (
+    OUTPUT_RETRIES,
+    ScreeningDeps,
+    screening_agent,
+    screening_agent_for,
+)
 from app.agents.screening.inputs import Posting
 from app.agents.screening.prompt import build_posting_prompt
 from app.agents.screening.schemas import PostingAnalysis
@@ -97,3 +102,27 @@ async def test_schema_invalid_output_fails() -> None:
     model, _calls = scripted('{"summary": "no requirements"}')
     with pytest.raises(UnexpectedModelBehavior):
         await run(model)
+
+
+async def test_prompted_agent_applies_same_grounding_retries() -> None:
+    texts = [analysis_json(("exp-999",)), analysis_json(("exp-1",))]
+    calls: list[ModelMessage] = []
+    instructions: list[str] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        calls.append(messages[0])
+        instructions.append(info.instructions or "")
+        return ModelResponse(parts=[TextPart(texts[min(len(calls) - 1, len(texts) - 1)])])
+
+    result = await screening_agent_for("prompted").run(
+        PROMPT, model=FunctionModel(respond), deps=ScreeningDeps(INDEX)
+    )
+    assert len(calls) == 2
+    assert result.output.requirements[0].evidence_ids == ["exp-1"]
+    assert '"requirements"' in instructions[0]
+
+
+def test_agent_for_mode_returns_matching_output_type() -> None:
+    assert screening_agent_for("native") is screening_agent
+    assert isinstance(screening_agent_for("native").output_type, NativeOutput)
+    assert isinstance(screening_agent_for("prompted").output_type, PromptedOutput)
