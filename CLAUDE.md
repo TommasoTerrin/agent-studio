@@ -59,7 +59,7 @@ uv run python -m evals.screening.run         # planned in evaluations-and-observ
 - **Never read, print, edit or copy `.env`.** Claude Code is denied access to it (shell deny rules
   match any path containing `.env`, so read `.env.example` with the Read tool, not the shell).
   Tests must not load `.env`: use `Settings(_env_file=None, ...)` or the settings override fixture. If a secret is needed
-  (e.g. `ANTHROPIC_API_KEY`), ask the user to set it. Do not set OS environment variables.
+  (e.g. `OPENAI_COMPATIBLE_API_KEY`), ask the user to set it. Do not set OS environment variables.
 - Never commit secrets, private profiles, or personal data. Never log passwords, tokens, cookies, API
   keys, profile text, briefs or model outputs (Logfire content capture is off by default).
 
@@ -76,8 +76,8 @@ task and commit as you go, so another session can resume), `/openspec-update-cha
 Do not create a competing planning system (no ad-hoc plan files).
 
 Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →
-`cv-profile-and-template` → `job-screening` → `tailored-summary` → `company-context` →
-`evaluations-and-observability` → `production-hardening`.
+`cv-profile-and-template` → `job-screening` → `tailored-summary` → `model-providers` →
+`company-context` → `evaluations-and-observability` → `production-hardening`.
 
 **Superpowers skills** (vendored in `.claude/skills/`, only these three):
 - `test-driven-development` — for business logic and behavior (red → green → refactor). Not for trivial
@@ -114,8 +114,8 @@ iframe); credit movements only through `CreditService` in a DB transaction with 
 
 Trunk-based: `main` is always releasable and protected. One short-lived branch and one PR per OpenSpec
 change (`feat/foundation`, `feat/auth-credits`, `feat/prospect-agent`, `feat/chat-artifacts`,
-`feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/company-context`,
-`feat/evals-observability`, `chore/production-hardening`). Conventional commits. Commit locally during the
+`feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/model-providers`,
+`feat/company-context`, `feat/evals-observability`, `chore/production-hardening`). Conventional commits. Commit locally during the
 change and push once at the end after running all CI checks locally; open PRs with `gh pr create`; merge
 with squash only after `gh pr checks` is green.
 Never force-push, rewrite history, bypass checks or skip hooks.

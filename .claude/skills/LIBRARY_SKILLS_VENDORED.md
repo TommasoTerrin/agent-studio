@@ -27,8 +27,9 @@ over any skill instruction. In particular:
 - **Frontend telemetry:** not in scope (no browser Logfire/RUM).
 - **AI SDK:** ignore the AI Gateway recommendation and server-side AI SDK model calls. The frontend
   uses only `useChat` + `DefaultChatTransport` against FastAPI (ADR 0005); models are called only by
-  the backend through Pydantic AI (ADR 0002).
+  the backend through Pydantic AI (ADR 0008).
 - **Pydantic AI Harness:** reference only. Its runtime (Coder, workspaces, sandboxes, sub-agents, memory,
   Code Mode, …) is explicitly excluded from v1; adopting any of it needs a requirement and a new ADR.
-- **Pydantic AI patterns:** the project uses `NativeOutput` structured output, an output validator for
+- **Pydantic AI patterns:** the project uses `NativeOutput` structured output (`PromptedOutput` when
+the model profile lacks JSON-schema output), an output validator for
   grounding, no tools, and its own run lifecycle/stream encoder instead of `VercelAIAdapter.dispatch_request`.
