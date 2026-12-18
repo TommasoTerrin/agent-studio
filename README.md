@@ -41,12 +41,12 @@ flowchart LR
   F -- /api/v1 --> A[FastAPI backend<br/>auth · credits · runs · artifacts]
   A --> P[(PostgreSQL)]
   A --> V[[Artifact volume]]
-  A -- Pydantic AI --> M[Anthropic API<br/>pluggable provider]
+  A -- Pydantic AI --> M[OpenAI-compatible endpoint<br/>router or local server]
   A -. OTel .-> L[Logfire]
 ```
 
 - Modular monolith: thin routers, business services, isolated `agents/` package ([ADR 0001](docs/adr/0001-modular-monolith.md)).
-- Pydantic AI with a pluggable model provider; Anthropic is the default ([ADR 0002](docs/adr/0002-pydantic-ai-pluggable-provider.md)).
+- Pydantic AI with one pluggable OpenAI-compatible provider, chosen from configuration ([ADR 0008](docs/adr/0008-model-providers.md), superseding ADR 0002).
 - PostgreSQL only; HTML artifacts on a volume behind a storage interface ([ADR 0003](docs/adr/0003-postgres-and-local-artifact-storage.md)).
 - Transactional credit wallet + immutable ledger, race-free debits, idempotent refunds ([ADR 0004](docs/adr/0004-transactional-credit-ledger.md)).
 - Same-origin topology, HttpOnly cookie auth, runs decoupled from the SSE stream ([ADR 0005](docs/adr/0005-same-origin-topology-and-run-streaming.md)).
@@ -58,7 +58,7 @@ Details and diagrams: [docs/architecture.md](docs/architecture.md).
 | Layer | Choice |
 |---|---|
 | Backend | Python 3.13, FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), Alembic, Jinja2 |
-| Agents | Pydantic AI, Pydantic Evals, Anthropic (`claude-opus-5-5` default, configurable) |
+| Agents | Pydantic AI, Pydantic Evals, any OpenAI-compatible endpoint (router or local server; `test` offline model for demos) |
 | Data | PostgreSQL 17, local Docker volume for artifacts |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Vercel AI SDK 7 |
 | Observability | Pydantic Logfire (optional) |
@@ -78,7 +78,7 @@ openspec/         specifications and change proposals (source of truth for requi
 ## Getting started
 
 ```bash
-cp .env.example .env     # then fill POSTGRES_PASSWORD and JWT_SECRET_KEY (ANTHROPIC_API_KEY for real runs)
+cp .env.example .env     # then fill POSTGRES_PASSWORD and JWT_SECRET_KEY (and your model endpoint for real runs)
 docker compose up --build
 # open http://localhost:3000
 ```
@@ -99,6 +99,48 @@ cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
 ```
 
 All configuration variables are documented in [`.env.example`](.env.example).
+
+## Choose your model
+
+Agent Studio speaks one provider: an **OpenAI-compatible endpoint** you choose and pay for. With
+the defaults it runs the offline `test` model; for real analyses set three values in `.env`.
+
+The reference setup is [OrcaRouter](https://docs.orcarouter.ai), a router that serves every model
+family behind one OpenAI-compatible API. Create a key in the OrcaRouter dashboard, list the model
+ids with `curl -H "Authorization: Bearer $OPENAI_COMPATIBLE_API_KEY" https://api.orcarouter.ai/v1/models`
+(`GET /v1/models`), and put them in `.env`:
+
+```dotenv
+AGENT_MODEL=openai-compatible:<vendor/model>
+OPENAI_COMPATIBLE_BASE_URL=https://api.orcarouter.ai/v1
+OPENAI_COMPATIBLE_API_KEY=
+```
+
+`OPENAI_COMPATIBLE_API_KEY` is left blank in the example: paste your own key there. The model id
+is whatever the endpoint calls the model — `openai/gpt-4o-mini`, `anthropic/claude-sonnet-4.6`,
+`deepseek/deepseek-chat` — and slashes and colons are passed through untouched.
+
+A local model works the same way with no key. With [Ollama](https://ollama.com) running on the
+host, inside Compose the host is `host.docker.internal`:
+
+```dotenv
+AGENT_MODEL=openai-compatible:llama3.3:70b
+OPENAI_COMPATIBLE_BASE_URL=http://host.docker.internal:11434/v1
+OPENAI_COMPATIBLE_API_KEY=
+```
+
+Two details worth knowing:
+
+- **Effort.** `AGENT_EFFORT` (`low` … `max`, default `high`) is sent as the model's reasoning effort.
+  Some endpoints reject the parameter or a level; the run fails, is refunded, and you lower
+  `AGENT_EFFORT` (e.g. `medium`).
+- **Output mode is automatic.** The factory reads the model's profile and uses native JSON-schema
+  output when the model supports it, prompted JSON otherwise — instructions, validation and retries
+  are the same either way. Nothing to configure.
+
+Any other `AGENT_MODEL` prefix (or a missing base URL) fails the run with a clear message naming the
+missing variable and refunds the credit. Keys are read from `Settings` only, never from the process
+environment.
 
 ## Accounts, credits and admin
 
@@ -215,7 +257,8 @@ To screen against your own profile instead:
 2. Fill in every section (the template explains each field); give each experience, project and skill
    group a stable id, and each hidden detail an id like `exp-1.d1`.
 3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart. The
-   default `AGENT_MODEL=test` needs no key; a real run needs `ANTHROPIC_API_KEY` and a real model id.
+   default `AGENT_MODEL=test` needs no key; a real run needs `OPENAI_COMPATIBLE_BASE_URL` and
+   `OPENAI_COMPATIBLE_API_KEY` and a real model id (see [Choose your model](#choose-your-model)).
 4. Check it without starting the stack:
    `uv run python -m app.cli validate-profile profiles/private/<your-name>.private.yaml` (from `backend/`).
 
@@ -286,9 +329,10 @@ Planned in `evaluations-and-observability` (not built yet):
 | 5 | `cv-profile-and-template` | Candidate profile v2, printable two-page CV |
 | 6 | `job-screening` | Job Screening agent replacing the prospect report; multi-posting ranking, self-service credit top-up, account page |
 | 7 | `tailored-summary` | Tailor CV per posting: grounded summary proposal with why table, approved headline, editable in the card; Create CV with the chosen summary at zero cost |
-| 8 | `company-context` | Company context for screening |
-| 9 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
-| 10 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
+| 8 | `model-providers` | One OpenAI-compatible provider chosen from configuration (OrcaRouter, local Ollama), prompted-output fallback |
+| 9 | `company-context` | Company context for screening |
+| 10 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
+| 11 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
 
 ## Known limitations (by design, v1)
 
