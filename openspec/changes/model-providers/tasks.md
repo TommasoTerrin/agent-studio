@@ -57,7 +57,7 @@ All tests in `tests/agents/test_model_factory.py`; rewrite the existing tests to
 
 - [ ] 7.1 Owner: put the OrcaRouter values in `.env` yourself (`AGENT_MODEL=openai-compatible:<vendor/model id>`, `OPENAI_COMPATIBLE_BASE_URL=https://api.orcarouter.ai/v1`, `OPENAI_COMPATIBLE_API_KEY=sk-orca-…`; Claude Code never reads them), `docker compose up --build`, then: screen the two test postings, check the report ranks them sensibly and matches adjacent skills/synonyms; tailor one posting and check the proposal; note whether the run used native or prompted output (from the model's profile) and any grounding retries. If the endpoint rejects the effort level, retry with `AGENT_EFFORT=medium`. Optionally repeat with a model of a different family. Report results to Claude Code without pasting keys.
 - [ ] 7.2 Owner: also check one not-configured case in the UI (e.g. blank `OPENAI_COMPATIBLE_BASE_URL`): the run fails with a clear message naming the variable and the credit is refunded. Restore `.env` afterwards.
-- [ ] 7.3 Owner: final `/code-review` on the branch diff in Claude Code; fix the findings and re-run 6.1.
+- [x] 7.3 Owner: final `/code-review` on the branch diff in Claude Code; fix the findings and re-run 6.1.
 - [ ] 7.4 Owner: record in the PR body's Verification line the real-model run (model id, native/prompted, outcome; no keys).
 
 ## Workflow follow-up
