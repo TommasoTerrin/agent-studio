@@ -85,3 +85,24 @@ def test_tailor_cost_must_be_positive() -> None:
 def test_screening_max_postings_bounds(value: int) -> None:
     with pytest.raises(ValidationError):
         make(screening_max_postings=value)
+
+
+def test_compatible_settings_default_to_none() -> None:
+    s = make()
+    assert s.openai_compatible_api_key is None
+    assert s.openai_compatible_base_url is None
+
+
+@pytest.mark.parametrize("base_url", ["ftp://x", "localhost:11434"])
+def test_compatible_base_url_must_be_http(base_url: str) -> None:
+    with pytest.raises(ValidationError):
+        make(openai_compatible_base_url=base_url)
+
+
+def test_compatible_base_url_accepts_http() -> None:
+    s = make(openai_compatible_base_url="http://localhost:11434/v1")
+    assert s.openai_compatible_base_url == "http://localhost:11434/v1"
+
+
+def test_blank_base_url_is_none() -> None:
+    assert make(openai_compatible_base_url="   ").openai_compatible_base_url is None
