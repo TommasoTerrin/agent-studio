@@ -1,8 +1,9 @@
 """The only module that knows about model providers.
 
-`test` is a deterministic offline model built from the caller's responder; anything else is
-passed to Pydantic AI unchanged and resolved there (`infer_model`); a string it cannot resolve is
-`agent_not_configured`.
+`openai-compatible:<model id>` builds an `OpenAIChatModel` on an `OpenAICompatibleProvider` whose
+endpoint and key come from `Settings`; `test` is a deterministic offline model built from the
+caller's responder; any other prefix is `agent_not_configured`. The model's profile decides whether
+structured output is requested natively or prompted.
 """
 
 from collections.abc import AsyncIterator, Callable
@@ -11,9 +12,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 from pydantic_ai import ModelResponse, TextPart
-from pydantic_ai.exceptions import UserError
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
-from pydantic_ai.models import Model, infer_model
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
@@ -50,15 +50,11 @@ def build_model(settings: Settings, offline: OfflineResponder | None = None) -> 
     provider, _, model_id = name.partition(":")
     if provider == COMPATIBLE_PROVIDER:
         return _compatible_model(settings, model_id)
-    # Resolve now, so an unknown or uninstalled provider fails with a stable code instead of a
-    # raw exception in the middle of a run.
-    try:
-        model = infer_model(name)
-    except (UserError, ImportError, ValueError) as exc:
-        raise AgentExecutionError(
-            "agent_not_configured", "AGENT_MODEL names a model that cannot be used here."
-        ) from exc
-    return BuiltModel(model, None, _output_mode(model))
+    raise AgentExecutionError(
+        "agent_not_configured",
+        "AGENT_MODEL uses an unsupported provider prefix; use one of: "
+        f"{COMPATIBLE_PROVIDER}, {TEST_MODEL_NAME}.",
+    )
 
 
 def _compatible_model(settings: Settings, model_id: str) -> BuiltModel:
