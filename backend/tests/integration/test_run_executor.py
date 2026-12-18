@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 from pydantic_ai.exceptions import ContentFilterError, ModelHTTPError
 from pydantic_ai.models.function import FunctionModel
 from sqlalchemy import func, select
@@ -305,6 +305,37 @@ async def test_data_parts_precede_artifact(app: FastAPI, client: httpx.AsyncClie
             await session.execute(select(Artifact).where(Artifact.run_id == run.id))
         ).scalar_one()
     assert assistant.parts[2]["data"]["id"] == str(artifact.id)
+
+
+async def test_missing_compatible_base_url_fails_not_configured_and_refunds(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    app.state.settings.agent_model = "openai-compatible:openai/gpt-4o-mini"
+    app.state.settings.openai_compatible_base_url = None
+    app.state.settings.openai_compatible_api_key = SecretStr("sk-secret-123")
+    await register(client)
+    _, run = await start_and_finish(app, client)
+    assert run.status == "failed"
+    assert run.error_code == "agent_not_configured"
+    assert run.error_message is not None
+    assert "OPENAI_COMPATIBLE_BASE_URL" in run.error_message
+    assert "sk-secret-123" not in run.error_message
+    assert await ledger(app, run.id) == [("run_debit", -1), ("run_refund", 1)]
+    assert await balance(client) == 10
+
+
+async def test_unknown_provider_fails_not_configured_and_refunds(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    app.state.settings.agent_model = "anthropic:claude-sonnet-4.6"
+    await register(client)
+    _, run = await start_and_finish(app, client)
+    assert run.status == "failed"
+    assert run.error_code == "agent_not_configured"
+    assert run.error_message is not None
+    assert "openai-compatible" in run.error_message
+    assert await ledger(app, run.id) == [("run_debit", -1), ("run_refund", 1)]
+    assert await balance(client) == 10
 
 
 async def test_unexpected_error_in_the_agent_uses_the_unexpected_code(
