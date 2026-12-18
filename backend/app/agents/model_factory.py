@@ -15,12 +15,15 @@ from pydantic_ai.exceptions import UserError
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.models import Model, infer_model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.settings import ModelSettings
 
 from app.agents.registry import AgentExecutionError
 from app.core.settings import Settings
 
 TEST_MODEL_NAME = "test"
+COMPATIBLE_PROVIDER = "openai-compatible"
 
 _MAX_CHUNK = 40
 
@@ -44,6 +47,9 @@ def build_model(settings: Settings, offline: OfflineResponder | None = None) -> 
         if offline is None:
             raise ValueError("AGENT_MODEL=test needs an offline responder from the calling agent")
         return BuiltModel(_test_model(offline), None, "native")
+    provider, _, model_id = name.partition(":")
+    if provider == COMPATIBLE_PROVIDER:
+        return _compatible_model(settings, model_id)
     # Resolve now, so an unknown or uninstalled provider fails with a stable code instead of a
     # raw exception in the middle of a run.
     try:
@@ -53,6 +59,25 @@ def build_model(settings: Settings, offline: OfflineResponder | None = None) -> 
             "agent_not_configured", "AGENT_MODEL names a model that cannot be used here."
         ) from exc
     return BuiltModel(model, None, _output_mode(model))
+
+
+def _compatible_model(settings: Settings, model_id: str) -> BuiltModel:
+    """Chat Completions against the configured OpenAI-compatible endpoint, key from settings."""
+    if not model_id.strip():
+        raise AgentExecutionError("agent_not_configured", "AGENT_MODEL names no model id.")
+    base_url = (settings.openai_compatible_base_url or "").strip()
+    if not base_url:
+        raise AgentExecutionError(
+            "agent_not_configured",
+            "OPENAI_COMPATIBLE_BASE_URL is not set for openai-compatible models.",
+        )
+    secret = settings.openai_compatible_api_key
+    api_key = secret.get_secret_value().strip() if secret is not None else ""
+    provider = OpenAICompatibleProvider(
+        COMPATIBLE_PROVIDER, base_url=base_url, api_key=api_key or None
+    )
+    model = OpenAIChatModel(model_id, provider=provider)
+    return BuiltModel(model, ModelSettings(thinking=settings.agent_effort), _output_mode(model))
 
 
 def _output_mode(model: Model) -> OutputMode:
