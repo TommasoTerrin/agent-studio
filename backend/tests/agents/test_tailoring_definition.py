@@ -7,10 +7,9 @@ from typing import Any
 import pytest
 from pydantic_ai import ModelResponse, TextPart
 from pydantic_ai.messages import ModelMessage
-from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agents.model_factory import OfflineResponder, last_user_prompt
+from app.agents.model_factory import BuiltModel, OfflineResponder, last_user_prompt
 from app.agents.registry import AgentEvent, AgentRunContext, InvalidSourceRun, SourceRun
 from app.agents.screening.definition import JobScreeningAgent
 from app.agents.screening.schemas import ScreeningResult
@@ -173,8 +172,8 @@ async def test_requirements_taken_from_source_not_reanalysed(
 
     def build_model_patched(
         _settings: Settings, _offline: OfflineResponder | None = None
-    ) -> tuple[Model, None]:
-        return model, None
+    ) -> BuiltModel:
+        return BuiltModel(model, None, "native")
 
     monkeypatch.setattr("app.agents.screening.definition.build_model", build_model_patched)
     ctx = AgentRunContext(run_id="tailor-run", settings=settings, source=source)

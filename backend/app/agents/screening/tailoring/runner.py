@@ -4,12 +4,11 @@ import asyncio
 import time
 from dataclasses import dataclass
 
-from pydantic_ai.models import Model
-from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import UsageLimits
 
+from app.agents.model_factory import BuiltModel
 from app.agents.run_errors import mapped_run_errors
-from app.agents.screening.tailoring.agent import TailorDeps, tailor_agent
+from app.agents.screening.tailoring.agent import TailorDeps, tailor_agent_for
 from app.agents.screening.tailoring.schemas import TailorOutput
 
 REQUEST_LIMIT = 4
@@ -25,8 +24,7 @@ class TailorRun:
 async def propose(
     prompt: str,
     deps: TailorDeps,
-    model: Model | str,
-    model_settings: ModelSettings | None,
+    built: BuiltModel,
     timeout_seconds: float,
 ) -> TailorRun:
     """Run one tailoring call under the timeout and the request limit."""
@@ -36,10 +34,10 @@ async def propose(
         invalid_message="The model did not produce a valid summary proposal.",
     ):
         async with asyncio.timeout(timeout_seconds):
-            result = await tailor_agent.run(
+            result = await tailor_agent_for(built.output_mode).run(
                 prompt,
-                model=model,
-                model_settings=model_settings,
+                model=built.model,
+                model_settings=built.settings,
                 deps=deps,
                 usage_limits=UsageLimits(request_limit=REQUEST_LIMIT),
             )

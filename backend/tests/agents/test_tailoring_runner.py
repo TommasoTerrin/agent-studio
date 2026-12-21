@@ -13,6 +13,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.usage import RequestUsage
 
+from app.agents.model_factory import BuiltModel
 from app.agents.registry import AgentExecutionError
 from app.agents.screening.tailoring.agent import TailorDeps
 from app.agents.screening.tailoring.runner import propose
@@ -48,6 +49,10 @@ def valid_json() -> str:
     return output_json([sentence(words(35, "alpha"), (1,)), sentence(words(30, "beta"), (2,))])
 
 
+def built(model: FunctionModel) -> BuiltModel:
+    return BuiltModel(model, None, "native")
+
+
 @pytest.mark.parametrize(
     ("exc", "code"),
     [
@@ -63,7 +68,7 @@ async def test_provider_failures_map_to_codes(exc: Exception, code: str) -> None
         raise exc
 
     with pytest.raises(AgentExecutionError) as caught:
-        await propose(PROMPT, DEPS, FunctionModel(respond), None, 30)
+        await propose(PROMPT, DEPS, built(FunctionModel(respond)), 30)
     assert caught.value.code == code
 
 
@@ -73,7 +78,7 @@ async def test_timeout_maps_to_agent_timeout() -> None:
         return ModelResponse(parts=[TextPart(valid_json())])
 
     with pytest.raises(AgentExecutionError) as caught:
-        await propose(PROMPT, DEPS, FunctionModel(respond), None, 0.05)
+        await propose(PROMPT, DEPS, built(FunctionModel(respond)), 0.05)
     assert caught.value.code == "agent_timeout"
 
 
@@ -84,7 +89,7 @@ async def test_invalid_output_maps_to_agent_output_invalid() -> None:
         return ModelResponse(parts=[TextPart(too_long)])
 
     with pytest.raises(AgentExecutionError) as caught:
-        await propose(PROMPT, DEPS, FunctionModel(respond), None, 30)
+        await propose(PROMPT, DEPS, built(FunctionModel(respond)), 30)
     assert caught.value.code == "agent_output_invalid"
 
 
@@ -93,7 +98,7 @@ async def test_usage_recorded() -> None:
         usage = RequestUsage(input_tokens=10, output_tokens=5)
         return ModelResponse(parts=[TextPart(valid_json())], usage=usage)
 
-    run = await propose(PROMPT, DEPS, FunctionModel(respond), None, 30)
+    run = await propose(PROMPT, DEPS, built(FunctionModel(respond)), 30)
 
     assert run.usage == {"input_tokens": 10, "output_tokens": 5, "requests": 1}
     assert run.duration_ms >= 0

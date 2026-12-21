@@ -1,6 +1,6 @@
 # ADR 0002 — Pydantic AI with a pluggable model provider (Anthropic as v1 default)
 
-- Status: Accepted
+- Status: Superseded by [0008](0008-model-providers.md)
 - Date: 2026-12-03
 
 ## Context

@@ -132,7 +132,7 @@ class JobScreeningAgent:
             )
         screening_input, posting = self._tailor_source(tailor, source)
         settings = ctx.settings
-        model, model_settings = build_model(
+        built = build_model(
             settings, lambda prompt: make_test_proposal(self._profile, self._index, prompt)
         )
         prompt = build_tailor_prompt(
@@ -146,7 +146,7 @@ class JobScreeningAgent:
             requirement_count=len(posting.requirements),
             headline_options=list(self._profile.headline_options),
         )
-        run = await propose(prompt, deps, model, model_settings, settings.agent_timeout_seconds)
+        run = await propose(prompt, deps, built, settings.agent_timeout_seconds)
         proposal = ground_proposal(
             run.output,
             self._index,
@@ -246,9 +246,7 @@ class JobScreeningAgent:
         self, screening_input: ScreeningInputBase, ctx: AgentRunContext
     ) -> AgentResult:
         settings = ctx.settings
-        model, model_settings = build_model(
-            settings, lambda prompt: make_test_analysis(self._profile, prompt)
-        )
+        built = build_model(settings, lambda prompt: make_test_analysis(self._profile, prompt))
         progress: list[str] = []
 
         async def emit(event: AgentEvent) -> None:
@@ -260,8 +258,7 @@ class JobScreeningAgent:
             screening_input,
             self._profile,
             self._index,
-            model,
-            model_settings,
+            built,
             settings.agent_timeout_seconds,
             emit,
         )

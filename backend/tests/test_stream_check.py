@@ -36,7 +36,7 @@ async def test_stream_check_is_absent_in_production() -> None:
     prod = Settings(  # pyright: ignore[reportCallIssue]
         _env_file=None,  # pyright: ignore[reportCallIssue]
         environment="production",
-        agent_model="anthropic:claude-opus-5-5",
+        agent_model="openai-compatible:openai/gpt-4o-mini",
         jwt_secret_key="x",  # pyright: ignore[reportArgumentType]
         postgres_password="x",  # pyright: ignore[reportArgumentType]
     )

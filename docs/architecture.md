@@ -12,11 +12,11 @@ C4Context
   Person(user, "User", "Recruiter, hiring manager or the candidate; registers and runs agents")
   Person(admin, "Admin", "Operator who grants credits")
   System(studio, "Agent Studio", "Web app to run AI agents; its agent: Job Screening")
-  System_Ext(anthropic, "Anthropic API", "LLM provider (default; pluggable)")
+  System_Ext(llm, "LLM provider", "Any OpenAI-compatible endpoint (e.g. OrcaRouter)")
   System_Ext(logfire, "Pydantic Logfire", "Traces, logs, eval results (optional)")
   Rel(user, studio, "Uses", "HTTPS")
   Rel(admin, studio, "Grants credits", "HTTPS / CLI")
-  Rel(studio, anthropic, "Model requests", "HTTPS")
+  Rel(studio, llm, "Model requests", "HTTPS")
   Rel(studio, logfire, "OTel telemetry", "HTTPS")
 ```
 
@@ -32,13 +32,13 @@ C4Container
     ContainerDb(db, "postgres", "PostgreSQL 17", "Users, wallets, ledger, conversations, messages, runs, artifact metadata")
     Container(vol, "artifacts volume", "Docker volume", "Generated HTML documents")
   }
-  System_Ext(anthropic, "Anthropic API")
+  System_Ext(llm, "OpenAI-compatible endpoint (e.g. OrcaRouter)")
   System_Ext(logfire, "Logfire")
   Rel(user, web, "HTTPS (cookies, SSE)")
   Rel(web, api, "HTTP /api/v1/* (internal network)")
   Rel(api, db, "asyncpg")
   Rel(api, vol, "read/write files")
-  Rel(api, anthropic, "Pydantic AI")
+  Rel(api, llm, "Pydantic AI")
   Rel(api, logfire, "OTel (if token)")
 ```
 
@@ -64,7 +64,8 @@ backend/app/
   agents/
     registry.py      AgentDefinition contract + registry (id → definition), AgentArtifact, DataPart, SourceRun
     run_errors.py    shared error mapping of model failures (timeout, refusal, provider, invalid output)
-    model_factory.py settings → Pydantic AI model + provider-specific settings (provider plumbing only)
+    model_factory.py settings → Pydantic AI model, model settings and output mode (native|prompted
+                     from the model profile); only module that imports a provider SDK
     screening/       inputs.py (Posting, ScreeningInput, TailorInput, RenderCvInput and their)
                      (discriminated union), schemas.py (PostingAnalysis, GroundedPosting,
                      ScreeningResult), text.py, keywords.py, scoring.py (score, ground_posting, rank),
@@ -199,7 +200,7 @@ sequenceDiagram
   participant A as FastAPI
   participant DB as PostgreSQL
   participant X as RunExecutor task
-  participant M as Model (Anthropic)
+  participant M as Model (OpenAI-compatible endpoint)
   B->>N: POST /api/conversations/{id}/messages (input: postings + context)
   N->>A: forward (cookie, Origin)
   A->>A: auth, CSRF Origin check, validate input, ownership
@@ -209,7 +210,7 @@ sequenceDiagram
   end
   A->>X: start task(run_id)
   A-->>B: 200 text/event-stream (subscribe to run channel)
-  X->>M: Pydantic AI run (NativeOutput, grounding validator)
+  X->>M: Pydantic AI run (NativeOutput or prompted, grounding validator)
   M-->>X: partial output
   X-->>B: text-delta / data-run progress (via channel)
   alt success

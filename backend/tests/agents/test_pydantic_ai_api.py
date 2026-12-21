@@ -2,8 +2,9 @@
 
 from pydantic import BaseModel
 from pydantic_ai import Agent, ModelResponse, NativeOutput, TextPart, models
-from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.usage import UsageLimits
 
 
@@ -27,4 +28,5 @@ async def test_installed_api_surface() -> None:
     assert result.usage.requests == 1  # `usage` is a property in v2
     assert hasattr(agent, "run_stream")
     assert isinstance(models.ALLOW_MODEL_REQUESTS, bool)
-    assert AnthropicModel
+    assert OpenAIChatModel
+    assert OpenAICompatibleProvider

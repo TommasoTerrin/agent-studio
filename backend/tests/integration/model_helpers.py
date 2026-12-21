@@ -8,7 +8,7 @@ from pydantic_ai import ModelResponse, TextPart
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agents.model_factory import last_user_prompt
+from app.agents.model_factory import BuiltModel, last_user_prompt
 from app.agents.screening import definition
 from app.agents.screening.offline import make_test_analysis
 from app.profile import load_profile
@@ -45,8 +45,8 @@ def failing_model(
 def use_model(monkeypatch: pytest.MonkeyPatch, model: FunctionModel) -> None:
     """Make the Job Screening agent use `model` instead of the configured one."""
 
-    def build(_settings: object, _offline: object = None) -> tuple[FunctionModel, None]:
-        return model, None
+    def build(_settings: object, _offline: object = None) -> BuiltModel:
+        return BuiltModel(model, None, "native")
 
     monkeypatch.setattr(definition, "build_model", build)
 

@@ -1,61 +1,84 @@
 """The only module that knows about model providers.
 
-`anthropic:*` builds an `AnthropicModel`; `test` is a deterministic offline model built from the
-caller's responder; anything else is passed to Pydantic AI unchanged and resolved there
-(`infer_model`); a string it cannot resolve is `agent_not_configured`.
+`openai-compatible:<model id>` builds an `OpenAIChatModel` on an `OpenAICompatibleProvider` whose
+endpoint and key come from `Settings`; `test` is a deterministic offline model built from the
+caller's responder; any other prefix is `agent_not_configured`. The model's profile decides whether
+structured output is requested natively or prompted.
 """
 
 from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel
 from pydantic_ai import ModelResponse, TextPart
-from pydantic_ai.exceptions import UserError
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
-from pydantic_ai.models import Model, infer_model
-from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-from pydantic_ai.providers.anthropic import AnthropicProvider
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.settings import ModelSettings
 
 from app.agents.registry import AgentExecutionError
 from app.core.settings import Settings
 
 TEST_MODEL_NAME = "test"
+COMPATIBLE_PROVIDER = "openai-compatible"
 
 _MAX_CHUNK = 40
 
 OfflineResponder = Callable[[str], BaseModel]
 
+OutputMode = Literal["native", "prompted"]
 
-def build_model(
-    settings: Settings, offline: OfflineResponder | None = None
-) -> tuple[Model | str, ModelSettings | None]:
+
+@dataclass(frozen=True, slots=True)
+class BuiltModel:
+    """The model for one run, its settings, and how structured output has to be requested."""
+
+    model: Model
+    settings: ModelSettings | None
+    output_mode: OutputMode
+
+
+def build_model(settings: Settings, offline: OfflineResponder | None = None) -> BuiltModel:
     name = settings.agent_model
     if name == TEST_MODEL_NAME:
         if offline is None:
             raise ValueError("AGENT_MODEL=test needs an offline responder from the calling agent")
-        return _test_model(offline), None
+        return BuiltModel(_test_model(offline), None, "native")
     provider, _, model_id = name.partition(":")
-    if provider == "anthropic":
-        if not model_id:
-            raise AgentExecutionError("agent_not_configured", "AGENT_MODEL names no model id.")
-        if settings.anthropic_api_key is None or not settings.anthropic_api_key.get_secret_value():
-            raise AgentExecutionError(
-                "agent_not_configured", "ANTHROPIC_API_KEY is not set for a real model run."
-            )
-        model = AnthropicModel(
-            model_id,
-            provider=AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value()),
-        )
-        return model, AnthropicModelSettings(anthropic_effort=settings.agent_effort)
-    # Resolve now, so an unknown or uninstalled provider fails with a stable code instead of a
-    # raw exception in the middle of a run.
-    try:
-        return infer_model(name), None
-    except (UserError, ImportError, ValueError) as exc:
+    if provider == COMPATIBLE_PROVIDER:
+        return _compatible_model(settings, model_id)
+    raise AgentExecutionError(
+        "agent_not_configured",
+        "AGENT_MODEL uses an unsupported provider prefix; use one of: "
+        f"{COMPATIBLE_PROVIDER}, {TEST_MODEL_NAME}.",
+    )
+
+
+def _compatible_model(settings: Settings, model_id: str) -> BuiltModel:
+    """Chat Completions against the configured OpenAI-compatible endpoint, key from settings."""
+    if not model_id.strip():
+        raise AgentExecutionError("agent_not_configured", "AGENT_MODEL names no model id.")
+    base_url = (settings.openai_compatible_base_url or "").strip()
+    if not base_url:
         raise AgentExecutionError(
-            "agent_not_configured", "AGENT_MODEL names a model that cannot be used here."
-        ) from exc
+            "agent_not_configured",
+            "OPENAI_COMPATIBLE_BASE_URL is not set for openai-compatible models.",
+        )
+    secret = settings.openai_compatible_api_key
+    api_key = secret.get_secret_value().strip() if secret is not None else ""
+    provider = OpenAICompatibleProvider(
+        COMPATIBLE_PROVIDER, base_url=base_url, api_key=api_key or None
+    )
+    model = OpenAIChatModel(model_id, provider=provider)
+    return BuiltModel(model, ModelSettings(thinking=settings.agent_effort), _output_mode(model))
+
+
+def _output_mode(model: Model) -> OutputMode:
+    """Native structured output when the model's profile supports JSON-schema output."""
+    return "native" if model.profile.get("supports_json_schema_output", False) else "prompted"
 
 
 def last_user_prompt(messages: list[ModelMessage]) -> str:

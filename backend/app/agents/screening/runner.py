@@ -5,14 +5,13 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult
-from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import UsageLimits
 
+from app.agents.model_factory import BuiltModel
 from app.agents.registry import AgentEvent, AgentExecutionError
 from app.agents.run_errors import mapped_run_errors
-from app.agents.screening.agent import ScreeningDeps, screening_agent
+from app.agents.screening.agent import ScreeningDeps, screening_agent_for
 from app.agents.screening.inputs import Posting, ScreeningInputBase
 from app.agents.screening.prompt import build_posting_prompt
 from app.agents.screening.schemas import GroundedPosting, PostingAnalysis
@@ -40,8 +39,7 @@ async def analyse_postings(
     input: ScreeningInputBase,
     profile: Profile,
     index: EvidenceIndex,
-    model: Model | str,
-    model_settings: ModelSettings | None,
+    built: BuiltModel,
     timeout_seconds: float,
     emit: Emit = _no_emit,
 ) -> ScreeningRun:
@@ -57,8 +55,7 @@ async def analyse_postings(
             async with semaphore:
                 result = await _run_one(
                     build_posting_prompt(profile, input.context, posting.text),
-                    model,
-                    model_settings,
+                    built,
                     index,
                 )
             grounded_posting = ground_posting(position + 1, posting, result.output, index, profile)
@@ -95,18 +92,17 @@ async def analyse_postings(
 
 async def _run_one(
     prompt: str,
-    model: Model | str,
-    model_settings: ModelSettings | None,
+    built: BuiltModel,
     index: EvidenceIndex,
 ) -> AgentRunResult[PostingAnalysis]:
     with mapped_run_errors(
         timeout_message="The screening timed out.",
         invalid_message="The model did not produce a valid screening analysis.",
     ):
-        return await screening_agent.run(
+        return await screening_agent_for(built.output_mode).run(
             prompt,
-            model=model,
-            model_settings=model_settings,
+            model=built.model,
+            model_settings=built.settings,
             deps=ScreeningDeps(index),
             usage_limits=UsageLimits(request_limit=REQUEST_LIMIT),
         )

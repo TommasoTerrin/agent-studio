@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal, Self
 from urllib.parse import quote
 
-from pydantic import Field, SecretStr, computed_field, model_validator
+from pydantic import Field, SecretStr, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,16 +38,17 @@ class Settings(BaseSettings):
     credits_tailor_cost: int = Field(default=1, ge=1)
     credits_topup_max: int = Field(default=10, ge=1, le=1000)
 
-    # Agent / model provider (the key is only needed when a real Anthropic run starts)
-    anthropic_api_key: SecretStr | None = None
-    agent_model: str = "anthropic:claude-opus-5-5"
+    # Agent / model provider (credentials only needed when a real model run starts)
+    openai_compatible_base_url: str | None = None
+    openai_compatible_api_key: SecretStr | None = None
+    agent_model: str = "openai-compatible:openai/gpt-4o-mini"
     agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     agent_timeout_seconds: int = 240
     screening_max_postings: int = Field(default=6, ge=1, le=30)
     candidate_profile_path: str = "profiles/example.synthetic.yaml"
 
     # Evaluations
-    eval_judge_model: str = "anthropic:claude-haiku-5-5"
+    eval_judge_model: str = "openai-compatible:openai/gpt-4o-mini"
 
     # Artifacts
     artifact_storage_dir: str = "./var/artifacts"
@@ -70,6 +71,18 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{user}:{password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
+
+    @field_validator("openai_compatible_base_url", mode="before")
+    @classmethod
+    def _check_compatible_base_url(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not cleaned.startswith(("http://", "https://")):
+            raise ValueError("OPENAI_COMPATIBLE_BASE_URL must be an http:// or https:// URL")
+        return cleaned
 
     @model_validator(mode="after")
     def _forbid_test_model_in_production(self) -> Self:

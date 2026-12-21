@@ -3,8 +3,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic_ai import Agent, ModelRetry, NativeOutput, RunContext
+from pydantic_ai import Agent, ModelRetry, NativeOutput, PromptedOutput, RunContext
+from pydantic_ai.output import OutputSpec
 
+from app.agents.model_factory import OutputMode
 from app.agents.screening.schemas import PostingAnalysis
 from app.profile import EvidenceIndex
 
@@ -37,35 +39,48 @@ def unevidenced_requirements(analysis: PostingAnalysis, index: EvidenceIndex) ->
     ]
 
 
-screening_agent: Agent[ScreeningDeps, PostingAnalysis] = Agent(
-    None,
-    deps_type=ScreeningDeps,
-    output_type=NativeOutput(PostingAnalysis),
-    instructions=INSTRUCTIONS,
-    retries=OUTPUT_RETRIES,
-    name="job_screening",
-)
+def _build(output_type: OutputSpec[PostingAnalysis]) -> Agent[ScreeningDeps, PostingAnalysis]:
+    agent: Agent[ScreeningDeps, PostingAnalysis] = Agent(
+        None,
+        deps_type=ScreeningDeps,
+        output_type=output_type,
+        instructions=INSTRUCTIONS,
+        retries=OUTPUT_RETRIES,
+        name="job_screening",
+    )
 
-
-@screening_agent.output_validator
-def check_grounding(ctx: RunContext[ScreeningDeps], analysis: PostingAnalysis) -> PostingAnalysis:
-    if ctx.partial_output:  # streaming snapshot, not the final answer
+    @agent.output_validator
+    def check_grounding(
+        ctx: RunContext[ScreeningDeps], analysis: PostingAnalysis
+    ) -> PostingAnalysis:
+        if ctx.partial_output:  # streaming snapshot, not the final answer
+            return analysis
+        problems: list[str] = []
+        unknown = unknown_ids(analysis, ctx.deps.index)
+        if unknown:
+            problems.append(
+                "These ids do not exist in the candidate profile: "
+                + ", ".join(unknown)
+                + ". Cite only ids from <candidate_profile>."
+            )
+        unevidenced = unevidenced_requirements(analysis, ctx.deps.index)
+        if unevidenced:
+            problems.append(
+                "These requirements claim met or partial with no valid evidence: "
+                + "; ".join(unevidenced)
+                + ". Cite only ids from <candidate_profile>, or mark the requirement missing."
+            )
+        if problems and ctx.retry < ctx.max_retries:
+            raise ModelRetry(" ".join(problems))
         return analysis
-    problems: list[str] = []
-    unknown = unknown_ids(analysis, ctx.deps.index)
-    if unknown:
-        problems.append(
-            "These ids do not exist in the candidate profile: "
-            + ", ".join(unknown)
-            + ". Cite only ids from <candidate_profile>."
-        )
-    unevidenced = unevidenced_requirements(analysis, ctx.deps.index)
-    if unevidenced:
-        problems.append(
-            "These requirements claim met or partial with no valid evidence: "
-            + "; ".join(unevidenced)
-            + ". Cite only ids from <candidate_profile>, or mark the requirement missing."
-        )
-    if problems and ctx.retry < ctx.max_retries:
-        raise ModelRetry(" ".join(problems))
-    return analysis
+
+    return agent
+
+
+screening_agent: Agent[ScreeningDeps, PostingAnalysis] = _build(NativeOutput(PostingAnalysis))
+_prompted_agent: Agent[ScreeningDeps, PostingAnalysis] = _build(PromptedOutput(PostingAnalysis))
+
+
+def screening_agent_for(mode: OutputMode) -> Agent[ScreeningDeps, PostingAnalysis]:
+    """The agent that requests structured output the way the selected model supports it."""
+    return screening_agent if mode == "native" else _prompted_agent
