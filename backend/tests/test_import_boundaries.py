@@ -35,7 +35,7 @@ def test_checker_flags_offending_source() -> None:
     assert find_violations("agents", "from app.modules.credits import CreditService") == [
         "app.modules.credits"
     ]
-    assert find_violations("profile", "import app.db.session\nimport yaml") == ["app.db.session"]
+    assert find_violations("profile", "import app.db.session\nimport sqlite3") == ["app.db.session"]
     assert find_violations("profile", "from app.core.settings import Settings") == []
 
 

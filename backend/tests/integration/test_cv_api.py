@@ -1,17 +1,17 @@
 import json
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
-import yaml
 from fastapi import FastAPI
 from sqlalchemy import delete
 
 from app.core.settings import Settings
 from app.main import create_app
 from app.models.user import User
+from app.profile.yaml_io import load_yaml_text, to_plain
 from tests.integration.conftest import ORIGIN
 from tests.integration.helpers import register, set_role
 
@@ -74,7 +74,9 @@ async def test_regular_user_gets_cv_for_synthetic_profile(client: httpx.AsyncCli
 
 @pytest.fixture
 async def real_profile_app(db_settings: Settings, tmp_path: Path) -> AsyncIterator[FastAPI]:
-    data: dict[str, Any] = yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
+    data: dict[str, Any] = cast(
+        "dict[str, Any]", to_plain(load_yaml_text(SYNTHETIC.read_text(encoding="utf-8")))
+    )
     data["metadata"]["synthetic"] = False
     data["identity"]["name"] = "Real Person"
     application = _profile_app(db_settings, tmp_path, data, "real.private.yaml")
@@ -102,7 +104,9 @@ async def test_regular_user_gets_404_for_real_profile(real_profile_app: FastAPI)
 
 @pytest.fixture
 async def public_profile_app(db_settings: Settings, tmp_path: Path) -> AsyncIterator[FastAPI]:
-    data: dict[str, Any] = yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
+    data: dict[str, Any] = cast(
+        "dict[str, Any]", to_plain(load_yaml_text(SYNTHETIC.read_text(encoding="utf-8")))
+    )
     data["metadata"] = {"public": True, "version": 2}
     for field in ("phone", "email", "location"):
         data["identity"]["contacts"].pop(field)

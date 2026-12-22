@@ -2,22 +2,22 @@ import base64
 import io
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
-import yaml
 from PIL import Image
 
 from app.profile import Profile, load_profile
 from app.profile.cv import CvAssets, prepare_cv_assets
 from app.profile.cv.render import render_cv
+from app.profile.yaml_io import load_yaml_text, to_plain
 
 PROFILES = Path(__file__).resolve().parents[2] / "profiles"
 SYNTHETIC = PROFILES / "example.synthetic.yaml"
 
 
 def _synthetic_data() -> dict[str, Any]:
-    return yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
+    return cast("dict[str, Any]", to_plain(load_yaml_text(SYNTHETIC.read_text(encoding="utf-8"))))
 
 
 def _render(data: dict[str, Any], assets: CvAssets | None = None, **kwargs: str) -> str:

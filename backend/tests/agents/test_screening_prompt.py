@@ -1,10 +1,9 @@
 import json
 from pathlib import Path
 
-import yaml
-
 from app.agents.screening.prompt import build_posting_prompt, extract_tag, profile_block
 from app.profile import load_profile
+from app.profile.yaml_io import load_yaml_text, to_plain
 
 PROFILE = load_profile("profiles/example.synthetic.yaml")
 INSTRUCTIONS = (
@@ -18,7 +17,9 @@ def prompt_for(text: str, context: str = "") -> str:
 
 def test_profile_block_excludes_contact_data_and_image_paths(tmp_path: Path) -> None:
     data = json.loads(
-        json.dumps(yaml.safe_load(Path("profiles/example.synthetic.yaml").read_text("utf-8")))
+        json.dumps(
+            to_plain(load_yaml_text(Path("profiles/example.synthetic.yaml").read_text("utf-8")))
+        )
     )
     data["identity"]["photo"] = "portrait-xyz.png"
     data["education"][0]["badge"] = "badge-xyz.png"

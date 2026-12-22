@@ -56,7 +56,7 @@ Rules for every task:
   `test_yaml12_boolean_words_are_strings`), CRLF input stays CRLF, error text contains line and column
   and none of the file's text (`test_syntax_error_names_position_only`), anchors/aliases are detected
   (`test_anchor_detection` → a helper `has_unsupported_yaml(tree)` used by decision 3). Verify: unit checks green.
-- [ ] 1.4 Remove PyYAML (design decision 7): replace `import yaml` in `tests/agents/test_screening_prompt.py`,
+- [x] 1.4 Remove PyYAML (design decision 7): replace `import yaml` in `tests/agents/test_screening_prompt.py`,
   `tests/integration/test_cv_api.py`, `tests/integration/test_tailoring.py`, `tests/profile/test_cli_profile.py`,
   `tests/profile/test_cv_render.py` with `load_yaml_text`/`to_plain`; fix the fake-import example in
   `tests/test_import_boundaries.py` (use another module name, keep its intent); `cli.py` already goes

@@ -16,7 +16,6 @@ dependencies = [
     "pyjwt>=2.15.1",
     "email-validator>=2.4.0",
     "pydantic-ai-slim[openai,logfire]>=2.78.0",
-    "pyyaml>=6.0.4",
     "pillow>=11",
     "ruamel-yaml>=0.19.1",
 ]
@@ -28,7 +27,6 @@ dev = [
     "httpx>=0.27",
     "ruff>=0.8",
     "pyright>=1.1.390",
-    "types-pyyaml>=6.0.12.20261122",
 ]
 
 [build-system]
