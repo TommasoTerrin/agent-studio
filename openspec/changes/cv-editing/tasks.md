@@ -228,7 +228,7 @@ Rules for every task:
   unchanged after a succeeded run), `test_second_request_reuses_the_hidden_conversation`,
   `test_idempotent_refund_on_recovery` (a `running` run recovered at startup is refunded once).
   Verify: integration checks green.
-- [ ] 5.5 Extend the TDD security tests for the proposals: `test_injection_in_instruction_cannot_unlock_foreign_evidence`,
+- [x] 5.5 Extend the TDD security tests for the proposals: `test_injection_in_instruction_cannot_unlock_foreign_evidence`,
   `test_no_profile_text_in_error_message_or_logs` (capture logs at DEBUG during a failing run and assert
   none of the profile's summary text appears). Verify: unit and integration checks green.
 
