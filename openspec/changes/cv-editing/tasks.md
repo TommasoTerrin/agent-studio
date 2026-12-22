@@ -186,7 +186,7 @@ Rules for every task:
 
 ## 5. AI proposals (load `building-pydantic-ai-agents` first)
 
-- [ ] 5.1 TDD settings and agent skeleton (design decision 8): `credits_cv_edit_cost: int = Field(default=1, ge=1)`
+- [x] 5.1 TDD settings and agent skeleton (design decision 8): `credits_cv_edit_cost: int = Field(default=1, ge=1)`
   (`CREDITS_CV_EDIT_COST`, documented in `.env.example` in the same commit); package
   `app/agents/cv_editor/` with `schemas.py` (input: `kind="rewrite"`, target union
   `summary | experience(id) | project(id)`, `instruction ≤ 300`, `base_version`; model output

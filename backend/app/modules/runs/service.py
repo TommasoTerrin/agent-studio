@@ -108,6 +108,7 @@ class RunService:
             ) from None
         brief_data: dict[str, Any] = brief.model_dump(mode="json")
 
+        agent.check_input(brief)
         if agent.requires_admin(brief) and user.role != "admin":
             raise NotFoundError()
         await self._check_source(agent, brief, user.id, conversation.id)

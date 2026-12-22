@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
+from app.agents.cv_editor.definition import CvEditorAgent
 from app.agents.registry import AgentRegistry
 from app.agents.screening.definition import JobScreeningAgent
 from app.api.v1 import (
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.cv_editing = CvEditingService(app.state.profile_store, settings.profile_history_keep)
     app.state.agent_registry = AgentRegistry()
     app.state.agent_registry.register(JobScreeningAgent(settings, app.state.profile_store))
+    app.state.agent_registry.register(CvEditorAgent(settings, app.state.profile_store))
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
     app.state.artifact_storage = LocalArtifactStorage(settings.artifact_storage_dir)

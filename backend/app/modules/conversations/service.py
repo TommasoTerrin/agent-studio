@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.registry import HIDDEN_AGENTS
 from app.core.errors import NotFoundError
 from app.models.chat import Conversation, Message
 
@@ -35,13 +36,13 @@ class ConversationService:
             await self.session.execute(
                 select(func.count())
                 .select_from(Conversation)
-                .where(Conversation.user_id == user_id)
+                .where(Conversation.user_id == user_id, Conversation.agent_id.not_in(HIDDEN_AGENTS))
             )
         ).scalar_one()
         rows = (
             await self.session.execute(
                 select(Conversation)
-                .where(Conversation.user_id == user_id)
+                .where(Conversation.user_id == user_id, Conversation.agent_id.not_in(HIDDEN_AGENTS))
                 .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
                 .limit(page_size)
                 .offset((page - 1) * page_size)

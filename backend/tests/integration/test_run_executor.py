@@ -75,6 +75,9 @@ class FreeAgent:
     def check_source(self, input: BaseModel, source: SourceRun) -> None:
         return None
 
+    def check_input(self, input: BaseModel) -> None:
+        return None
+
     def requires_admin(self, input: BaseModel) -> bool:
         return False
 
@@ -106,6 +109,9 @@ class NoteAgent:
         return None
 
     def check_source(self, input: BaseModel, source: SourceRun) -> None:
+        return None
+
+    def check_input(self, input: BaseModel) -> None:
         return None
 
     def requires_admin(self, input: BaseModel) -> bool:

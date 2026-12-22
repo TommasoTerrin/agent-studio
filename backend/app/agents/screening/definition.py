@@ -106,6 +106,10 @@ class JobScreeningAgent:
             except ValidationError as exc:
                 raise InvalidSourceRun("The source run is not a summary proposal.") from exc
 
+    def check_input(self, input: BaseModel) -> None:
+        """No input-level rule beyond validation for screening inputs."""
+        return None
+
     def requires_admin(self, input: BaseModel) -> bool:
         if not isinstance(_unwrap(input), RenderCvInputBase):
             return False

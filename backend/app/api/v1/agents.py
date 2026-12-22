@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from app.agents.registry import AgentRegistry
+from app.agents.registry import HIDDEN_AGENTS, AgentRegistry
 from app.api.deps import CurrentUser
 
 router = APIRouter(prefix="/agents", tags=["agents"])
@@ -33,4 +33,5 @@ async def list_agents(request: Request, _user: CurrentUser) -> list[AgentInfo]:
             input_schema=a.input_model.model_json_schema(),
         )
         for a in registry.all()
+        if a.id not in HIDDEN_AGENTS
     ]

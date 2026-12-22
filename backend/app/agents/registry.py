@@ -10,6 +10,10 @@ from pydantic import BaseModel
 from app.core.errors import AppError
 from app.core.settings import Settings
 
+# Agents that run but are not offered for chat: no catalogue entry and no conversation list item
+# (design decision 8: the cv-editor's conversation is hidden).
+HIDDEN_AGENTS: frozenset[str] = frozenset({"cv-editor"})
+
 
 class AgentNotFound(AppError):
     def __init__(self, agent_id: str) -> None:
@@ -128,6 +132,10 @@ class AgentDefinition(Protocol):
 
     def check_source(self, input: BaseModel, source: SourceRun) -> None:
         """Raise `InvalidSourceRun` when `source` is not a usable source for `input`."""
+        ...
+
+    def check_input(self, input: BaseModel) -> None:
+        """Raise an `AppError` (422) when the validated input is not acceptable right now."""
         ...
 
     def requires_admin(self, input: BaseModel) -> bool:
