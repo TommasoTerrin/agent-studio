@@ -41,7 +41,7 @@ Rules for every task:
   (hidden conversation, credits through the existing path); two pages stay (template out of scope).
   Add it to `docs/adr/README.md` ("Accepted, amends 0007 for the 'profile is not editable' consequence").
   Verify: `git grep -n "0009" -- docs` shows the ADR and the index line; links resolve.
-- [ ] 1.2 One-off equivalence proof (design decision 7), before any code change: add `ruamel.yaml` to
+- [x] 1.2 One-off equivalence proof (design decision 7), before any code change: add `ruamel.yaml` to
   `backend/pyproject.toml` (`uv add ruamel.yaml`, keep `pyyaml` for now) and write
   `tests/profile/test_yaml_equivalence.py`: for `TEMPLATE.yaml`, `example.synthetic.yaml` and
   `tommaso-terrin.public.yaml`, `Profile.model_validate(<PyYAML safe_load>) == Profile.model_validate(<ruamel round-trip converted to plain data>)`.

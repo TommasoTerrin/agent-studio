@@ -18,6 +18,7 @@ dependencies = [
     "pydantic-ai-slim[openai,logfire]>=2.78.0",
     "pyyaml>=6.0.4",
     "pillow>=11",
+    "ruamel-yaml>=0.19.1",
 ]
 
 [dependency-groups]
