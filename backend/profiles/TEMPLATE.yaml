@@ -13,6 +13,8 @@ metadata:
   # identity.contacts.phone, email and location (the loader rejects it, naming the field).
   public: false
   version: 2 # must be 2; version 1 files (candidate/achievements/...) are rejected
+  # Ids of deleted items and details: written by the CV editor, never reused, and never a live id.
+  # retired_ids: [proj-old, proj-old.d1]
 
 language: en # short language code used as <html lang> (en, it, ...)
 

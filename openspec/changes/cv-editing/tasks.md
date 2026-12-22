@@ -67,7 +67,7 @@ Rules for every task:
 
 ## 2. Profile model, ids and the live store
 
-- [ ] 2.1 TDD `metadata.retired_ids` (spec candidate-profile "Retired ids"): optional `list[ItemId | DetailId]`,
+- [x] 2.1 TDD `metadata.retired_ids` (spec candidate-profile "Retired ids"): optional `list[ItemId | DetailId]`,
   default `[]`, `max_length=1000`, validator "a live id is also retired" naming the id, in `app/profile/schema.py`.
   Document the field in `profiles/TEMPLATE.yaml` as a commented example and keep `tests/profile` green
   (`TEMPLATE.yaml` must still validate). Tests in `tests/profile/test_schema.py`:

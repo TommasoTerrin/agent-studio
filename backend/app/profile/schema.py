@@ -61,10 +61,14 @@ class Link(_Strict):
         return _check_http_url(url)
 
 
+RetiredId = ItemId | DetailId
+
+
 class Metadata(_Strict):
     synthetic: bool = False
     public: bool = False
     version: Literal[2] = 2
+    retired_ids: list[RetiredId] = Field(default_factory=list[RetiredId], max_length=1000)
 
 
 class Contacts(_Strict):
@@ -216,6 +220,9 @@ class Profile(_Strict):
         duplicates = sorted(i for i, n in Counter(ids).items() if n > 1)
         if duplicates:
             raise ValueError(f"duplicate ids: {', '.join(duplicates)}")
+        retired = [i for i in self.metadata.retired_ids if i in set(ids)]
+        if retired:
+            raise ValueError(f"a live id is also retired: {', '.join(retired)}")
         for exp in self.experience:
             if exp.end is not None and exp.start > exp.end:
                 raise ValueError(f"experience {exp.id} starts after it ends")
