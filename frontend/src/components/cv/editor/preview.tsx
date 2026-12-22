@@ -1,0 +1,118 @@
+"use client";
+
+import type { Preview } from "./types";
+
+/** Script-less, like the CV preview: the document is inert either way. */
+const PREVIEW_SANDBOX =
+  "allow-same-origin allow-modals allow-popups allow-popups-to-escape-sandbox";
+
+export type PreviewState = "current" | "outdated" | "saved";
+
+const NOTE: Record<PreviewState, string> = {
+  current: "This is the CV the draft would save.",
+  outdated: "The draft changed since this preview: preview again before saving.",
+  saved: "Saved: this preview is now the live CV.",
+};
+
+function Sheet({
+  caption,
+  title,
+  src,
+  srcDoc,
+}: {
+  caption: string;
+  title: string;
+  src?: string;
+  srcDoc?: string;
+}) {
+  return (
+    <figure className="flex flex-col gap-2">
+      <figcaption className="text-sm font-medium">{caption}</figcaption>
+      <iframe
+        title={title}
+        src={src}
+        srcDoc={srcDoc}
+        sandbox={PREVIEW_SANDBOX}
+        className="h-[70vh] min-h-[28rem] w-full rounded-md border border-border bg-white"
+      />
+    </figure>
+  );
+}
+
+/**
+ * The draft preview: the current CV beside the CV the draft would render (both inert frames) and
+ * the list of fields the draft changes. `srcDoc` is never inserted into this page's DOM.
+ */
+export function PreviewPanel({ preview, state }: { preview: Preview; state: PreviewState }) {
+  return (
+    <section
+      aria-labelledby="preview-heading"
+      className="rounded-md border border-border bg-surface p-4"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="preview-heading" className="font-heading text-2xl">
+          Preview changes
+        </h2>
+        <p className="text-sm text-muted-foreground">{NOTE[state]}</p>
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Sheet caption="Current" title="Current CV" src="/api/v1/cv" />
+        <Sheet caption="After edits" title="CV with the draft changes" srcDoc={preview.html} />
+      </div>
+      <div className="mt-6">
+        <h3 className="font-heading text-xl">
+          {preview.changes.length === 1
+            ? "1 changed field"
+            : `${preview.changes.length} changed fields`}
+        </h3>
+        {preview.changes.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            No changes: the draft matches the saved profile.
+          </p>
+        ) : (
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Fields changed by this draft</caption>
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Field
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Current
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    After
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.changes.map((change) => (
+                  <tr key={change.path} className="border-t border-border align-top">
+                    <th scope="row" className="py-2.5 pr-4 text-left font-normal">
+                      {change.label}
+                      <span className="mt-0.5 block font-mono text-xs text-muted-foreground">
+                        {change.path}
+                      </span>
+                    </th>
+                    <td className="py-2.5 pr-4 whitespace-pre-wrap text-muted-foreground">
+                      {change.before ?? <span className="italic">empty</span>}
+                    </td>
+                    <td className="py-2.5 whitespace-pre-wrap">
+                      {change.after ?? <span className="italic text-muted-foreground">removed</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {preview.new_ids.length > 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            New ids: {preview.new_ids.map((item) => `${item.path} → ${item.id}`).join(", ")}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}

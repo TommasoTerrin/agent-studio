@@ -240,7 +240,7 @@ Reuse the existing `components/ui` primitives; no new state-management library. 
 component that fetches `/api/v1/profile/edit`; the editor is a client component under
 `src/components/cv/editor/`. All requests go through the same-origin proxy.
 
-- [ ] 6.1 Editor shell and manual editing: sections (Headline & options, Summary, Experience, Projects,
+- [x] 6.1 Editor shell and manual editing: sections (Headline & options, Summary, Experience, Projects,
   Skills, Education, Languages, Practices) each with create / edit / delete / move up / move down,
   hidden details as a nested list per item, character and word counters with the schema limits,
   per-field errors mapped from the server's `profile_invalid` paths, ids shown as read-only chips,
