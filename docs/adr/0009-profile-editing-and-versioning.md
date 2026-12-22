@@ -36,9 +36,12 @@ the CV stays two A4 pages with the existing template; the app runs locally in Do
    are not versioned.
 3. **Only the administrator, only a profile under `profiles/private/`.** A synthetic or public
    profile, a file outside `profiles/private/` (symlinks followed), a file using anchors, aliases,
-   flow style or several documents, or a directory that is not writable all make the editor
-   read-only with a named reason; every write, preview or proposal request then answers 409
-   `profile_read_only` and touches no file. The committed twins never change: this amends ADR 0007's
+   flow mappings with content or several documents, or a directory that is not writable all make the
+   editor read-only with a named reason; every write, preview or proposal request then answers 409
+   `profile_read_only` and touches no file. (The committed profiles' own layout — flow sequences of
+   scalars such as `items: [Python, FastAPI]` and empty flow collections — is supported, so a private
+   copy of the synthetic profile stays editable.) The committed twins never change: this amends
+   ADR 0007's
    consequence "the profile is not editable" to "editable by the administrator, only in the private
    folder".
 4. **Optimistic version check instead of a lock file.** The version is the first 12 hex characters of
@@ -98,8 +101,9 @@ the CV stays two A4 pages with the existing template; the app runs locally in Do
 
 ## Consequences
 
-- Comments attached to a deleted node go with it; unusual YAML layouts (anchors, aliases, flow style,
-  multiple documents) are rejected as `unsupported_yaml` and the file is untouched. A golden no-op
+- Comments attached to a deleted node go with it; unusual YAML layouts (anchors, aliases, flow
+  mappings with content, several documents) are rejected as `unsupported_yaml` and the file is
+  untouched. A golden no-op
   round-trip test and a "comments and key order survive an edit" test cover the committed layouts.
 - The history folder and the private profile stay gitignored (`backend/profiles/private/`); the Docker
   service mounts `profiles/` read-only and only `profiles/private/` read-write. On Linux hosts the

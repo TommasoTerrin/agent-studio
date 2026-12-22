@@ -47,7 +47,7 @@ Rules for every task:
   `tommaso-terrin.public.yaml`, `Profile.model_validate(<PyYAML safe_load>) == Profile.model_validate(<ruamel round-trip converted to plain data>)`.
   Run it; if it fails, stop and report the differing field instead of working around it. Verify: the test
   passes (this file is deleted in 1.4).
-- [ ] 1.3 TDD loader on ruamel (design decision 7): new `app/profile/yaml_io.py` with `load_yaml_text(text)`
+- [x] 1.3 TDD loader on ruamel (design decision 7): new `app/profile/yaml_io.py` with `load_yaml_text(text)`
   (round-trip tree), `to_plain(tree)` (plain dict/list/str/int/float/bool/None, no ruamel subclasses) and
   `dump_yaml(tree, newline)`; `loader.py` uses them and maps ruamel's `MarkedYAMLError` to
   "line L, column C: problem" **without the offending line**. Tests (`tests/profile/test_yaml_io.py`,

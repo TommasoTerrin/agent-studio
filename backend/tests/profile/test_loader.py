@@ -27,8 +27,11 @@ def test_invalid_yaml_does_not_echo_content(tmp_path: Path) -> None:
     path.write_text("secret_phone: [+1 555\n  key: : value", encoding="utf-8")
     with pytest.raises(ProfileError) as info:
         load_profile(path)
-    assert "not valid YAML" in str(info.value)
-    assert "secret_phone" not in str(info.value)
+    message = str(info.value)
+    assert "not valid YAML" in message
+    assert "line " in message and ", column " in message
+    assert "secret_phone" not in message
+    assert "555" not in message
 
 
 def test_not_a_mapping(tmp_path: Path) -> None:
