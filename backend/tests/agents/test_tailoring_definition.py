@@ -16,19 +16,19 @@ from app.agents.screening.schemas import ScreeningResult
 from app.agents.screening.tailoring.schemas import SummaryProposal, TailoredCv, TailorOutput
 from app.core.settings import Settings
 from app.modules.artifacts.service import artifact_filename
-from app.profile import EvidenceIndex, Profile, load_profile
-from app.profile.cv import CvAssets
+from app.profile import Profile, load_profile
+from app.profile.store import ProfileStore
 
 pytestmark = pytest.mark.unit
 
 PROFILE = load_profile("profiles/example.synthetic.yaml")
-INDEX = EvidenceIndex.from_profile(PROFILE)
+STORE = ProfileStore.from_profile(PROFILE)
 STRONG = "We need a backend engineer with Python and PostgreSQL experience for our team."
 WEAK = "An office role that needs Rust and Go and nothing else at all."
 
 
 def agent(settings: Settings) -> JobScreeningAgent:
-    return JobScreeningAgent(settings, PROFILE, INDEX, CvAssets())
+    return JobScreeningAgent(settings, STORE)
 
 
 def screening_data() -> dict[str, Any]:
@@ -338,9 +338,7 @@ def public_profile() -> Profile:
 
 def test_requires_admin_only_for_private_profile_render(settings: Settings) -> None:
     private = private_profile()
-    private_agent = JobScreeningAgent(
-        settings, private, EvidenceIndex.from_profile(private), CvAssets()
-    )
+    private_agent = JobScreeningAgent(settings, ProfileStore.from_profile(private))
     render_input = private_agent.input_model.model_validate(
         {
             "kind": "render_cv",
@@ -359,9 +357,7 @@ def test_requires_admin_only_for_private_profile_render(settings: Settings) -> N
     assert synthetic.requires_admin(render_cv_input(synthetic, summary="Summary text.")) is False
 
     public = public_profile()
-    public_agent = JobScreeningAgent(
-        settings, public, EvidenceIndex.from_profile(public), CvAssets()
-    )
+    public_agent = JobScreeningAgent(settings, ProfileStore.from_profile(public))
     public_render = public_agent.input_model.model_validate(
         {
             "kind": "render_cv",

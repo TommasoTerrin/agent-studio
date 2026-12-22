@@ -87,7 +87,7 @@ Rules for every task:
   (`tests/profile/test_store.py`): `test_version_changes_with_any_byte`, `test_reload_swaps_atomically`,
   `test_failed_reload_keeps_previous` (corrupt the temp copy), `test_snapshot_is_immutable`.
   Verify: unit checks green.
-- [ ] 2.4 Wire the store into the app (design decision 1): `main.py` creates `app.state.profile_store`
+- [x] 2.4 Wire the store into the app (design decision 1): `main.py` creates `app.state.profile_store`
   (fails fast as today) and drops `app.state.profile/evidence_index/cv_assets`; update `api/v1/cv.py`,
   `api/v1/profile.py` and every other reader (`git grep -n "state.profile\|state.cv_assets\|state.evidence_index" -- app tests`);
   `JobScreeningAgent` takes the store, reads `store.current` once at the start of `execute()` and uses that

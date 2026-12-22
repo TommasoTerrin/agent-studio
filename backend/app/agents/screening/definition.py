@@ -4,7 +4,7 @@ import math
 import time
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 from uuid import UUID
 
 from pydantic import BaseModel, RootModel, ValidationError
@@ -38,8 +38,8 @@ from app.agents.screening.tailoring.prompt import build_tailor_prompt
 from app.agents.screening.tailoring.runner import propose
 from app.agents.screening.tailoring.schemas import SummaryProposal, TailoredCv
 from app.core.settings import Settings
-from app.profile import EvidenceIndex, Profile
-from app.profile.cv import CvAssets, render_cv
+from app.profile.cv import render_cv
+from app.profile.store import LoadedProfile, ProfileStore
 
 AGENT_ID = "job-screening"
 GROUP_SIZE = 3
@@ -54,17 +54,26 @@ class JobScreeningAgent:
     )
     cost_unit_size = GROUP_SIZE
 
-    def __init__(
-        self, settings: Settings, profile: Profile, index: EvidenceIndex, cv_assets: CvAssets
-    ) -> None:
-        self._profile = profile
-        self._index = index
-        self._cv_assets = cv_assets
+    def __init__(self, settings: Settings, store: ProfileStore) -> None:
+        # The agent holds the store, never a profile: a run reads ``store.current`` once, when it
+        # starts, and finishes with that snapshot (design decision 1).
+        self._store = store
+        self._max_postings = settings.screening_max_postings
         self._tailor_cost = settings.credits_tailor_cost
         self.credit_cost = settings.credits_screening_group_cost
-        self.input_model = agent_input_model(
-            settings.screening_max_postings, profile.headline_options
-        )
+        self._input_model: type[RootModel[Any]] | None = None
+        self._input_model_version: str | None = None
+
+    @property
+    def input_model(self) -> type[RootModel[Any]]:
+        """The input union, rebuilt when the profile version changes (headline options move)."""
+        snapshot = self._store.current
+        if self._input_model is None or snapshot.version != self._input_model_version:
+            self._input_model = agent_input_model(
+                self._max_postings, snapshot.profile.headline_options
+            )
+            self._input_model_version = snapshot.version
+        return self._input_model
 
     @property
     def action_costs(self) -> Mapping[str, int]:
@@ -100,7 +109,8 @@ class JobScreeningAgent:
     def requires_admin(self, input: BaseModel) -> bool:
         if not isinstance(_unwrap(input), RenderCvInputBase):
             return False
-        return not (self._profile.metadata.synthetic or self._profile.metadata.public)
+        metadata = self._store.current.profile.metadata
+        return not (metadata.synthetic or metadata.public)
 
     def conversation_title(self, input: BaseModel) -> str:
         member = _unwrap(input)
@@ -117,14 +127,18 @@ class JobScreeningAgent:
         return f"Screening · {len(postings)} posting{suffix}"
 
     async def execute(self, input: BaseModel, ctx: AgentRunContext) -> AgentResult:
+        # One snapshot for the whole run: a save that lands meanwhile is seen by the next run only.
+        snapshot = self._store.current
         member = _unwrap(input)
         if isinstance(member, TailorInput):
-            return await self._tailor(member, ctx)
+            return await self._tailor(member, ctx, snapshot)
         if isinstance(member, RenderCvInputBase):
-            return await self._render_cv(member, ctx)
-        return await self._screen(member, ctx)
+            return await self._render_cv(member, ctx, snapshot)
+        return await self._screen(member, ctx, snapshot)
 
-    async def _tailor(self, tailor: TailorInput, ctx: AgentRunContext) -> AgentResult:
+    async def _tailor(
+        self, tailor: TailorInput, ctx: AgentRunContext, snapshot: LoadedProfile
+    ) -> AgentResult:
         source = ctx.source
         if source is None:
             raise AgentExecutionError(
@@ -132,28 +146,28 @@ class JobScreeningAgent:
             )
         screening_input, posting = self._tailor_source(tailor, source)
         settings = ctx.settings
-        built = build_model(
-            settings, lambda prompt: make_test_proposal(self._profile, self._index, prompt)
-        )
+        profile = snapshot.profile
+        index = snapshot.evidence_index
+        built = build_model(settings, lambda prompt: make_test_proposal(profile, index, prompt))
         prompt = build_tailor_prompt(
-            self._profile,
+            profile,
             screening_input.context,
             screening_input.postings[tailor.posting_index - 1].text,
             posting.requirements,
         )
         deps = TailorDeps(
-            index=self._index,
+            index=index,
             requirement_count=len(posting.requirements),
-            headline_options=list(self._profile.headline_options),
+            headline_options=list(profile.headline_options),
         )
         run = await propose(prompt, deps, built, settings.agent_timeout_seconds)
         proposal = ground_proposal(
             run.output,
-            self._index,
+            index,
             source_run_id=source.run_id,
             posting_index=posting.index,
             posting=posting,
-            headline_options=list(self._profile.headline_options),
+            headline_options=list(profile.headline_options),
         )
         summary = (
             f"Proposed summary for {posting.name}: {proposal.word_count} words. "
@@ -199,7 +213,7 @@ class JobScreeningAgent:
         return screening_input, posting
 
     async def _render_cv(
-        self, render_input: RenderCvInputBase, ctx: AgentRunContext
+        self, render_input: RenderCvInputBase, ctx: AgentRunContext, snapshot: LoadedProfile
     ) -> AgentResult:
         started = time.monotonic()
         source = ctx.source
@@ -214,8 +228,8 @@ class JobScreeningAgent:
                 "invalid_source_run", "The source run is not a summary proposal."
             ) from exc
         html = render_cv(
-            self._profile,
-            self._cv_assets,
+            snapshot.profile,
+            snapshot.cv_assets,
             summary=render_input.summary,
             headline=render_input.headline,
         )
@@ -243,10 +257,12 @@ class JobScreeningAgent:
         )
 
     async def _screen(
-        self, screening_input: ScreeningInputBase, ctx: AgentRunContext
+        self, screening_input: ScreeningInputBase, ctx: AgentRunContext, snapshot: LoadedProfile
     ) -> AgentResult:
         settings = ctx.settings
-        built = build_model(settings, lambda prompt: make_test_analysis(self._profile, prompt))
+        profile = snapshot.profile
+        index = snapshot.evidence_index
+        built = build_model(settings, lambda prompt: make_test_analysis(profile, prompt))
         progress: list[str] = []
 
         async def emit(event: AgentEvent) -> None:
@@ -256,8 +272,8 @@ class JobScreeningAgent:
 
         run = await analyse_postings(
             screening_input,
-            self._profile,
-            self._index,
+            profile,
+            index,
             built,
             settings.agent_timeout_seconds,
             emit,
@@ -268,9 +284,7 @@ class JobScreeningAgent:
         await ctx.emit(AgentEvent("progress", {"summary": summary}))
         await ctx.emit(AgentEvent("rendering"))
         generated_on = datetime.now(UTC).date()
-        html = render_screening(
-            ranked, self._profile, self._index, screening_input.context, generated_on
-        )
+        html = render_screening(ranked, profile, index, screening_input.context, generated_on)
         count = len(ranked)
         plural = "s" if count != 1 else ""
         return AgentResult(

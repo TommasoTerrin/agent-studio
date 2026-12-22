@@ -62,6 +62,21 @@ class ProfileStore:
         file = Path(path)
         return cls(file, _build(file))
 
+    @classmethod
+    def from_profile(
+        cls, profile: Profile, path: str | Path = "profile.yaml", cv_assets: CvAssets | None = None
+    ) -> "ProfileStore":
+        """A store over an in-memory profile (tests): the version digests its content."""
+        file = Path(path)
+        snapshot = LoadedProfile(
+            profile=profile,
+            evidence_index=EvidenceIndex.from_profile(profile),
+            cv_assets=cv_assets or CvAssets(),
+            version=file_version(profile.model_dump_json().encode("utf-8")),
+            path=file,
+        )
+        return cls(file, snapshot)
+
     @property
     def current(self) -> LoadedProfile:
         """The snapshot every reader uses. Never mutated, only replaced."""
