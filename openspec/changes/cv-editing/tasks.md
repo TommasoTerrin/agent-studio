@@ -198,7 +198,7 @@ Rules for every task:
   (`test_cost_comes_from_settings`, `test_requires_admin`, `test_invalid_target_is_invalid_source`-style
   422 for an unknown id), `tests/integration/test_cv_editor_hidden.py`
   (`test_conversation_list_hides_cv_editor`, `test_agent_catalogue_hides_cv_editor`). Verify: unit and integration checks green.
-- [ ] 5.2 TDD prompt and grounding validators (design decision 8, specs "Only the item's own evidence", "Code validates the proposal"):
+- [x] 5.2 TDD prompt and grounding validators (design decision 8, specs "Only the item's own evidence", "Code validates the proposal"):
   `prompt.py` (item rewrite sees only name/headline, the item and its details; summary sees the whole
   `profile_block`; instruction and texts through `neutralise`), `grounding.py` `check_rewrite(output, allowed_ids, limits, source_text)`
   returning hard/soft problems (blank, limit, sentence without allowed id, number token not in source,
