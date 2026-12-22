@@ -73,7 +73,7 @@ Rules for every task:
   (`TEMPLATE.yaml` must still validate). Tests in `tests/profile/test_schema.py`:
   `test_retired_ids_default_empty`, `test_live_id_in_retired_is_rejected`, `test_older_profile_without_field_loads`.
   Verify: unit checks green.
-- [ ] 2.2 TDD id generator (design decision 5, spec "Generated, stable ids"): `app/profile/editing/ids.py` with
+- [x] 2.2 TDD id generator (design decision 5, spec "Generated, stable ids"): `app/profile/editing/ids.py` with
   `new_detail_id(parent, live, retired)` and `new_parent_id(kind, label, live, retired)` (slug ASCII
   kebab ≤ 40, numeric suffix on collision). Pure functions. Tests (`tests/profile/test_ids.py`):
   `test_detail_is_one_above_highest_live_or_retired`, `test_deleted_detail_number_not_reused`,
