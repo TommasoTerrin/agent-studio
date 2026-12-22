@@ -80,7 +80,7 @@ Rules for every task:
   `test_parent_slug_and_collision_suffix`, `test_retired_parent_id_not_reused`, `test_non_ascii_label_slug`,
   `test_generated_ids_match_schema_patterns` (every generated id passes `ItemId`/`DetailId`).
   Verify: unit checks green.
-- [ ] 2.3 TDD `ProfileStore` and version (design decisions 1, 2): `app/profile/store.py` with
+- [x] 2.3 TDD `ProfileStore` and version (design decisions 1, 2): `app/profile/store.py` with
   `LoadedProfile(profile, evidence_index, cv_assets, version, path)`, `file_version(bytes)` (first 12 hex
   chars of SHA-256), `ProfileStore.load(path)` and `ProfileStore.reload()` that builds a complete new
   `LoadedProfile` before swapping and keeps the old one on any error. Tests
