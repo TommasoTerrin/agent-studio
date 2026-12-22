@@ -106,7 +106,7 @@ Rules for every task:
   `profiles`; symlinks are followed). Tests (`tests/profile/test_access.py`): one per reason plus
   `test_symlink_out_of_private_is_rejected`, `test_private_copy_is_editable`, `test_reason_priority`
   (synthetic/public win over path). Verify: unit checks green.
-- [ ] 3.2 TDD editable models and `prepare_edit` validation (design decision 4, steps 1–2): `models.py` with
+- [x] 3.2 TDD editable models and `prepare_edit` validation (design decision 4, steps 1–2): `models.py` with
   `EditableProfile` (and per-item draft models with optional `id`), `prepare_edit(...)` computing new ids,
   `retired_ids`, the full candidate `Profile` and 422-style problem list (`loc`, `msg`). Tests
   (`tests/profile/test_prepare_edit.py`): `test_unknown_id_is_rejected`, `test_new_items_get_ids`,

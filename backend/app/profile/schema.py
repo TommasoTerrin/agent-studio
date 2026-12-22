@@ -17,6 +17,15 @@ from pydantic import (
 
 MAX_SUMMARY_WORDS = 90
 MAX_SUMMARY_CHARS = 650
+MAX_HEADLINE_OPTIONS = 10
+MAX_EXPERIENCE = 12
+MAX_EDUCATION = 6
+MAX_LANGUAGES = 8
+MAX_SKILL_GROUPS = 10
+MAX_SKILL_ITEMS = 20
+MAX_PROJECTS = 16
+MAX_DETAILS = 10
+MAX_PRACTICE_ITEMS = 8
 
 ItemId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=50)]
 DetailId = Annotated[
@@ -39,7 +48,7 @@ def check_summary(text: str) -> str:
     return text
 
 
-def _check_http_url(url: str) -> str:
+def check_http_url(url: str) -> str:
     # Links are rendered as href and exposed publicly: no javascript:, data:, mailto: ...
     parsed = urlparse(url)
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
@@ -58,7 +67,7 @@ class Link(_Strict):
     @field_validator("url")
     @classmethod
     def _http_only(cls, url: str) -> str:
-        return _check_http_url(url)
+        return check_http_url(url)
 
 
 RetiredId = ItemId | DetailId
@@ -81,7 +90,7 @@ class Contacts(_Strict):
     @field_validator("github")
     @classmethod
     def _github_http_only(cls, url: str | None) -> str | None:
-        return None if url is None else _check_http_url(url)
+        return None if url is None else check_http_url(url)
 
 
 class Identity(_Strict):
@@ -110,7 +119,7 @@ class Experience(_Strict):
     start: YearMonth
     end: YearMonth | None = None
     description: str = Field(max_length=900)
-    details: list[Detail] = Field(default_factory=_details, max_length=10)
+    details: list[Detail] = Field(default_factory=_details, max_length=MAX_DETAILS)
 
 
 class Education(_Strict):
@@ -129,10 +138,10 @@ class SkillGroup(_Strict):
     id: ItemId
     label: str = Field(min_length=1, max_length=100)
     items: list[Annotated[str, StringConstraints(min_length=1, max_length=60)]] = Field(
-        min_length=1, max_length=20
+        min_length=1, max_length=MAX_SKILL_ITEMS
     )
     note: str | None = Field(default=None, max_length=300)
-    details: list[Detail] = Field(default_factory=_details, max_length=10)
+    details: list[Detail] = Field(default_factory=_details, max_length=MAX_DETAILS)
 
 
 class Project(_Strict):
@@ -141,18 +150,18 @@ class Project(_Strict):
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(max_length=900)
     url: str | None = Field(default=None, max_length=500)
-    details: list[Detail] = Field(default_factory=_details, max_length=10)
+    details: list[Detail] = Field(default_factory=_details, max_length=MAX_DETAILS)
 
     @field_validator("url")
     @classmethod
     def _url_http_only(cls, url: str | None) -> str | None:
-        return None if url is None else _check_http_url(url)
+        return None if url is None else check_http_url(url)
 
 
 class Practices(_Strict):
     title: str = Field(min_length=1, max_length=100)
     items: list[Annotated[str, StringConstraints(min_length=1, max_length=300)]] = Field(
-        min_length=1, max_length=8
+        min_length=1, max_length=MAX_PRACTICE_ITEMS
     )
 
 
@@ -175,13 +184,17 @@ class Profile(_Strict):
     identity: Identity
     summary: str = Field(min_length=1)
     headline_options: list[Annotated[str, StringConstraints(min_length=1, max_length=300)]] = Field(
-        min_length=1, max_length=10
+        min_length=1, max_length=MAX_HEADLINE_OPTIONS
     )
-    experience: list[Experience] = Field(default_factory=list[Experience], max_length=12)
-    education: list[Education] = Field(default_factory=list[Education], max_length=6)
-    languages: list[Language] = Field(default_factory=list[Language], max_length=8)
-    skill_groups: list[SkillGroup] = Field(default_factory=list[SkillGroup], max_length=10)
-    projects: list[Project] = Field(default_factory=list[Project], max_length=16)
+    experience: list[Experience] = Field(
+        default_factory=list[Experience], max_length=MAX_EXPERIENCE
+    )
+    education: list[Education] = Field(default_factory=list[Education], max_length=MAX_EDUCATION)
+    languages: list[Language] = Field(default_factory=list[Language], max_length=MAX_LANGUAGES)
+    skill_groups: list[SkillGroup] = Field(
+        default_factory=list[SkillGroup], max_length=MAX_SKILL_GROUPS
+    )
+    projects: list[Project] = Field(default_factory=list[Project], max_length=MAX_PROJECTS)
     practices: Practices | None = None
     labels: Labels = Field(default_factory=Labels)
 
