@@ -114,7 +114,7 @@ Rules for every task:
   `test_limits_use_the_schema` (13 experiences, 11 details, summary 91 words),
   `test_non_editable_fields_rejected` (contacts, photo, metadata), `test_public_profile_rules_still_apply`,
   `test_restored_live_id_that_is_retired_is_rejected`. Verify: unit checks green.
-- [ ] 3.3 TDD merge into the round-trip tree (design decision 4, step 3) in `merge.py`. Tests on small fixtures
+- [x] 3.3 TDD merge into the round-trip tree (design decision 4, step 3) in `merge.py`. Tests on small fixtures
   and on a copy of the synthetic profile with comments added (`tests/profile/test_merge.py`):
   `test_unchanged_draft_is_byte_identical`, `test_edit_summary_changes_only_that_text`,
   `test_comments_and_key_order_survive`, `test_reorder_moves_comments_with_items`,

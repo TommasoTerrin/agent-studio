@@ -1,9 +1,9 @@
 """The editable draft and `prepare_edit` (design decisions 4 and 5).
 
 `EditableProfile` is the draft the editor sends: only the fields an administrator may change, with
-the limits of `Profile`. `prepare_edit(current, draft)` assigns ids to new items, retires the ids of
-deleted ones, and builds and validates the full candidate `Profile` — the one function used by
-preview, save and restore.
+the limits of `Profile`. `prepare_edit(tree, current, draft)` assigns ids to new items, retires the
+ids of deleted ones, builds and validates the candidate `Profile`, merges it into the round-trip
+YAML tree and lists the changed fields — the one function used by preview, save and restore.
 """
 
 from dataclasses import dataclass
@@ -16,8 +16,10 @@ from pydantic import (
     ValidationError,
     field_validator,
 )
+from ruamel.yaml.error import MarkedYAMLError
 
 from app.profile.editing.ids import ParentKind, new_detail_id, new_parent_id
+from app.profile.editing.merge import Change, diff_profiles, merge_tree
 from app.profile.schema import (
     MAX_DETAILS,
     MAX_EDUCATION,
@@ -35,6 +37,7 @@ from app.profile.schema import (
     check_http_url,
     check_summary,
 )
+from app.profile.yaml_io import dump_yaml, load_yaml_text, to_plain
 
 
 @dataclass(frozen=True)
@@ -55,11 +58,13 @@ class NewId:
 
 @dataclass(frozen=True)
 class Prepared:
-    """The validated result of a draft: the candidate profile and the ids it would use."""
+    """The validated result of a draft: candidate profile, merged tree, changes and new ids."""
 
     profile: Profile
     retired_ids: list[str]
     new_ids: list[NewId]
+    tree: object
+    changes: list[Change]
 
 
 class EditError(Exception):
@@ -68,6 +73,10 @@ class EditError(Exception):
     def __init__(self, problems: list[Problem]) -> None:
         super().__init__("invalid profile draft")
         self.problems = problems
+
+
+class MergeError(Exception):
+    """The merged YAML tree does not reproduce the validated profile: nothing may be written."""
 
 
 class _Strict(BaseModel):
@@ -276,8 +285,8 @@ def _entries(draft: EditableProfile) -> list[_Entry]:
     return entries
 
 
-def prepare_edit(current: Profile, draft: EditableProfile) -> Prepared:
-    """Resolve the draft against `current`: ids, retired ids and the validated candidate profile."""
+def prepare_edit(tree: object, current: Profile, draft: EditableProfile) -> Prepared:
+    """Resolve the draft against `current`: ids, candidate profile, merged tree and changes."""
     entries = _entries(draft)
     origins = {name: {p.id: p for p in _current_list(current, name)} for name in _LIST_NAMES}
     problems: list[Problem] = []
@@ -342,7 +351,25 @@ def prepare_edit(current: Profile, draft: EditableProfile) -> Prepared:
         profile = Profile.model_validate(data)
     except ValidationError as exc:
         raise EditError(_problems_from(exc)) from exc
-    return Prepared(profile=profile, retired_ids=retired, new_ids=new_ids)
+    merged = merge_tree(tree, profile)
+    _verify_merge(merged, profile)
+    return Prepared(
+        profile=profile,
+        retired_ids=retired,
+        new_ids=new_ids,
+        tree=merged,
+        changes=diff_profiles(current, profile),
+    )
+
+
+def _verify_merge(tree: object, profile: Profile) -> None:
+    """Dump, re-parse and re-validate: a merge bug must never reach a file."""
+    try:
+        reparsed = Profile.model_validate(to_plain(load_yaml_text(dump_yaml(tree))))
+    except (MarkedYAMLError, ValidationError) as exc:
+        raise MergeError("the merged YAML does not validate") from exc
+    if reparsed != profile:
+        raise MergeError("the merged YAML does not match the validated profile")
 
 
 _LIST_NAMES = ("experience", "projects", "skill_groups")
