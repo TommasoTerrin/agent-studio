@@ -4,6 +4,7 @@ The profile file stays the only source of truth; this module owns the per-app wr
 ``asyncio.Lock``) and the history folder, and never touches the database or credits.
 """
 
+from app.modules.cv_editing.proposals import ProposalService
 from app.modules.cv_editing.schemas import (
     ChangeView,
     EditorStateResponse,
@@ -12,6 +13,8 @@ from app.modules.cv_editing.schemas import (
     PreviewRequest,
     PreviewResponse,
     ProblemView,
+    ProposalRequest,
+    ProposalResponse,
     RestoreRequest,
     RestoreResponse,
     SaveRequest,
@@ -30,6 +33,9 @@ __all__ = [
     "PreviewRequest",
     "PreviewResponse",
     "ProblemView",
+    "ProposalRequest",
+    "ProposalResponse",
+    "ProposalService",
     "RestoreRequest",
     "RestoreResponse",
     "SaveRequest",

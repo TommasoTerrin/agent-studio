@@ -215,7 +215,7 @@ Rules for every task:
   `test_gives_up_after_three_attempts_with_agent_output_invalid`, `test_prompted_agent_applies_same_rules`,
   `test_offline_model_is_valid_and_deterministic` (synthetic profile, every experience and project and the
   summary), `test_no_real_model_request_is_made`. Verify: unit checks green.
-- [ ] 5.4 TDD start endpoint and hidden conversation (design decision 8): `POST /api/v1/profile/proposals`
+- [x] 5.4 TDD start endpoint and hidden conversation (design decision 8): `POST /api/v1/profile/proposals`
   `{target, instruction?, base_version}`: refuses a read-only profile (409 before anything is persisted),
   a stale `base_version` (409 `profile_conflict`), unknown target (422 `invalid_target`); finds or creates the
   administrator's `cv-editor` conversation and starts the run through `RunService.start`; response

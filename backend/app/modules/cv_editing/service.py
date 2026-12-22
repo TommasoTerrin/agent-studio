@@ -155,6 +155,10 @@ class CvEditingService:
         self._writer = ProfileWriter(store, self._history, history_keep)
 
     @property
+    def store(self) -> ProfileStore:
+        return self._store
+
+    @property
     def history(self) -> History:
         return self._history
 
@@ -176,7 +180,8 @@ class CvEditingService:
         except ProfileError as exc:
             raise unreadable(_detail(exc, path)) from None
 
-    def _writable(self, snapshot: LoadedProfile) -> None:
+    def ensure_writable(self, snapshot: LoadedProfile) -> None:
+        """409 `profile_read_only` unless the active profile may be written."""
         if isinstance(profile_access(snapshot.profile, snapshot.path), ReadOnly):
             raise read_only()
 
@@ -214,7 +219,7 @@ class CvEditingService:
         """`POST /api/v1/cv/preview`: the CV of the draft and its changes; writes nothing."""
         require_editor(user, self._store.current)
         snapshot = self.refresh()
-        self._writable(snapshot)
+        self.ensure_writable(snapshot)
         prepared = self._prepare(snapshot, raw)
         assets = prepare_cv_assets(prepared.profile, snapshot.path.parent)
         html = render_cv(prepared.profile, assets, version=snapshot.version)
@@ -236,7 +241,7 @@ class CvEditingService:
     async def save(self, user: User, base_version: str, raw: dict[str, Any]) -> str:
         """`PUT /api/v1/profile`: validate the draft against `base_version`, then write it."""
         require_editor(user, self._store.current)
-        self._writable(self._store.current)
+        self.ensure_writable(self._store.current)
         snapshot = self.refresh()
         if snapshot.version != base_version:
             raise conflict(snapshot.version)
@@ -287,7 +292,7 @@ class CvEditingService:
     async def restore(self, user: User, base_version: str, snapshot_id: str) -> str:
         """`POST /api/v1/profile/restore`: save a snapshot as the new profile content."""
         require_editor(user, self._store.current)
-        self._writable(self._store.current)
+        self.ensure_writable(self._store.current)
         current = self.refresh()
         if current.version != base_version:
             raise conflict(current.version)

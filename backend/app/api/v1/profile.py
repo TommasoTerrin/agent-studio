@@ -1,18 +1,23 @@
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
-from app.api.deps import CurrentUser
+from app.agents.registry import AgentRegistry
+from app.api.deps import CurrentUser, SessionDep
 from app.api.document_headers import JSON_SECURITY_HEADERS
 from app.modules.cv_editing import (
     CvEditingService,
     EditorStateResponse,
     HistoryResponse,
+    ProposalRequest,
+    ProposalResponse,
+    ProposalService,
     RestoreRequest,
     RestoreResponse,
     SaveRequest,
     SaveResponse,
     SnapshotDetailResponse,
 )
+from app.modules.runs.executor import RunExecutor
 from app.profile.schema import Link
 from app.profile.store import ProfileStore
 
@@ -94,3 +99,22 @@ async def restore_profile(
     _no_store(response)
     version = await _service(request).restore(user, body.base_version, body.snapshot_id)
     return RestoreResponse(version=version)
+
+
+@router.post("/proposals", status_code=202, response_model=ProposalResponse)
+async def start_proposal(
+    request: Request,
+    response: Response,
+    body: ProposalRequest,
+    user: CurrentUser,
+    session: SessionDep,
+) -> ProposalResponse:
+    """Start one cv-editor rewrite run in the administrator's hidden conversation."""
+    _no_store(response)
+    registry: AgentRegistry = request.app.state.agent_registry
+    service = ProposalService(_service(request), session, registry)
+    started = await service.start(user, body.target, body.instruction, body.base_version)
+    await session.commit()
+    executor: RunExecutor = request.app.state.run_executor
+    executor.launch(started.run_id)
+    return ProposalResponse(run_id=started.run_id, conversation_id=started.conversation_id)

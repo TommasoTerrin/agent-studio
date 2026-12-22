@@ -50,6 +50,20 @@ class ConversationService:
         ).scalars()
         return list(rows), int(total)
 
+    async def get_or_create_for_agent(self, user_id: uuid.UUID, agent_id: str) -> Conversation:
+        """The user's one conversation for an agent (the hidden cv-editor conversation)."""
+        conversation = (
+            await self.session.execute(
+                select(Conversation)
+                .where(Conversation.user_id == user_id, Conversation.agent_id == agent_id)
+                .order_by(Conversation.created_at.asc(), Conversation.id.asc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if conversation is None:
+            conversation = await self.create(user_id, agent_id)
+        return conversation
+
     async def get_owned(
         self, user_id: uuid.UUID, conversation_id: uuid.UUID, *, lock: bool = False
     ) -> Conversation:

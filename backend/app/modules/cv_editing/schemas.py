@@ -1,10 +1,12 @@
-"""Response bodies of the profile editing endpoints."""
+"""Request and response bodies of the profile editing endpoints."""
 
+import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.agents.cv_editor.schemas import INSTRUCTION_MAX, Target
 from app.profile.editing.models import EditableProfile
 
 
@@ -95,3 +97,18 @@ class RestoreRequest(BaseModel):
 
 class RestoreResponse(BaseModel):
     version: str
+
+
+class ProposalRequest(BaseModel):
+    """`POST /api/v1/profile/proposals`: what to rewrite, an instruction, the base version."""
+
+    target: Target
+    instruction: str | None = Field(default=None, max_length=INSTRUCTION_MAX)
+    base_version: str
+
+
+class ProposalResponse(BaseModel):
+    """The started rewrite run and the hidden conversation it lives in."""
+
+    run_id: uuid.UUID
+    conversation_id: uuid.UUID
