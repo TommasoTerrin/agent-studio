@@ -165,7 +165,7 @@ Rules for every task:
   `test_non_admin_public_profile_403`, `test_admin_public_profile_is_read_only_with_reason`,
   `test_admin_private_copy_is_editable`, `test_outside_private_is_read_only`,
   `test_invalid_yaml_error_has_no_profile_text`. Verify: integration checks green.
-- [ ] 4.3 TDD preview and save endpoints (specs "Before/after preview", "Atomic, format-preserving save",
+- [x] 4.3 TDD preview and save endpoints (specs "Before/after preview", "Atomic, format-preserving save",
   "Versions and conflicts", "Live reload"): `POST /api/v1/cv/preview` → `{html, changes, new_ids, version}`
   with the CV security headers' counterpart (JSON body, no HTML sniffing), `PUT /api/v1/profile`
   `{base_version, draft}` → `{version}`; error codes 422 `profile_invalid` (list of `{loc, msg}`), 409

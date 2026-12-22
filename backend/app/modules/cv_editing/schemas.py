@@ -1,6 +1,7 @@
 """Response bodies of the profile editing endpoints."""
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -25,3 +26,41 @@ class EditorStateResponse(BaseModel):
     profile: EditableProfile
     limits: dict[str, int]
     history: list[SnapshotView]
+
+
+class PreviewRequest(BaseModel):
+    """`POST /api/v1/cv/preview`: the draft. Validated by the service (`profile_invalid`)."""
+
+    draft: dict[str, Any]
+
+
+class ChangeView(BaseModel):
+    """One changed field: the JSON path, the human label and the before/after text."""
+
+    path: str
+    label: str
+    before: str | None
+    after: str | None
+
+
+class NewIdView(BaseModel):
+    """An id the application would generate for a new item."""
+
+    path: str
+    id: str
+
+
+class PreviewResponse(BaseModel):
+    html: str
+    changes: list[ChangeView]
+    new_ids: list[NewIdView]
+    version: str
+
+
+class SaveRequest(BaseModel):
+    base_version: str
+    draft: dict[str, Any]
+
+
+class SaveResponse(BaseModel):
+    version: str

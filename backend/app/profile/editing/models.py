@@ -440,10 +440,29 @@ def _candidate_data(
     return data
 
 
+# Cross-field schema errors carry no location; the editor still needs a field path to mark.
+_ROOT_LOC_HINTS: tuple[tuple[str, tuple[str | int, ...]], ...] = (
+    ("identity.headline", ("identity", "headline")),
+    ("identity.contacts", ("identity", "contacts")),
+    ("headline_options", ("headline_options",)),
+    ("metadata", ("metadata",)),
+    ("experience ", ("experience",)),
+    ("detail id ", ("experience",)),
+    ("duplicate ids", ("experience",)),
+)
+
+
+def _root_loc(message: str) -> tuple[str | int, ...]:
+    for prefix, loc in _ROOT_LOC_HINTS:
+        if message.startswith(prefix):
+            return loc
+    return ()
+
+
 def problems_from(exc: ValidationError) -> list[Problem]:
     problems: list[Problem] = []
     for error in exc.errors():
-        loc = tuple(error["loc"])
         message = str(error["msg"]).removeprefix("Value error, ")
+        loc = tuple(error["loc"]) or _root_loc(message)
         problems.append(Problem(loc=loc, msg=message))
     return problems

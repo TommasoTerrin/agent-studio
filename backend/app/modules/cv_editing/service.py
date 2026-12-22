@@ -6,14 +6,34 @@ administrator gets the state, which says whether the file is editable and why no
 """
 
 from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+from ruamel.yaml.error import MarkedYAMLError
 
 from app.core.errors import AppError, NotFoundError
 from app.models.user import User
-from app.modules.cv_editing.schemas import EditorStateResponse, SnapshotView
-from app.profile.editing.access import Editable, profile_access
+from app.modules.cv_editing.schemas import (
+    ChangeView,
+    EditorStateResponse,
+    NewIdView,
+    PreviewResponse,
+    SnapshotView,
+)
+from app.profile.cv.assets import prepare_cv_assets
+from app.profile.cv.render import render_cv
+from app.profile.editing.access import Editable, ReadOnly, profile_access
 from app.profile.editing.history import History, Snapshot
-from app.profile.editing.models import EditableProfile
-from app.profile.editing.writer import ProfileWriter
+from app.profile.editing.models import (
+    EditableProfile,
+    EditError,
+    MergeError,
+    Prepared,
+    Problem,
+    prepare_edit,
+    problems_from,
+)
+from app.profile.editing.writer import ProfileConflict, ProfileWriteError, ProfileWriter
 from app.profile.loader import ProfileError
 from app.profile.schema import (
     MAX_DETAILS,
@@ -29,6 +49,7 @@ from app.profile.schema import (
     MAX_SUMMARY_WORDS,
 )
 from app.profile.store import LoadedProfile, ProfileStore, file_version
+from app.profile.yaml_io import load_yaml_text, yaml_error_position
 
 LIMITS: dict[str, int] = {
     "headline_options": MAX_HEADLINE_OPTIONS,
@@ -48,6 +69,27 @@ LIMITS: dict[str, int] = {
 def unreadable(detail: str) -> AppError:
     """The file on disk cannot be read as a profile; `detail` names positions, never text."""
     return AppError("profile_unreadable", 409, "Profile unreadable", detail)
+
+
+def invalid(problems: list[Problem]) -> AppError:
+    """422 `profile_invalid`: one entry per problem, field path and message only."""
+    return AppError(
+        "profile_invalid",
+        422,
+        "Profile draft invalid",
+        problems=[{"loc": list(problem.loc), "msg": problem.msg} for problem in problems],
+    )
+
+
+def conflict(current_version: str) -> AppError:
+    """409 `profile_conflict` carrying the version the file has now."""
+    return AppError(
+        "profile_conflict",
+        409,
+        "Profile changed",
+        "Reload the editor state and try again.",
+        version=current_version,
+    )
 
 
 def read_only() -> AppError:
@@ -107,6 +149,83 @@ class CvEditingService:
             return self._store.reload()
         except ProfileError as exc:
             raise unreadable(_detail(exc, path)) from None
+
+    def _writable(self, snapshot: LoadedProfile) -> None:
+        if isinstance(profile_access(snapshot.profile, snapshot.path), ReadOnly):
+            raise read_only()
+
+    def _tree(self, snapshot: LoadedProfile) -> object:
+        """The round-trip YAML tree of the file on disk, or 409 naming line and column."""
+        path = snapshot.path
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise unreadable("the profile file cannot be read") from exc
+        try:
+            return load_yaml_text(text)
+        except MarkedYAMLError as exc:
+            raise unreadable(yaml_error_position(exc)) from None
+
+    def _draft(self, raw: dict[str, Any]) -> EditableProfile:
+        try:
+            return EditableProfile.model_validate(raw)
+        except ValidationError as exc:
+            raise invalid(problems_from(exc)) from None
+
+    def _prepare(self, snapshot: LoadedProfile, raw: dict[str, Any]) -> Prepared:
+        tree = self._tree(snapshot)
+        draft = self._draft(raw)
+        try:
+            return prepare_edit(tree, snapshot.profile, draft)
+        except EditError as exc:
+            raise invalid(exc.problems) from None
+        except MergeError as exc:
+            raise AppError(
+                "profile_merge_failed", 500, "Internal error", "The edit could not be merged."
+            ) from exc
+
+    def preview(self, user: User, raw: dict[str, Any]) -> PreviewResponse:
+        """`POST /api/v1/cv/preview`: the CV of the draft and its changes; writes nothing."""
+        require_editor(user, self._store.current)
+        snapshot = self.refresh()
+        self._writable(snapshot)
+        prepared = self._prepare(snapshot, raw)
+        assets = prepare_cv_assets(prepared.profile, snapshot.path.parent)
+        html = render_cv(prepared.profile, assets, version=snapshot.version)
+        return PreviewResponse(
+            html=html,
+            changes=[
+                ChangeView(
+                    path=change.path,
+                    label=change.label,
+                    before=change.before,
+                    after=change.after,
+                )
+                for change in prepared.changes
+            ],
+            new_ids=[NewIdView(path=item.path, id=item.id) for item in prepared.new_ids],
+            version=snapshot.version,
+        )
+
+    async def save(self, user: User, base_version: str, raw: dict[str, Any]) -> str:
+        """`PUT /api/v1/profile`: validate the draft against `base_version`, then write it."""
+        require_editor(user, self._store.current)
+        self._writable(self._store.current)
+        snapshot = self.refresh()
+        if snapshot.version != base_version:
+            raise conflict(snapshot.version)
+        prepared = self._prepare(snapshot, raw)
+        try:
+            return await self._writer.save(prepared, base_version)
+        except ProfileConflict as exc:
+            raise conflict(exc.current_version) from None
+        except ProfileWriteError as exc:
+            raise AppError(
+                "profile_write_failed",
+                500,
+                "Internal error",
+                "The profile file could not be written.",
+            ) from exc
 
     def state(self, user: User) -> EditorStateResponse:
         """`GET /api/v1/profile/edit`: the draft, the access reason, the version and the history."""

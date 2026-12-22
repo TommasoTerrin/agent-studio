@@ -12,3 +12,9 @@ DOCUMENT_SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "private, no-store",
 }
+
+# JSON responses that carry rendered HTML or profile drafts: never sniffed, never cached.
+JSON_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "private, no-store",
+}

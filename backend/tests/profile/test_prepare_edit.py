@@ -199,6 +199,8 @@ def test_headline_must_be_an_option(profile: Profile) -> None:
         prepare_edit(_tree(profile), profile, EditableProfile.model_validate(payload))
     messages = [problem.msg for problem in exc.value.problems]
     assert any("identity.headline" in message for message in messages)
+    # A cross-field schema error still points at the field the editor must mark.
+    assert ("identity", "headline") in [problem.loc for problem in exc.value.problems]
 
 
 def test_headline_options_must_be_unique(profile: Profile) -> None:

@@ -4,7 +4,27 @@ The profile file stays the only source of truth; this module owns the per-app wr
 ``asyncio.Lock``) and the history folder, and never touches the database or credits.
 """
 
-from app.modules.cv_editing.schemas import EditorStateResponse, SnapshotView
+from app.modules.cv_editing.schemas import (
+    ChangeView,
+    EditorStateResponse,
+    NewIdView,
+    PreviewRequest,
+    PreviewResponse,
+    SaveRequest,
+    SaveResponse,
+    SnapshotView,
+)
 from app.modules.cv_editing.service import CvEditingService, require_editor
 
-__all__ = ["CvEditingService", "EditorStateResponse", "SnapshotView", "require_editor"]
+__all__ = [
+    "ChangeView",
+    "CvEditingService",
+    "EditorStateResponse",
+    "NewIdView",
+    "PreviewRequest",
+    "PreviewResponse",
+    "SaveRequest",
+    "SaveResponse",
+    "SnapshotView",
+    "require_editor",
+]

@@ -18,14 +18,17 @@ class ProblemResponse(JSONResponse):
 
 
 class AppError(Exception):
-    """Domain error mapped to a problem+json response."""
+    """Domain error mapped to a problem+json response; `extra` fields are added to the body."""
 
-    def __init__(self, code: str, status: int, title: str, detail: str | None = None) -> None:
+    def __init__(
+        self, code: str, status: int, title: str, detail: str | None = None, **extra: Any
+    ) -> None:
         super().__init__(title)
         self.code = code
         self.status = status
         self.title = title
         self.detail = detail
+        self.extra = extra
 
 
 class NotFoundError(AppError):
@@ -69,7 +72,7 @@ _HTTP_CODES = {
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> ProblemResponse:  # pyright: ignore[reportUnusedFunction]
-        return problem(exc.status, exc.code, exc.title, exc.detail)
+        return problem(exc.status, exc.code, exc.title, exc.detail, **exc.extra)
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> ProblemResponse:  # pyright: ignore[reportUnusedFunction]
