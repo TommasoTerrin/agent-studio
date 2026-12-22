@@ -124,7 +124,7 @@ Rules for every task:
   a deliberately broken merge function makes the save abort before writing — simulate with a monkeypatch).
   Also the `changes` list (`{path, label, before, after}`): `test_changes_list_has_one_entry_per_changed_field`.
   Verify: unit checks green.
-- [ ] 3.4 TDD writer, history and conflicts (design decision 6, spec "Atomic, format-preserving save with
+- [x] 3.4 TDD writer, history and conflicts (design decision 6, spec "Atomic, format-preserving save with
   history", "Versions and conflicts") in `writer.py` and `history.py`: `ProfileWriter.save(prepared, base_version)`
   under an `asyncio.Lock`; snapshot name `<UTC timestamp>-<replaced version>.yaml` under
   `history/<profile stem>/`; `PROFILE_HISTORY_KEEP` retention; temp file in the same directory +

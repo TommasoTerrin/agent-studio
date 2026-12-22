@@ -32,7 +32,8 @@ class LoadedProfile:
     path: Path
 
 
-def _build(path: Path) -> LoadedProfile:
+def build_snapshot(path: Path) -> LoadedProfile:
+    """Read `path` and build every derived artifact. Raises `ProfileError` naming the problem."""
     try:
         data = path.read_bytes()
     except FileNotFoundError:
@@ -60,7 +61,7 @@ class ProfileStore:
     def load(cls, path: str | Path) -> "ProfileStore":
         """Build the first snapshot from `path`. Raises `ProfileError` naming the problem."""
         file = Path(path)
-        return cls(file, _build(file))
+        return cls(file, build_snapshot(file))
 
     @classmethod
     def from_profile(
@@ -84,7 +85,7 @@ class ProfileStore:
 
     def reload(self) -> LoadedProfile:
         """Re-read the file and swap the snapshot. On any error the previous one stays in use."""
-        return self.register(_build(self._path))
+        return self.register(build_snapshot(self._path))
 
     def register(self, snapshot: LoadedProfile) -> LoadedProfile:
         """Swap in a snapshot built elsewhere (the writer, after a validated save)."""

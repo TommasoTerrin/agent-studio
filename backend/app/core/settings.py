@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     screening_max_postings: int = Field(default=6, ge=1, le=30)
     candidate_profile_path: str = "profiles/example.synthetic.yaml"
 
+    # Profile editing
+    profile_history_keep: int = Field(default=30, ge=5)
+
     # Evaluations
     eval_judge_model: str = "openai-compatible:openai/gpt-4o-mini"
 
