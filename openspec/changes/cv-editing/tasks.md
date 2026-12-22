@@ -100,7 +100,7 @@ Rules for every task:
 
 ## 3. Write-back, history and restore (all in `app/profile/editing/`, no DB)
 
-- [ ] 3.1 TDD access rules (design decision 3): `access.py` `profile_access(profile, path) -> Editable | ReadOnly(reason)`
+- [x] 3.1 TDD access rules (design decision 3): `access.py` `profile_access(profile, path) -> Editable | ReadOnly(reason)`
   with reasons `synthetic`, `public`, `unsupported_yaml`, `outside_private`, `not_writable`
   (`outside_private`: resolved path has an ancestor directory named `private` whose parent is named
   `profiles`; symlinks are followed). Tests (`tests/profile/test_access.py`): one per reason plus
