@@ -150,7 +150,7 @@ Rules for every task:
 
 ## 4. HTTP API and the CV version marker
 
-- [ ] 4.1 TDD version in the CV title (design decision 10, spec cv-document "Version marker"): `render_cv(..., version=None)`;
+- [x] 4.1 TDD version in the CV title (design decision 10, spec cv-document "Version marker"): `render_cv(..., version=None)`;
   template title `{{ identity.name }} – CV{% if version %} · {{ version }}{% endif %}` (autoescaped);
   `GET /cv` passes `store.current.version`; tailored CV artifacts (`definition.py::_render_cv`) pass the
   version of the snapshot the run uses; CLI `render-cv` passes the file's version. Tests in

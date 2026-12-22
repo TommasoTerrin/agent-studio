@@ -24,7 +24,7 @@ async def get_cv(request: Request, user: CurrentUser) -> Response:
     if not visible_to_all and user.role != "admin":
         raise NotFoundError()
     return Response(
-        render_cv(snapshot.profile, snapshot.cv_assets),
+        render_cv(snapshot.profile, snapshot.cv_assets, version=snapshot.version),
         media_type="text/html; charset=utf-8",
         headers=DOCUMENT_SECURITY_HEADERS,
     )

@@ -7,6 +7,7 @@ import pytest
 from app import cli
 from app.profile import load_profile
 from app.profile.cv import prepare_cv_assets, render_cv
+from app.profile.store import file_version
 from app.profile.yaml_io import load_yaml_text, to_plain
 
 SYNTHETIC = Path(__file__).resolve().parents[2] / "profiles" / "example.synthetic.yaml"
@@ -74,7 +75,8 @@ def test_render_cv_writes_same_html_as_render_cv_function(tmp_path: Path) -> Non
     out = tmp_path / "cv.html"
     assert cli.main(["render-cv", "--profile", str(SYNTHETIC), "--out", str(out)]) == 0
     profile = load_profile(SYNTHETIC)
-    expected = render_cv(profile, prepare_cv_assets(profile, SYNTHETIC.parent))
+    version = file_version(SYNTHETIC.read_bytes())
+    expected = render_cv(profile, prepare_cv_assets(profile, SYNTHETIC.parent), version=version)
     assert out.read_text(encoding="utf-8") == expected
 
 

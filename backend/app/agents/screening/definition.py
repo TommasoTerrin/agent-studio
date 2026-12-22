@@ -232,6 +232,7 @@ class JobScreeningAgent:
             snapshot.cv_assets,
             summary=render_input.summary,
             headline=render_input.headline,
+            version=snapshot.version,
         )
         generated_on = datetime.now(UTC).date()
         name = proposal.posting_name
