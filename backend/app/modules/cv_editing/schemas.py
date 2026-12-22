@@ -64,3 +64,34 @@ class SaveRequest(BaseModel):
 
 class SaveResponse(BaseModel):
     version: str
+
+
+class ProblemView(BaseModel):
+    """One problem: where and what, never the text of the profile."""
+
+    loc: list[str | int]
+    msg: str
+
+
+class HistoryResponse(BaseModel):
+    """`GET /api/v1/profile/history`: every snapshot, newest first."""
+
+    history: list[SnapshotView]
+
+
+class SnapshotDetailResponse(BaseModel):
+    """`GET /api/v1/profile/history/{id}`: the snapshot as a draft, or why it does not load."""
+
+    snapshot: SnapshotView
+    profile: EditableProfile | None
+    changes: list[ChangeView]
+    problems: list[ProblemView]
+
+
+class RestoreRequest(BaseModel):
+    base_version: str
+    snapshot_id: str
+
+
+class RestoreResponse(BaseModel):
+    version: str

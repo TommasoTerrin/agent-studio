@@ -6,8 +6,12 @@ from app.api.document_headers import JSON_SECURITY_HEADERS
 from app.modules.cv_editing import (
     CvEditingService,
     EditorStateResponse,
+    HistoryResponse,
+    RestoreRequest,
+    RestoreResponse,
     SaveRequest,
     SaveResponse,
+    SnapshotDetailResponse,
 )
 from app.profile.schema import Link
 from app.profile.store import ProfileStore
@@ -21,6 +25,16 @@ class PublicProfile(BaseModel):
     location: str
     links: list[Link]
     synthetic: bool
+
+
+def _service(request: Request) -> CvEditingService:
+    service: CvEditingService = request.app.state.cv_editing
+    return service
+
+
+def _no_store(response: Response) -> None:
+    for key, value in JSON_SECURITY_HEADERS.items():
+        response.headers[key] = value
 
 
 @router.get("/public")
@@ -41,8 +55,7 @@ async def public_profile(request: Request) -> PublicProfile:
 @router.get("/edit", response_model=EditorStateResponse)
 async def edit_state(request: Request, user: CurrentUser) -> EditorStateResponse:
     """Editor state: the profile draft, access reason, version and snapshot history."""
-    service: CvEditingService = request.app.state.cv_editing
-    return service.state(user)
+    return _service(request).state(user)
 
 
 @router.put("", response_model=SaveResponse)
@@ -50,8 +63,34 @@ async def save_profile(
     request: Request, response: Response, body: SaveRequest, user: CurrentUser
 ) -> SaveResponse:
     """Save a draft over the profile file, if it is still `base_version`."""
-    for key, value in JSON_SECURITY_HEADERS.items():
-        response.headers[key] = value
-    service: CvEditingService = request.app.state.cv_editing
-    version = await service.save(user, body.base_version, body.draft)
+    _no_store(response)
+    version = await _service(request).save(user, body.base_version, body.draft)
     return SaveResponse(version=version)
+
+
+@router.get("/history", response_model=HistoryResponse)
+async def profile_history(
+    request: Request, response: Response, user: CurrentUser
+) -> HistoryResponse:
+    """Every stored snapshot of the profile file, newest first."""
+    _no_store(response)
+    return HistoryResponse(history=_service(request).history_list(user))
+
+
+@router.get("/history/{snapshot_id}", response_model=SnapshotDetailResponse)
+async def profile_snapshot(
+    snapshot_id: str, request: Request, response: Response, user: CurrentUser
+) -> SnapshotDetailResponse:
+    """One snapshot as a draft, with its before/after against the current profile."""
+    _no_store(response)
+    return _service(request).snapshot(user, snapshot_id)
+
+
+@router.post("/restore", response_model=RestoreResponse)
+async def restore_profile(
+    request: Request, response: Response, body: RestoreRequest, user: CurrentUser
+) -> RestoreResponse:
+    """Save a snapshot as a new version of the profile file."""
+    _no_store(response)
+    version = await _service(request).restore(user, body.base_version, body.snapshot_id)
+    return RestoreResponse(version=version)

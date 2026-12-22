@@ -7,11 +7,16 @@ The profile file stays the only source of truth; this module owns the per-app wr
 from app.modules.cv_editing.schemas import (
     ChangeView,
     EditorStateResponse,
+    HistoryResponse,
     NewIdView,
     PreviewRequest,
     PreviewResponse,
+    ProblemView,
+    RestoreRequest,
+    RestoreResponse,
     SaveRequest,
     SaveResponse,
+    SnapshotDetailResponse,
     SnapshotView,
 )
 from app.modules.cv_editing.service import CvEditingService, require_editor
@@ -20,11 +25,16 @@ __all__ = [
     "ChangeView",
     "CvEditingService",
     "EditorStateResponse",
+    "HistoryResponse",
     "NewIdView",
     "PreviewRequest",
     "PreviewResponse",
+    "ProblemView",
+    "RestoreRequest",
+    "RestoreResponse",
     "SaveRequest",
     "SaveResponse",
+    "SnapshotDetailResponse",
     "SnapshotView",
     "require_editor",
 ]

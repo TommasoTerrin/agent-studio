@@ -18,6 +18,8 @@ from app.modules.cv_editing.schemas import (
     EditorStateResponse,
     NewIdView,
     PreviewResponse,
+    ProblemView,
+    SnapshotDetailResponse,
     SnapshotView,
 )
 from app.profile.cv.assets import prepare_cv_assets
@@ -33,6 +35,12 @@ from app.profile.editing.models import (
     prepare_edit,
     problems_from,
 )
+from app.profile.editing.restore import (
+    SnapshotInvalid,
+    SnapshotNotFound,
+    read_snapshot,
+)
+from app.profile.editing.restore import restore as restore_snapshot
 from app.profile.editing.writer import ProfileConflict, ProfileWriteError, ProfileWriter
 from app.profile.loader import ProfileError
 from app.profile.schema import (
@@ -77,6 +85,24 @@ def invalid(problems: list[Problem]) -> AppError:
         "profile_invalid",
         422,
         "Profile draft invalid",
+        problems=[{"loc": list(problem.loc), "msg": problem.msg} for problem in problems],
+    )
+
+
+def snapshot_not_found() -> AppError:
+    """404 `snapshot_not_found`: no snapshot with that id in the history."""
+    return AppError(
+        "snapshot_not_found", 404, "Snapshot not found", "No snapshot has that id in this history."
+    )
+
+
+def invalid_snapshot(problems: list[Problem]) -> AppError:
+    """422 `snapshot_invalid`: the snapshot does not validate under the current schema."""
+    return AppError(
+        "snapshot_invalid",
+        422,
+        "Snapshot invalid",
+        "The snapshot does not match the current schema.",
         problems=[{"loc": list(problem.loc), "msg": problem.msg} for problem in problems],
     )
 
@@ -217,6 +243,62 @@ class CvEditingService:
         prepared = self._prepare(snapshot, raw)
         try:
             return await self._writer.save(prepared, base_version)
+        except ProfileConflict as exc:
+            raise conflict(exc.current_version) from None
+        except ProfileWriteError as exc:
+            raise AppError(
+                "profile_write_failed",
+                500,
+                "Internal error",
+                "The profile file could not be written.",
+            ) from exc
+
+    def history_list(self, user: User) -> list[SnapshotView]:
+        """`GET /api/v1/profile/history`: snapshots newest first, the current one flagged."""
+        require_editor(user, self._store.current)
+        self.refresh()
+        return [_snapshot_view(item) for item in self._history.list()]
+
+    def snapshot(self, user: User, snapshot_id: str) -> SnapshotDetailResponse:
+        """`GET /api/v1/profile/history/{id}`: a snapshot as a draft with its changes."""
+        require_editor(user, self._store.current)
+        current = self.refresh()
+        try:
+            read = read_snapshot(self._history, current.profile, snapshot_id)
+        except SnapshotNotFound:
+            raise snapshot_not_found() from None
+        return SnapshotDetailResponse(
+            snapshot=_snapshot_view(read.snapshot),
+            profile=None if read.profile is None else EditableProfile.from_profile(read.profile),
+            changes=[
+                ChangeView(
+                    path=change.path,
+                    label=change.label,
+                    before=change.before,
+                    after=change.after,
+                )
+                for change in read.changes
+            ],
+            problems=[
+                ProblemView(loc=list(problem.loc), msg=problem.msg) for problem in read.problems
+            ],
+        )
+
+    async def restore(self, user: User, base_version: str, snapshot_id: str) -> str:
+        """`POST /api/v1/profile/restore`: save a snapshot as the new profile content."""
+        require_editor(user, self._store.current)
+        self._writable(self._store.current)
+        current = self.refresh()
+        if current.version != base_version:
+            raise conflict(current.version)
+        try:
+            return await restore_snapshot(
+                self._store, self._history, self._writer, snapshot_id, base_version
+            )
+        except SnapshotNotFound:
+            raise snapshot_not_found() from None
+        except SnapshotInvalid as exc:
+            raise invalid_snapshot(exc.problems) from None
         except ProfileConflict as exc:
             raise conflict(exc.current_version) from None
         except ProfileWriteError as exc:

@@ -177,7 +177,7 @@ Rules for every task:
   `test_run_in_flight_keeps_its_snapshot` (start a screening with the `test` model and a gate, save,
   release, check the report labels), `test_tailor_after_edit_deleting_cited_experience_succeeds`,
   `test_create_cv_rejects_removed_headline_option`. Verify: integration checks green.
-- [ ] 4.4 TDD history endpoints (spec "History and restore"): `GET /api/v1/profile/history`,
+- [x] 4.4 TDD history endpoints (spec "History and restore"): `GET /api/v1/profile/history`,
   `GET /api/v1/profile/history/{id}` (snapshot as `EditableProfile` plus `changes` against current),
   `POST /api/v1/profile/restore {base_version, snapshot_id}`; 404 `snapshot_not_found`, 422
   `snapshot_invalid`, 409 conflict. Integration tests: `test_history_lists_snapshots_newest_first`,
