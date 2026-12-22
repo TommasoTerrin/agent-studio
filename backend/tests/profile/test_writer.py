@@ -65,7 +65,7 @@ async def test_save_writes_snapshot_then_new_file(profile_path: Path) -> None:
     assert version != base_version
     assert version == store.current.version == file_version(_bytes(profile_path))
     assert store.current.profile.summary == "The rewritten summary of the candidate."
-    snapshots = history.snapshots()
+    snapshots = history.list()
     assert len(snapshots) == 1
     assert snapshots[0].path.read_bytes() == original
     assert snapshots[0].version == base_version
@@ -84,7 +84,7 @@ async def test_stale_version_conflicts_and_writes_nothing(profile_path: Path) ->
 
     assert raised.value.current_version == store.current.version
     assert _bytes(profile_path) == original
-    assert history.snapshots() == []
+    assert history.list() == []
     assert store.current.version == file_version(original)
 
 
@@ -102,7 +102,7 @@ async def test_hand_edit_between_load_and_save_conflicts(profile_path: Path) -> 
 
     assert raised.value.current_version == file_version(hand_edited)
     assert _bytes(profile_path) == hand_edited
-    assert history.snapshots() == []
+    assert history.list() == []
 
 
 async def test_failed_replace_leaves_original_and_no_temp_file(
@@ -126,7 +126,7 @@ async def test_failed_replace_leaves_original_and_no_temp_file(
     assert _bytes(profile_path) == original
     leftovers = [path.name for path in profile_path.parent.iterdir() if path.name.startswith(".")]
     assert leftovers == []
-    assert history.snapshots() == []
+    assert history.list() == []
     assert store.current.version == file_version(original)
 
 
@@ -138,7 +138,7 @@ async def test_retention_keeps_newest_n(profile_path: Path) -> None:
     for _ in range(7):
         version = await writer.save(prepared, version)
 
-    snapshots = history.snapshots()
+    snapshots = history.list()
     assert len(snapshots) == 5
     assert len(list(history.folder.glob("*.yaml"))) == 5
     assert snapshots == sorted(snapshots, key=lambda item: item.id, reverse=True)
@@ -184,7 +184,7 @@ async def test_unchanged_save_is_byte_identical(profile_path: Path) -> None:
     await writer.save(prepared, base_version)
 
     assert _bytes(profile_path) == original
-    assert len(history.snapshots()) == 1
+    assert len(history.list()) == 1
 
 
 async def test_concurrent_saves_one_wins(profile_path: Path) -> None:
@@ -206,7 +206,7 @@ async def test_concurrent_saves_one_wins(profile_path: Path) -> None:
     assert len(winners) == 1
     assert len(conflicts) == 1
     assert file_version(_bytes(profile_path)) == winners[0]
-    assert len(history.snapshots()) == 1
+    assert len(history.list()) == 1
 
 
 async def test_save_reloads_the_store(profile_path: Path) -> None:
@@ -249,7 +249,7 @@ def test_history_read_refuses_unknown_and_foreign_ids(profile_path: Path) -> Non
     snapshot = history.snapshot(b"data: 1\n", "abcdef012345")
 
     assert history.read(snapshot.id) == b"data: 1\n"
-    assert [item.id for item in history.snapshots()] == [snapshot.id]
+    assert [item.id for item in history.list()] == [snapshot.id]
     for bad in ("nope", "../candidate.private", str(snapshot.path), "0" * 22 + "-" + "a" * 12):
         with pytest.raises(UnknownSnapshot):
             history.read(bad)

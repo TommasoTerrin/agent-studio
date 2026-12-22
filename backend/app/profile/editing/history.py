@@ -6,9 +6,12 @@ snapshot is the greatest name and pruning is a plain sort.
 """
 
 import re
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
+
+from app.profile.store import file_version
 
 _STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
 _NAME = re.compile(r"^(\d{8}T\d{12,}Z)-([0-9a-f]{12})$")
@@ -20,18 +23,20 @@ class UnknownSnapshot(Exception):
 
 @dataclass(frozen=True)
 class Snapshot:
-    """One stored copy of the profile file."""
+    """One stored copy of the profile file; `current` marks the one matching the file on disk."""
 
     id: str
     timestamp: datetime
     version: str
     path: Path
+    current: bool = False
 
 
 class History:
     """The snapshot folder of one profile file."""
 
     def __init__(self, profile_path: Path) -> None:
+        self._profile_path = profile_path
         self._folder = profile_path.parent / "history" / profile_path.stem
 
     @property
@@ -48,19 +53,23 @@ class History:
         path.write_bytes(data)
         return Snapshot(id=name, timestamp=moment.astimezone(UTC), version=version, path=path)
 
-    def snapshots(self) -> list[Snapshot]:
+    def list(self) -> Sequence[Snapshot]:
         """Every snapshot, newest first. Files that are not snapshots are ignored."""
+        try:
+            live = file_version(self._profile_path.read_bytes())
+        except OSError:
+            live = ""
         snapshots: list[Snapshot] = []
         for path in self._folder.glob("*.yaml"):
             snapshot = self._parse(path)
             if snapshot is not None:
-                snapshots.append(snapshot)
+                snapshots.append(replace(snapshot, current=snapshot.version == live))
         snapshots.sort(key=lambda item: item.id, reverse=True)
         return snapshots
 
-    def prune(self, keep: int) -> list[Snapshot]:
+    def prune(self, keep: int) -> Sequence[Snapshot]:
         """Delete all but the newest `keep` snapshots; returns the removed ones."""
-        snapshots = self.snapshots()
+        snapshots = self.list()
         removed = snapshots[keep:]
         for snapshot in removed:
             snapshot.path.unlink(missing_ok=True)

@@ -79,13 +79,17 @@ class Change:
     after: str | None
 
 
+def set_retired_ids(tree: object, retired: list[str]) -> None:
+    """Write `metadata.retired_ids`, leaving the key absent when there is nothing to record."""
+    metadata = _mapping_child(_map(tree), "metadata")
+    if retired or "retired_ids" in metadata:
+        _set_strings(_sequence_child(metadata, "retired_ids"), retired)
+
+
 def merge_tree(tree: object, candidate: Profile) -> object:
     """Merge `candidate` into the round-trip `tree` in place and return it."""
     root = _map(tree)
-    metadata = _mapping_child(root, "metadata")
-    retired = list(candidate.metadata.retired_ids)
-    if retired or "retired_ids" in metadata:
-        _set_strings(_sequence_child(metadata, "retired_ids"), retired)
+    set_retired_ids(root, list(candidate.metadata.retired_ids))
     _set_scalar(root, "summary", candidate.summary)
     identity = _mapping_child(root, "identity")
     _set_scalar(identity, "headline", candidate.identity.headline)

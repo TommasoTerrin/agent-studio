@@ -138,7 +138,7 @@ Rules for every task:
   (two coroutines with the same base version: exactly one succeeds), `test_save_reloads_the_store`,
   `test_saved_file_loads_with_the_normal_loader`, `test_history_folder_is_gitignored`
   (`git check-ignore` on a path under `profiles/private/history/`). Verify: unit checks green.
-- [ ] 3.5 TDD history listing and restore (design decision 6, spec "History and restore"): `history.list()`
+- [x] 3.5 TDD history listing and restore (design decision 6, spec "History and restore"): `history.list()`
   (timestamp, version, current flag), `history.read(id)` (plain profile + validation status),
   `restore(snapshot_id, base_version)` = load snapshot through the normal loader, validate, union the
   current `retired_ids`, save as a new version. Tests (`tests/profile/test_restore.py`):

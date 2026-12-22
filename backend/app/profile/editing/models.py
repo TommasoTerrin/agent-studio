@@ -3,7 +3,8 @@
 `EditableProfile` is the draft the editor sends: only the fields an administrator may change, with
 the limits of `Profile`. `prepare_edit(tree, current, draft)` assigns ids to new items, retires the
 ids of deleted ones, builds and validates the candidate `Profile`, merges it into the round-trip
-YAML tree and lists the changed fields — the one function used by preview, save and restore.
+YAML tree and lists the changed fields — the one function used by preview and save (restore builds
+its `Prepared` in `restore.py`, keeping every field of the snapshot).
 """
 
 from dataclasses import dataclass
@@ -350,7 +351,7 @@ def prepare_edit(tree: object, current: Profile, draft: EditableProfile) -> Prep
     try:
         profile = Profile.model_validate(data)
     except ValidationError as exc:
-        raise EditError(_problems_from(exc)) from exc
+        raise EditError(problems_from(exc)) from exc
     merged = merge_tree(tree, profile)
     _verify_merge(merged, profile)
     return Prepared(
@@ -439,7 +440,7 @@ def _candidate_data(
     return data
 
 
-def _problems_from(exc: ValidationError) -> list[Problem]:
+def problems_from(exc: ValidationError) -> list[Problem]:
     problems: list[Problem] = []
     for error in exc.errors():
         loc = tuple(error["loc"])
