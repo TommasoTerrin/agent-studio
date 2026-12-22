@@ -29,7 +29,7 @@ Rules for every task:
 
 ## 1. YAML library and the decision record
 
-- [ ] 1.1 ADR `docs/adr/0009-profile-editing-and-versioning.md` "Profile editing and versioning"
+- [x] 1.1 ADR `docs/adr/0009-profile-editing-and-versioning.md` "Profile editing and versioning"
   (Status Accepted, Date today, Context / Decision / Alternatives / Consequences). Cover: the YAML file
   is the single source of truth and the CV/screening/tailoring always render or read the saved file,
   nothing is parsed back from HTML or PDF; write-back with `ruamel.yaml` round trip (comments, order,

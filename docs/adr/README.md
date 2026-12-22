@@ -10,3 +10,4 @@ Agents read this index and open only the ADRs relevant to the task whose status 
 - [0006 — Personal job-application kit](0006-personal-application-kit.md) — Accepted (amended by 0007)
 - [0007 — Local-only kit, public profile by default, self-service credits, job screening](0007-local-kit-public-profile-screening.md) — Accepted
 - [0008 — One OpenAI-compatible provider chosen from configuration](0008-model-providers.md) — Accepted (supersedes 0002)
+- [0009 — Profile editing and versioning](0009-profile-editing-and-versioning.md) — Accepted (amends 0007 for the "profile is not editable" consequence)
