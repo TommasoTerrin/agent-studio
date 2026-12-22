@@ -148,6 +148,7 @@ async def test_admin_private_copy_is_editable(db_settings: Settings, tmp_path: P
         assert body["limits"]["experience"] == 12
         assert body["limits"]["projects"] == 16
         assert body["limits"]["details"] == 10
+        assert body["proposal_cost"] == app.state.settings.credits_cv_edit_cost
         assert body["history"] == []
         assert response.headers["content-type"].startswith("application/json")
 

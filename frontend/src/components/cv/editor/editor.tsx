@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { previewDraft, saveDraft } from "./api";
 import { PreviewPanel, type PreviewState } from "./preview";
+import { RewriteProvider, type RewriteContextValue } from "./proposals";
 import {
   EducationSection,
   ExperienceSection,
@@ -17,6 +18,7 @@ import {
 } from "./sections";
 import {
   assignedIds,
+  draftHasTarget,
   draftSignature,
   errorLookup,
   type Draft,
@@ -24,8 +26,13 @@ import {
   type Preview,
   type Problems,
 } from "./types";
+import { useProposals } from "./use-proposals";
 
-type Banner = { kind: "error" | "conflict" | "status"; text: string; details?: string[] };
+type Banner = {
+  kind: "error" | "conflict" | "status";
+  text: string;
+  details?: string[];
+};
 
 /**
  * The CV editor: the profile draft in eight sections, a preview of the rendered CV against the
@@ -35,14 +42,59 @@ type Banner = { kind: "error" | "conflict" | "status"; text: string; details?: s
 export function CvEditor({ initial }: { initial: EditorState }) {
   const [draft, setDraft] = useState<Draft>(initial.profile);
   const [version, setVersion] = useState(initial.version);
-  const [savedSignature, setSavedSignature] = useState(() => draftSignature(initial.profile));
+  const [savedSignature, setSavedSignature] = useState(() =>
+    draftSignature(initial.profile),
+  );
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [previewedSignature, setPreviewedSignature] = useState<string | null>(null);
+  const [previewedSignature, setPreviewedSignature] = useState<string | null>(
+    null,
+  );
   const [problems, setProblems] = useState<Problems>({});
   const [banner, setBanner] = useState<Banner | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
+
+  const notice = useCallback(
+    (text: string) => setBanner({ kind: "status", text }),
+    [],
+  );
+  const conflictNotice = useCallback((now: string | null) => {
+    setConflict(true);
+    setBanner({
+      kind: "conflict",
+      text: `The profile changed on disk${now ? ` (now ${now})` : ""}. Reload to get the latest version.`,
+    });
+  }, []);
+  const proposals = useProposals({
+    draft,
+    setDraft,
+    version,
+    onNotice: notice,
+    onConflict: conflictNotice,
+  });
+  const rewrite = useMemo<RewriteContextValue>(
+    () => ({
+      entries: proposals.entries,
+      cost: initial.proposal_cost,
+      version,
+      running: proposals.running,
+      hasTarget: (target) => draftHasTarget(draft, target),
+      start: proposals.start,
+      accept: proposals.accept,
+      reject: proposals.reject,
+    }),
+    [
+      proposals.entries,
+      proposals.running,
+      proposals.start,
+      proposals.accept,
+      proposals.reject,
+      initial.proposal_cost,
+      version,
+      draft,
+    ],
+  );
 
   const signature = draftSignature(draft);
   const dirty = signature !== savedSignature;
@@ -58,7 +110,8 @@ export function CvEditor({ initial }: { initial: EditorState }) {
 
   // Bring a fresh preview into view (the button lives in the side rail, the panel at the top).
   useEffect(() => {
-    if (preview) anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (preview)
+      anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [preview]);
 
   async function runPreview() {
@@ -76,7 +129,11 @@ export function CvEditor({ initial }: { initial: EditorState }) {
         setConflict(true);
         setBanner({ kind: "conflict", text: result.message });
       } else {
-        setBanner({ kind: "error", text: result.message, details: result.general });
+        setBanner({
+          kind: "error",
+          text: result.message,
+          details: result.general,
+        });
       }
       return;
     }
@@ -100,7 +157,11 @@ export function CvEditor({ initial }: { initial: EditorState }) {
         setBanner({ kind: "conflict", text: result.message });
         return;
       }
-      setBanner({ kind: "error", text: result.message, details: result.general });
+      setBanner({
+        kind: "error",
+        text: result.message,
+        details: result.general,
+      });
       return;
     }
     setVersion(result.data.version);
@@ -127,8 +188,9 @@ export function CvEditor({ initial }: { initial: EditorState }) {
         <div>
           <h1 className="font-heading text-3xl tracking-tight">CV</h1>
           <p className="mt-2 max-w-prose text-muted-foreground">
-            Edit the candidate profile that renders the CV. Edits stay a draft until you preview
-            and save them; each save keeps the replaced file in the history folder.
+            Edit the candidate profile that renders the CV. Edits stay a draft
+            until you preview and save them; each save keeps the replaced file
+            in the history folder.
           </p>
         </div>
         <p className="flex items-baseline gap-2 text-sm text-muted-foreground">
@@ -177,16 +239,18 @@ export function CvEditor({ initial }: { initial: EditorState }) {
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="order-2 flex min-w-0 flex-col gap-10 lg:order-1">
-          <HeadlineSection {...sectionProps} />
-          <SummarySection {...sectionProps} />
-          <ExperienceSection {...sectionProps} />
-          <ProjectsSection {...sectionProps} />
-          <SkillsSection {...sectionProps} />
-          <EducationSection {...sectionProps} />
-          <LanguagesSection {...sectionProps} />
-          <PracticesSection {...sectionProps} />
-        </div>
+        <RewriteProvider value={rewrite}>
+          <div className="order-2 flex min-w-0 flex-col gap-10 lg:order-1">
+            <HeadlineSection {...sectionProps} />
+            <SummarySection {...sectionProps} />
+            <ExperienceSection {...sectionProps} />
+            <ProjectsSection {...sectionProps} />
+            <SkillsSection {...sectionProps} />
+            <EducationSection {...sectionProps} />
+            <LanguagesSection {...sectionProps} />
+            <PracticesSection {...sectionProps} />
+          </div>
+        </RewriteProvider>
         <aside
           aria-label="Save and preview"
           className="order-1 flex h-fit flex-col gap-3 rounded-md border border-border bg-surface p-4 lg:order-2 lg:sticky lg:top-6"
@@ -198,14 +262,23 @@ export function CvEditor({ initial }: { initial: EditorState }) {
             disabled={busy !== null || conflict}
             onClick={runPreview}
           >
-            {busy === "preview" ? "Previewing…" : preview ? "Preview again" : "Preview changes"}
+            {busy === "preview"
+              ? "Previewing…"
+              : preview
+                ? "Preview again"
+                : "Preview changes"}
           </Button>
-          <Button type="button" className="h-10 w-full" disabled={!canSave} onClick={runSave}>
+          <Button
+            type="button"
+            className="h-10 w-full"
+            disabled={!canSave}
+            onClick={runSave}
+          >
             {busy === "save" ? "Saving…" : "Save"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            Save stays disabled until the draft has been previewed as it is now. A preview writes
-            nothing and costs no credits.
+            Save stays disabled until the draft has been previewed as it is now.
+            A preview writes nothing and costs no credits.
           </p>
           <dl className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
             <div className="flex justify-between gap-2">
@@ -214,7 +287,9 @@ export function CvEditor({ initial }: { initial: EditorState }) {
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">Preview</dt>
-              <dd>{upToDate ? "Up to date" : preview ? "Out of date" : "None yet"}</dd>
+              <dd>
+                {upToDate ? "Up to date" : preview ? "Out of date" : "None yet"}
+              </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">Version</dt>

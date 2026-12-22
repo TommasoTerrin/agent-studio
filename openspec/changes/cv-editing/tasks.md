@@ -251,7 +251,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   "Use your own CV". Verify: `npm run lint && npm run typecheck && npm run build`; manual check against
   `docker compose up --build` with `AGENT_MODEL=test` and a **copy** of the synthetic profile placed in
   `backend/profiles/private/` flipped to non-synthetic (delete the copy afterwards).
-- [ ] 6.2 Proposal card: "Rewrite with AI" on summary, experience and project items with an optional
+- [x] 6.2 Proposal card: "Rewrite with AI" on summary, experience and project items with an optional
   instruction; polls `GET /api/v1/runs/{id}` every second until it ends; card with current text, word-diff
   of the proposal, why table (sentence → evidence id and label, dropped ids noted), cost, **Accept**,
   **Edit then accept**, **Reject**; outdated state disables Accept; failures show the server message and

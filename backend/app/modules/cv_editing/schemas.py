@@ -28,6 +28,7 @@ class EditorStateResponse(BaseModel):
     profile: EditableProfile
     limits: dict[str, int]
     history: list[SnapshotView]
+    proposal_cost: int
 
 
 class PreviewRequest(BaseModel):

@@ -59,7 +59,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # store holds the snapshot (profile, evidence index, photo and badges) that every reader uses.
     app.state.profile_store = ProfileStore.load(settings.candidate_profile_path)
     # One writer (and lock) per app: edits, saves, restores and proposals all go through it.
-    app.state.cv_editing = CvEditingService(app.state.profile_store, settings.profile_history_keep)
+    app.state.cv_editing = CvEditingService(
+        app.state.profile_store, settings.profile_history_keep, settings.credits_cv_edit_cost
+    )
     app.state.agent_registry = AgentRegistry()
     app.state.agent_registry.register(JobScreeningAgent(settings, app.state.profile_store))
     app.state.agent_registry.register(CvEditorAgent(settings, app.state.profile_store))

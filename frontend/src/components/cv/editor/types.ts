@@ -72,7 +72,41 @@ export type EditorState = {
   profile: Draft;
   limits: Limits;
   history: Snapshot[];
+  /** Credits one rewrite proposal costs (`CREDITS_CV_EDIT_COST`). */
+  proposal_cost: number;
 };
+
+/** The item a rewrite proposal targets; matches `app/agents/cv_editor/schemas.py`. */
+export type RewriteTarget =
+  | { type: "summary" }
+  | { type: "experience"; id: string }
+  | { type: "project"; id: string };
+
+export type Evidence = { id: string; kind: string; label: string };
+
+export type WhyRow = { sentence: string; evidence: Evidence[]; dropped_ids: string[] };
+
+/** The `data-rewrite-proposal` part of a succeeded cv-editor run. */
+export type RewriteProposal = {
+  run_id: string;
+  target: RewriteTarget;
+  base_version: string;
+  before: string;
+  text: string;
+  why: WhyRow[];
+  words: number;
+  chars: number;
+};
+
+export const targetKey = (target: RewriteTarget): string =>
+  target.type === "summary" ? "summary" : `${target.type}:${target.id}`;
+
+/** Whether the draft still has the item a target names (the summary always exists). */
+export function draftHasTarget(draft: Draft, target: RewriteTarget): boolean {
+  if (target.type === "summary") return true;
+  if (target.type === "experience") return draft.experience.some((item) => item.id === target.id);
+  return draft.projects.some((item) => item.id === target.id);
+}
 
 export type Change = { path: string; label: string; before: string | null; after: string | null };
 export type NewId = { path: string; id: string };

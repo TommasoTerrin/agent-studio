@@ -149,10 +149,11 @@ def _snapshot_view(snapshot: Snapshot) -> SnapshotView:
 class CvEditingService:
     """Per-app editor: the store to refresh, the history folder and the one writer lock."""
 
-    def __init__(self, store: ProfileStore, history_keep: int) -> None:
+    def __init__(self, store: ProfileStore, history_keep: int, proposal_cost: int = 1) -> None:
         self._store = store
         self._history = History(store.current.path)
         self._writer = ProfileWriter(store, self._history, history_keep)
+        self._proposal_cost = proposal_cost
 
     @property
     def store(self) -> ProfileStore:
@@ -327,6 +328,7 @@ class CvEditingService:
             profile=EditableProfile.from_profile(snapshot.profile),
             limits=dict(LIMITS),
             history=[_snapshot_view(item) for item in self._history.list()],
+            proposal_cost=self._proposal_cost,
         )
 
 

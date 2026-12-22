@@ -3,6 +3,7 @@
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { RewritePanel } from "./proposals";
 import {
   CharCounter,
   DetailsEditor,
@@ -187,6 +188,10 @@ export function SummarySection({ profile, onChange, limits, errorAt, disabled }:
         }
         onChange={(summary) => onChange({ ...profile, summary })}
       />
+      <RewritePanel
+        target={{ type: "summary" }}
+        limit={{ chars: limits.summary_chars, words: limits.summary_words }}
+      />
     </Section>
   );
 }
@@ -294,6 +299,12 @@ export function ExperienceSection({ profile, onChange, limits, errorAt, assigned
               max={limits.details}
               disabled={disabled}
             />
+            {item.id ? (
+              <RewritePanel
+                target={{ type: "experience", id: item.id }}
+                limit={{ chars: FIELD_LIMITS.description }}
+              />
+            ) : null}
           </ItemFrame>
         );
       })}
@@ -388,6 +399,12 @@ export function ProjectsSection({ profile, onChange, limits, errorAt, assigned, 
               max={limits.details}
               disabled={disabled}
             />
+            {item.id ? (
+              <RewritePanel
+                target={{ type: "project", id: item.id }}
+                limit={{ chars: FIELD_LIMITS.description }}
+              />
+            ) : null}
           </ItemFrame>
         );
       })}

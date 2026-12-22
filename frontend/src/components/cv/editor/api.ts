@@ -6,6 +6,7 @@ import {
   type Draft,
   type Preview,
   type Problems,
+  type RewriteTarget,
   type ServerProblem,
 } from "./types";
 
@@ -46,6 +47,9 @@ const COPY: Record<string, string> = {
   not_authenticated: "Your session has expired. Sign in again to continue.",
   csrf_failed: "This request was blocked. Reload the page and try again.",
   validation_error: "The request could not be accepted. Reload the page and try again.",
+  insufficient_credits: "You don't have enough credits for a rewrite. Top up on the Account page, then try again.",
+  run_in_progress: "Another run is still in progress. Wait for it to finish, then try again. Nothing was charged.",
+  invalid_target: "That item is no longer in the saved profile. Reload the editor.",
 };
 
 /** Strip the FastAPI envelope (`body`, `draft`) so paths match the draft's field paths. */
@@ -129,3 +133,55 @@ export const saveDraft = (baseVersion: string, draft: Draft) =>
     method: "PUT",
     body: JSON.stringify({ base_version: baseVersion, draft }),
   });
+
+/** `POST /api/v1/profile/proposals`: start one rewrite run of the `cv-editor` agent (202). */
+export const startProposal = (target: RewriteTarget, instruction: string | null, baseVersion: string) =>
+  request<{ run_id: string; conversation_id: string }>("/api/v1/profile/proposals", {
+    method: "POST",
+    body: JSON.stringify({ target, instruction, base_version: baseVersion }),
+  });
+
+export type RunStatus = "running" | "rendering" | "succeeded" | "failed";
+
+export type RunInfo = { status: RunStatus; error_code: string | null };
+
+/** `GET /api/v1/runs/{id}`: the run's status; null when the request failed (poll again). */
+export async function fetchRun(runId: string): Promise<RunInfo | null> {
+  try {
+    const response = await fetch(`/api/v1/runs/${runId}`, {
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return response.status === 404 ? { status: "failed", error_code: "not_found" } : null;
+    const body = (await response.json()) as { status?: RunStatus; error_code?: string | null };
+    if (!body.status) return null;
+    return { status: body.status, error_code: body.error_code ?? null };
+  } catch {
+    return null;
+  }
+}
+
+/** One stored message of a conversation; only the parts the editor reads are typed. */
+export type StoredPart = {
+  type: string;
+  text?: string;
+  data?: unknown;
+};
+
+export type ConversationMessages = {
+  messages: { id: string; role: "user" | "assistant"; run_id: string | null; parts: StoredPart[] }[];
+};
+
+/** `GET /api/v1/conversations/{id}`: the hidden conversation's persisted messages. */
+export async function fetchConversation(conversationId: string): Promise<ConversationMessages | null> {
+  try {
+    const response = await fetch(`/api/v1/conversations/${conversationId}`, {
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as ConversationMessages;
+  } catch {
+    return null;
+  }
+}
