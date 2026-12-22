@@ -157,7 +157,7 @@ Rules for every task:
   `tests/profile/test_cv_render.py`: `test_title_carries_version`, `test_no_version_keeps_title`,
   `test_body_is_identical_with_and_without_version` (strip `<title>` and compare),
   `test_render_is_byte_identical_for_same_version`. Verify: unit checks green; `tests/integration/test_cv_api.py` still green.
-- [ ] 4.2 TDD editor state and permissions (design decision 3, spec "Only an administrator edits"):
+- [x] 4.2 TDD editor state and permissions (design decision 3, spec "Only an administrator edits"):
   `GET /api/v1/profile/edit` returns `{editable, reason, version, profile (EditableProfile), limits, history}`;
   routers stay thin, logic in `app/modules/cv_editing/service.py`. Integration tests
   (`tests/integration/test_profile_edit_api.py`, real PostgreSQL, settings override with a private copy

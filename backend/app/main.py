@@ -24,6 +24,7 @@ from app.core.settings import Settings, get_settings
 from app.core.telemetry import configure_telemetry
 from app.db.session import create_engine, create_sessionmaker
 from app.modules.artifacts.storage import LocalArtifactStorage
+from app.modules.cv_editing import CvEditingService
 from app.modules.runs.executor import RunExecutor
 from app.modules.runs.service import RunService
 from app.profile.store import ProfileStore
@@ -56,6 +57,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Fail fast: a missing or invalid candidate profile stops startup with a clear message. The
     # store holds the snapshot (profile, evidence index, photo and badges) that every reader uses.
     app.state.profile_store = ProfileStore.load(settings.candidate_profile_path)
+    # One writer (and lock) per app: edits, saves, restores and proposals all go through it.
+    app.state.cv_editing = CvEditingService(app.state.profile_store, settings.profile_history_keep)
     app.state.agent_registry = AgentRegistry()
     app.state.agent_registry.register(JobScreeningAgent(settings, app.state.profile_store))
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
