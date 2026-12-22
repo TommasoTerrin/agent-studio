@@ -8,6 +8,11 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
+from app.agents.cv_editor.agent import RewriteDeps
+from app.agents.cv_editor.grounding import ground_rewrite
+from app.agents.cv_editor.offline import make_test_rewrite
+from app.agents.cv_editor.prompt import build_rewrite_prompt, target_view
+from app.agents.cv_editor.runner import propose
 from app.agents.cv_editor.schemas import (
     ExperienceTarget,
     ProjectTarget,
@@ -15,7 +20,8 @@ from app.agents.cv_editor.schemas import (
     SummaryTarget,
     Target,
 )
-from app.agents.registry import AgentResult, AgentRunContext
+from app.agents.model_factory import build_model
+from app.agents.registry import AgentEvent, AgentResult, AgentRunContext, DataPart
 from app.core.errors import AppError
 from app.core.settings import Settings
 from app.profile.schema import Experience, Profile, Project
@@ -99,7 +105,42 @@ class CvEditorAgent:
     async def _propose(
         self, rewrite: RewriteInput, snapshot: LoadedProfile, ctx: AgentRunContext
     ) -> AgentResult:
-        raise NotImplementedError("the rewrite run is implemented in task 5.3")
+        settings = ctx.settings
+        profile = snapshot.profile
+        view = target_view(profile, rewrite.target)
+        built = build_model(settings, make_test_rewrite)
+        prompt = build_rewrite_prompt(profile, rewrite.target, rewrite.instruction)
+        deps = RewriteDeps(
+            allowed_ids=view.allowed_ids,
+            limits=view.limits,
+            source_text=view.source_text,
+        )
+        run = await propose(prompt, deps, built, settings.agent_timeout_seconds)
+        proposal = ground_rewrite(
+            run.output,
+            snapshot.evidence_index,
+            target=rewrite.target,
+            base_version=snapshot.version,
+            before=view.before,
+            allowed_ids=view.allowed_ids,
+        )
+        summary = (
+            f"Proposed rewrite of {self.conversation_title(rewrite)}: "
+            f"{proposal.words} words. Review it, then accept, edit or reject it."
+        )
+        await ctx.emit(AgentEvent("progress", {"summary": summary}))
+        return AgentResult(
+            output=proposal,
+            model_name=settings.agent_model,
+            usage={**run.usage, "duration_ms": run.duration_ms},
+            summary=summary,
+            parts=[
+                DataPart(
+                    "rewrite-proposal",
+                    {**proposal.model_dump(mode="json"), "run_id": ctx.run_id},
+                )
+            ],
+        )
 
 
 def _rewrite(input: BaseModel) -> RewriteInput:

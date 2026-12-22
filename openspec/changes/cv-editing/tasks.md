@@ -209,7 +209,7 @@ Rules for every task:
   `test_description_limit_900`, `test_summary_limits_90_words_650_chars`, `test_blank_text_is_hard`,
   `test_prompt_has_no_foreign_details`, `test_prompt_neutralises_instruction_markup`,
   `test_message_lists_every_offending_id_and_number`. Verify: unit checks green.
-- [ ] 5.3 TDD agent, runner and offline model (decision 8; copy the structure of `tailoring/agent.py`,
+- [x] 5.3 TDD agent, runner and offline model (decision 8; copy the structure of `tailoring/agent.py`,
   `runner.py`, `offline.py`, including the `NativeOutput`/`PromptedOutput` twins from ADR 0008, 2 output
   retries, request limit 4): tests (`tests/agents/test_cv_editor_agent.py`): `test_retry_on_invented_number_then_success`,
   `test_gives_up_after_three_attempts_with_agent_output_invalid`, `test_prompted_agent_applies_same_rules`,
