@@ -35,12 +35,12 @@ Rules for every task:
 
 ## 2. Domain tables and settings
 
-- [ ] 2.1 SQLAlchemy models for `workout_plans`, `workout_exercises`, `workout_sessions`, `workout_sets`
+- [x] 2.1 SQLAlchemy models for `workout_plans`, `workout_exercises`, `workout_sessions`, `workout_sets`
   (decision 3: unique `source_run_id`, unique `token`, partial unique in-progress session per plan,
   unique `(session_id, exercise_id, set_no)`, `NUMERIC(5,2)` load) and one Alembic revision. Verify:
   `uv run alembic upgrade head && uv run alembic check` report no drift; `alembic downgrade -1` and
   upgrade again succeed.
-- [ ] 2.2 Setting `credits_workout_draft_cost` (default 1, ≥ 1) and `CREDITS_WORKOUT_DRAFT_COST` in
+- [x] 2.2 Setting `credits_workout_draft_cost` (default 1, ≥ 1) and `CREDITS_WORKOUT_DRAFT_COST` in
   `.env.example` in the same commit. Verify: the existing settings/env-example test passes.
 
 ## 3. The `workout` agent (load `building-pydantic-ai-agents` first)
