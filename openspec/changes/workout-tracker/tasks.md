@@ -51,7 +51,7 @@ Rules for every task:
   limit and the rep-range rule.
 - [x] 3.2 TDD `compute_missing` and `name_key` normalization (pure functions). Verify: tests for reps
   vs time requirements, load never missing, casefold and whitespace collapse.
-- [ ] 3.3 Instructions and prompt: description delimited as data, no invented values, user's own
+- [x] 3.3 Instructions and prompt: description delimited as data, no invented values, user's own
   spelling, remarks for ignored parts, `is_workout`. Verify: a prompt test asserts the delimiters and
   that the description never appears outside them.
 - [ ] 3.4 TDD `WorkoutAgent` (`AgentDefinition`): id `workout`, cost from settings, no actions,
