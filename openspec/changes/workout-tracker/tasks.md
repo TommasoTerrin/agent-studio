@@ -124,7 +124,7 @@ Rules for every task:
   its threat model), README section on the workout tool. Update the CLAUDE.md product line and
   "Where things live" only after `feat/cv-editing` has merged, to avoid a conflict. Verify: links
   resolve and `git diff --stat` shows only docs.
-- [ ] 8.2 Merge readiness: rebase on `main`; if `alembic heads` shows two heads, add a merge revision
+- [x] 8.2 Merge readiness: rebase on `main`; if `alembic heads` shows two heads, add a merge revision
   and verify `alembic upgrade head && alembic check`; resolve `main.py`, `settings.py`, `.env.example`
   conflicts. Verify: `uv run alembic heads` prints one head.
 - [ ] 8.3 Full local CI: backend unit and integration checks, `npm ci && npm run lint && npm run
