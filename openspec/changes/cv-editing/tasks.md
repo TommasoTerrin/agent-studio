@@ -272,7 +272,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   the backend container can write there (`docker compose exec backend sh -c "touch profiles/private/.w && rm profiles/private/.w"`)
   and cannot write elsewhere in `profiles/` (the same command in `profiles/` fails). A test
   `tests/test_compose_profiles_mount.py` parses `docker-compose.yml` and asserts exactly these two mounts.
-- [ ] 6.5 Docs: CLAUDE.md (one-paragraph product description mentions editing and versioning; change order
+- [x] 6.5 Docs: CLAUDE.md (one-paragraph product description mentions editing and versioning; change order
   `… model-providers` → `cv-editing` → `company-context`; branch list `feat/cv-editing`; Where-things-live
   row for `backend/app/profile/editing`), `docs/development-workflow.md` table row
   `cv-editing | feat/cv-editing | Sonnet, medium` before company-context, `docs/architecture.md` (store, editing

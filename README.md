@@ -270,7 +270,8 @@ image path outside the profile directory).
 
 You do not have to write the profile by hand: give the prompt below together with your CV and the
 contents of `backend/profiles/TEMPLATE.yaml` to any chat assistant, and save what it returns as your
-profile (steps below the prompt).
+profile (steps below the prompt). The read-only message shown when a profile cannot be edited from the
+page links here.
 
 ```text
 Fill in this candidate profile YAML file (schema version 2) from my CV.
@@ -308,6 +309,53 @@ Rules:
    (run from `backend/`). Fix any error it reports before starting the stack.
 3. Set `CANDIDATE_PROFILE_PATH=profiles/private/<your-name>.private.yaml` in `.env` and restart.
 
+To change it later without editing the YAML by hand, promote your account to admin and open `/cv`:
+the editor on that page edits and versions a profile under `profiles/private/` (see
+[Edit your CV](#edit-your-cv)).
+
+## Edit your CV
+
+When the configured profile is one you may edit, the CV page (`/cv`) shows an editor next to the
+preview instead of the read-only notice; otherwise the notice links to
+[Use your own CV](#use-your-own-cv).
+
+- **Who can edit, and where.** Editing is for **administrators** (`role=admin`, see
+  [Accounts, credits and admin](#accounts-credits-and-admin)) and only for a profile that lives under
+  `backend/profiles/private/` (gitignored). The committed `TEMPLATE.yaml`, `example.synthetic.yaml`
+  and `*.public.*` profiles stay read-only, so point `CANDIDATE_PROFILE_PATH` at a private copy (see
+  [Use your own profile](#use-your-own-profile)) and promote yourself:
+  `uv --directory backend run python -m app.cli promote --email you@example.com`. Everybody else
+  sees the read-only CV. In Docker the `profiles/` tree is mounted read-only with one exception,
+  `profiles/private/`, which is mounted read-write; the container runs as uid 10001, so on Linux
+  hosts run `chmod -R a+rwX backend/profiles/private` once.
+- **Manual editing.** Every section of the profile (identity and headline, summary, experience,
+  projects, skills, education, languages and practices) can be edited, with add, remove and
+  reorder and live counters against the schema limits (word and character counts for the summary).
+  Existing ids never change; items created without an id receive one on save and the preview shows
+  the ids it would assign.
+- **AI proposals.** Next to the summary and each saved experience or project, **Rewrite with AI**
+  asks the hidden `cv-editor` agent for a rewrite of that target only, optionally following an
+  instruction of at most 300 characters. A proposal costs `CREDITS_CV_EDIT_COST` (default 1 credit,
+  refunded if the run fails) and appears as a card with a word diff, the proposed text and a why
+  table citing the evidence ids it used. Numbers not present in the source are rejected and
+  evidence ids of other items are dropped. **Accept** or **Edit then accept** copies the text into
+  the draft only; **Reject** discards it. Nothing is written until you save.
+- **Preview, then Save.** The preview panel shows the saved CV and the draft with its changes and
+  new ids. Save stays disabled until the draft has been previewed as it is now; a preview writes
+  nothing and costs no credits. A draft that breaks the schema comes back as field problems next to
+  the fields. If the file changed on disk since the editor loaded it, Save is refused with a
+  conflict and the editor offers to reload instead of overwriting the other change.
+- **History and restore.** Every save first copies the file it replaces into a history folder next
+  to the profile (`<profile>.history/<UTC timestamp>-<version>.yaml`), keeping the newest
+  `PROFILE_HISTORY_KEEP` snapshots (default 30, minimum 5). **History** in the editor lists the
+  snapshots newest first, shows what restoring one would change against the current profile, and
+  restores it after a confirmation — as a new version, so a restore can itself be undone. A
+  snapshot that no longer validates under the current schema is refused with its problems.
+- **Two-page warning.** Both the read-only preview and the editor measure the rendered sheets and
+  warn when the CV would print on more than two pages ("The CV is longer than two pages (page 2
+  overflows)"); the warning never blocks Save. The version appears in the CV document title, so a
+  CV printed to PDF keeps it in the file name (`<Name> – CV · <version>.pdf`).
+
 ## Next: observability and evaluation
 
 Planned in `evaluations-and-observability` (not built yet):
@@ -330,9 +378,10 @@ Planned in `evaluations-and-observability` (not built yet):
 | 6 | `job-screening` | Job Screening agent replacing the prospect report; multi-posting ranking, self-service credit top-up, account page |
 | 7 | `tailored-summary` | Tailor CV per posting: grounded summary proposal with why table, approved headline, editable in the card; Create CV with the chosen summary at zero cost |
 | 8 | `model-providers` | One OpenAI-compatible provider chosen from configuration (OrcaRouter, local Ollama), prompted-output fallback |
-| 9 | `company-context` | Company context for screening |
-| 10 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
-| 11 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
+| 9 | `cv-editing` | Edit and version the candidate profile on the CV page: manual sections, grounded AI rewrite proposals with credits, preview, history and restore, two-page warning |
+| 10 | `company-context` | Company context for screening |
+| 11 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
+| 12 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
 
 ## Known limitations (by design, v1)
 

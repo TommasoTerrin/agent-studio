@@ -31,6 +31,7 @@ C4Container
     Container(api, "backend", "FastAPI, Pydantic AI, SQLAlchemy", "Auth, credits, conversations, runs, artifacts, agents")
     ContainerDb(db, "postgres", "PostgreSQL 17", "Users, wallets, ledger, conversations, messages, runs, artifact metadata")
     Container(vol, "artifacts volume", "Docker volume", "Generated HTML documents")
+    Container(prof, "profiles bind mount", "backend/profiles (YAML)", "Candidate profile; read-only except profiles/private")
   }
   System_Ext(llm, "OpenAI-compatible endpoint (e.g. OrcaRouter)")
   System_Ext(logfire, "Logfire")
@@ -38,6 +39,7 @@ C4Container
   Rel(web, api, "HTTP /api/v1/* (internal network)")
   Rel(api, db, "asyncpg")
   Rel(api, vol, "read/write files")
+  Rel(api, prof, "read profile; write profiles/private")
   Rel(api, llm, "Pydantic AI")
   Rel(api, logfire, "OTel (if token)")
 ```
@@ -54,15 +56,22 @@ backend/app/
   models/      SQLAlchemy models: User, CreditWallet, CreditTransaction, Conversation,
                Message, AgentRun, Artifact
   api/v1/      thin routers: auth, me, credits, admin, agents, conversations, runs, artifacts, health
+  profile/     schema (v2), loader, yaml_io (ruamel round-trip), store (ProfileStore: one active
+               profile per app, version token, refresh on change), editing/ (ids, merge, models
+               prepare_edit, writer, history, restore, access)
   modules/
     auth/          registration, login, current user, admin bootstrap CLI
     credits/       CreditService: grant, top_up, debit_for_run, refund_run, balance, history
-    conversations/ ConversationService: create, list, get (owner-scoped), append messages, apply_first_title
+    conversations/ ConversationService: create, list, get (owner-scoped), append messages,
+                   apply_first_title, get_or_create_for_agent (hidden conversations)
     runs/          RunService (lifecycle + credits), RunExecutor (background tasks, event channels),
                    stream encoder (UI Message Stream v1), stale-run recovery
     artifacts/     ArtifactStorage protocol + LocalArtifactStorage, ArtifactService
+    cv_editing/    CvEditingService (state, preview, save, history, snapshot, restore),
+                   ProposalService (starts a hidden cv-editor run), schemas
   agents/
-    registry.py      AgentDefinition contract + registry (id → definition), AgentArtifact, DataPart, SourceRun
+    registry.py      AgentDefinition contract + registry (id → definition), AgentArtifact, DataPart,
+                     SourceRun, HIDDEN_AGENTS (not in the catalogue or conversation list)
     run_errors.py    shared error mapping of model failures (timeout, refusal, provider, invalid output)
     model_factory.py settings → Pydantic AI model, model settings and output mode (native|prompted
                      from the model profile); only module that imports a provider SDK
@@ -78,6 +87,10 @@ backend/app/
                      ids, requirement refs, length and headline checks), prompt.py + instructions.md,
                      agent.py (grounding validator, bounded retries), runner.py (one model call +
                      timeout), offline.py (deterministic proposal for AGENT_MODEL=test)
+    cv_editor/       hidden agent `cv-editor` (HIDDEN_AGENTS): schemas.py (target union, rewrite
+                     output, proposal), prompt.py + instructions.md, grounding.py (numbers and
+                     evidence ids checked against the target, length limits), agent.py, runner.py,
+                     offline.py, definition.py (starts a hidden conversation, debits one credit)
   evals/ (top-level backend/evals)  Pydantic Evals dataset, evaluators, runner
 ```
 
@@ -107,6 +120,9 @@ class AgentDefinition(Protocol):
 #               ctx.emit(...) publishes progress events; ctx.source is the resolved SourceRun
 ```
 
+Every agent implements `check_input(input)`, the run-level 422 hook `RunService.start` calls before
+the admin check (the cv-editor rejects a target that does not exist in the current profile).
+
 `RunService` knows nothing about screening: it validates input with the `input_model` union (stripping
 the kind tag from validation error `loc`s), resolves `source_run_id` to a `SourceRun` of the same owner
 and conversation (404 `source_run_not_found` if absent, 422 `invalid_source_run` when
@@ -128,6 +144,12 @@ retries before failing with `agent_output_invalid`. A Create CV request (`render
 model call) renders the profile's two-page CV with the submitted summary and approved headline and
 stores it as a printable HTML artifact titled `CV · <posting label>`; with a profile that is neither
 synthetic nor public it is admin-only, following the `GET /cv` visibility rule.
+
+Profile editing is not an agent: `backend/app/profile/editing/` is pure code over the YAML tree. The
+`cv-editor` agent is hidden (`HIDDEN_AGENTS`): it never appears in the agent catalogue or the
+conversation list, and its `ProposalService`-created conversation stores the `data-rewrite-proposal`
+part the editor polls for. The agent only proposes text; the editor applies it to the draft and the
+user saves through the ordinary save path, so a proposal never writes the profile.
 
 ## 4. Data model
 
@@ -190,6 +212,12 @@ erDiagram
 
 All IDs are server-generated UUIDs (v7 where available). Timestamps are `timestamptz`.
 
+PostgreSQL holds no candidate profile: the profile is the YAML file on disk (`CANDIDATE_PROFILE_PATH`,
+a bind mount, read-only except `profiles/private/`), loaded into memory by the `ProfileStore`. The
+store exposes a short version token (the first 12 hex of the file's SHA-256) used for optimistic
+concurrency and cache-busting; history snapshots are files next to the profile
+(`<profile>.history/`), not rows. A deployment therefore swaps profiles by replacing the file.
+
 ## 5. Run lifecycle
 
 ```mermaid
@@ -225,6 +253,40 @@ sequenceDiagram
 
 Crash safety: on startup, runs still `pending`/`running` are marked `failed` and refunded.
 
+### Sequence of a save (and an AI proposal)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser (CV editor)
+  participant A as FastAPI (cv_editing)
+  participant S as ProfileStore
+  participant W as editing.writer
+  participant H as history folder
+  participant R as cv-editor agent
+  B->>A: PUT /api/v1/profile {base_version, draft}
+  A->>A: require_editor (admin) + ensure_writable (profiles/private)
+  A->>S: current (compare base_version)
+  alt stale version
+    A-->>B: 409 profile_conflict {version}
+  end
+  A->>A: prepare_edit: merge draft into the round-trip YAML tree, re-parse, validate schema
+  alt invalid
+    A-->>B: 422 profile_invalid {problems: [{loc, msg}]}
+  end
+  A->>W: write new bytes (atomic replace, keep formatting/newlines)
+  W->>H: store the bytes the save replaced (<UTC>-<version>.yaml)
+  A->>S: refresh (new version token)
+  A-->>B: 200 {version}
+  Note over B,R: AI rewrite: POST /api/v1/profile/proposals → hidden conversation +
+  Note over B,R: RunService → data-rewrite-proposal; the text edits the draft only
+```
+
+`POST /api/v1/cv/preview` runs the same `prepare_edit` without writing anything and returns the
+rendered CV, the changes against the saved profile, and the ids the draft would receive; the editor
+enables Save only after a preview of exactly the current draft. Restore re-validates a snapshot with
+`editing/restore.py` and writes it through the same writer, so the restore itself is undoable.
+
 ## 6. Security model (summary)
 
 - Passwords: Argon2id. Sessions: short-lived HS256 JWT in an `HttpOnly; SameSite=Lax`
@@ -236,6 +298,9 @@ Crash safety: on startup, runs still `pending`/`running` are marked `failed` and
   instructions state it cannot change behavior. Model output is never rendered as raw HTML:
   Jinja2 autoescaping; artifacts are served with a CSP that forbids scripts and previewed in
   a sandboxed iframe.
+- Candidate profile: the YAML file is only written under `profiles/private/` by an administrator;
+  JSON responses and the HTML preview carry `X-Content-Type-Options: nosniff` and
+  `Cache-Control: private, no-store`; snapshot ids are validated before any file path is built.
 - Telemetry: prompts and outputs are excluded from traces by default
   (`LOGFIRE_INCLUDE_CONTENT=false`); passwords, cookies and tokens are never logged.
 
@@ -243,7 +308,9 @@ Crash safety: on startup, runs still `pending`/`running` are marked `failed` and
 
 Next.js 16 (App Router, `output: "standalone"`), React 19, Tailwind CSS v4, shadcn/ui and the
 shadcn AI Elements patterns, AI SDK 7 `useChat` with a `DefaultChatTransport` pointed at the
-same-origin proxy. Selected UI pieces are adapted from
+same-origin proxy. The CV page (`/cv`) renders the read-only CV preview for everybody who may see
+the profile and, for an administrator with a writable profile, the editor: manual sections, AI
+rewrite panels, a Current/After preview, Save and a history drawer. Selected UI pieces are adapted from
 [vercel/chatbot](https://github.com/vercel/chatbot) (Apache-2.0, attribution kept in
 `frontend/THIRD_PARTY_NOTICES.md`); its Auth.js, Drizzle/Neon, Blob and AI Gateway
 integrations are not used.
