@@ -317,3 +317,51 @@ export function undoLastSet(token: string, exerciseId: string): Promise<TrackerR
 export function finishSession(token: string): Promise<TrackerResult> {
   return trackerRequest(`${trackerPath(token)}/session/finish`, { method: "POST" });
 }
+
+// ---- Insights (signed-in API) ----
+
+/** One session of an exercise's load progression: the heaviest added load of that session. */
+export type SeriesPoint = { at: string; load_kg: number };
+
+export type ExerciseSeries = { name_key: string; name: string; points: SeriesPoint[] };
+
+export type BestLoad = {
+  load_kg: number;
+  reps: number | null;
+  seconds: number | null;
+  at: string;
+};
+
+export type OneRepMax = { load_kg: number; reps: number; value_kg: number; at: string };
+
+export type LongestTime = { seconds: number; at: string };
+
+/** An exercise's bests; each is null when the exercise has no set that earns it. */
+export type RecordOut = {
+  name_key: string;
+  name: string;
+  kind: ExerciseKind;
+  best_load: BestLoad | null;
+  estimated_1rm: OneRepMax | null;
+  longest_time: LongestTime | null;
+};
+
+export type WeekOut = { week_start: string; sessions: number };
+
+/** Planned versus done for one completed session. */
+export type SessionAdherence = {
+  session_id: string;
+  plan_title: string;
+  at: string;
+  planned_sets: number;
+  logged_sets: number;
+  below_target: number;
+};
+
+/** Everything the insights area shows, computed by the backend on request. */
+export type Insights = {
+  series: ExerciseSeries[];
+  records: RecordOut[];
+  weeks: WeekOut[];
+  sessions: SessionAdherence[];
+};

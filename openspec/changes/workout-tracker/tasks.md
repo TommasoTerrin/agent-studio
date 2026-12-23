@@ -114,7 +114,7 @@ Rules for every task:
   `name_key` per session, records with Epley only for ≤ 12 reps, sessions per ISO week for 12 weeks with
   zero weeks, adherence per session. Verify: integration tests per scenario of `workout-insights`,
   including the two-users case.
-- [ ] 7.3 `/workouts` page: plans with link (copy, regenerate with confirmation), drafts, sessions with
+- [x] 7.3 `/workouts` page: plans with link (copy, regenerate with confirmation), drafts, sessions with
   adherence, charts built with the shadcn Chart component (Recharts) with text alternatives, empty state. Verify: Playwright signed
   in sees plans, drafts and the empty-state note; anonymous visitor is redirected to sign in.
 
