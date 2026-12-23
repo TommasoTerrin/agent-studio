@@ -6,7 +6,8 @@
 `GET /api/v1/conversations` SHALL return only the caller's conversations, most recently updated first,
 paginated (default 20, max 100), each with id, agent id, title and timestamps. An optional, repeatable
 `exclude_agent_id` query parameter SHALL leave out the conversations of the named agents; without it the
-response SHALL be unchanged.
+response SHALL be unchanged. The screening sidebar uses it until the `agent-hub` change replaces that use
+with its per-agent workspaces.
 
 #### Scenario: Two users
 - **WHEN** users A and B each have conversations and A lists conversations

@@ -26,11 +26,12 @@ and independent of the future `agent-hub` change.
   sessions close after 24 h; empty sessions are discarded.
 - **Signed-in `/workouts`**: plans with their link, sessions, reopenable unsaved drafts, and four
   insights: max load per exercise over time, personal records, sessions per week, planned-vs-done
-  adherence per session. A chart-library spike decides between a light library and hand-written SVG.
+  adherence per session, drawn with the shadcn/ui Chart component (Recharts).
 - **Entry without the hub**: `/workouts/new` and `/workouts/c/<id>` with a workout-specific chat view
   that reuses only generic chat primitives; screening components stay untouched apart from two small
   hooks. Workout conversations leave the screening sidebar through an additive `exclude_agent_id`
   filter on the conversation list, and `/c/<id>` redirects a workout conversation to its own page.
+  Both are interim: `agent-hub` will replace them with its per-agent workspaces.
 
 ## Capabilities
 
@@ -52,8 +53,8 @@ and independent of the future `agent-hub` change.
 - Backend: new `app/agents/workout/`, new `app/modules/workouts/` with routers under `/api/v1/workouts`
   and `/api/v1/public/workouts/{token}`, one Alembic migration, one new setting (plus `.env.example`),
   registration in `main.py`, an additive filter in the conversation list.
-- Frontend: new routes `/workouts`, `/workouts/new`, `/workouts/c/[id]`, `/w/[token]`; possibly one
-  chart dependency (decided by the spike).
+- Frontend: new routes `/workouts`, `/workouts/new`, `/workouts/c/[id]`, `/w/[token]`; one new
+  dependency, `recharts`, through the shadcn/ui Chart component.
 - Runs in parallel with `cv-editing`: expected merge conflicts in `main.py`, `settings.py`,
   `.env.example`, the conversation list, Alembic heads and docs (see design).
 - Scope stays within ADR 0006 (a personal tool for the owner); no new ADR in this change.

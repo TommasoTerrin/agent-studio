@@ -1,7 +1,7 @@
 # Tasks
 
-Branch `feat/workout-tracker` from `main`, in a **separate git worktree** (it runs in parallel with
-`feat/cv-editing`). Read proposal.md, design.md (decision numbers below refer to it) and the delta specs
+Branch `feat/workout-tracker` from `main` (already created, checked out in the main folder; no separate
+worktree). `feat/cv-editing` is developed separately and may merge first. Read proposal.md, design.md (decision numbers below refer to it) and the delta specs
 (`workout-drafting`, `workout-plans`, `workout-tracking`, `workout-insights`, `conversations`,
 `agent-catalog`, `chat-workspace`) before starting. Work from `backend/` unless a path says otherwise.
 **After each task: run the check it names, tick its box, and commit locally** with a conventional
@@ -12,26 +12,26 @@ Rules for every task:
 - Load `building-pydantic-ai-agents` before Pydantic AI code (group 3), `ai-sdk` before `useChat` code
   (group 6), `frontend-design` before UI work (groups 6–7). Never write library APIs from memory.
 - Unit checks: `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`.
-- Integration checks: use this worktree's own compose project (`COMPOSE_PROJECT_NAME=agent-studio-workout`
-  and a test-database port different from cv-editing's 5433, passed on the command line, never through
-  `.env`) and never run them while cv-editing's integration tests run. Then
-  `uv run alembic upgrade head && uv run pytest -m integration`.
+- Integration checks: the test database (port 5433, `export POSTGRES_HOST=localhost POSTGRES_PORT=5433 POSTGRES_USER=agent_studio POSTGRES_PASSWORD=ci-not-a-secret POSTGRES_DB=agent_studio JWT_SECRET_KEY=ci-not-a-secret`
+  in the same shell, never `.env`), then `uv run alembic upgrade head && uv run pytest -m integration`.
+  The database is shared with `feat/cv-editing`: after switching branches, run `alembic upgrade head`
+  for this branch and never run both branches' integration tests at the same time.
 - **No real model call anywhere**: `TestModel`/`FunctionModel`, `ALLOW_MODEL_REQUESTS = False`,
   `AGENT_MODEL=test`. **Secrets**: never read, print or edit `.env`; never set OS environment variables.
 - Never log the description, the draft, exercise names or logged values.
 - Import boundaries (`tests/test_import_boundaries.py`): `agents/` never imports `modules/`.
 
-## 1. Setup and chart spike
+## 1. Setup and chart component
 
-- [ ] 1.1 Create the worktree and branch `feat/workout-tracker` from `main`; start its compose stack
-  with its own project name and ports. Verify: `git worktree list` shows both worktrees and
-  `docker compose ps` in the new one lists only its own containers.
-- [ ] 1.2 Chart spike (design decision 8) on a throwaway page: the max-load line and the
-  sessions-per-week bars with fixture data, once with a light React chart library (Recharts first) and
-  once in hand-written SVG, both themed with the project tokens and with a text alternative. Compare the
-  added `next build` First Load JS, React 19 / Next 16 compatibility and look at 360px. Record the
-  choice and numbers in design.md decision 8, delete the losing variant and the throwaway page. Verify:
-  `npm run lint && npm run typecheck && npm run build` pass and design.md states the decision.
+- [ ] 1.1 Rebuild the stack on this branch: `docker compose down`, then `docker compose up --build`
+  (images and volumes are shared with `feat/cv-editing`). Verify: `docker compose ps` shows every
+  service healthy and `GET /api/v1/health/ready` answers 200.
+- [ ] 1.2 Add the shadcn/ui Chart component and its `recharts` dependency (design decision 8) with the
+  shadcn CLI from `frontend/`; map its chart colors to the project tokens (ink, deep-teal accent).
+  Do not draw any chart yet. If the CLI or `recharts` refuses React 19.3 / Next 16.5 (peer-dependency
+  error, build or type error), **stop and ask the owner**; do not fall back to another library or to
+  hand-written SVG. Verify: `npm ci && npm run lint && npm run typecheck && npm run build` pass and
+  `package.json` gains only `recharts`.
 
 ## 2. Domain tables and settings
 
@@ -115,7 +115,7 @@ Rules for every task:
   zero weeks, adherence per session. Verify: integration tests per scenario of `workout-insights`,
   including the two-users case.
 - [ ] 7.3 `/workouts` page: plans with link (copy, regenerate with confirmation), drafts, sessions with
-  adherence, charts from the spike choice with text alternatives, empty state. Verify: Playwright signed
+  adherence, charts built with the shadcn Chart component (Recharts) with text alternatives, empty state. Verify: Playwright signed
   in sees plans, drafts and the empty-state note; anonymous visitor is redirected to sign in.
 
 ## 8. Docs and verification
@@ -128,7 +128,7 @@ Rules for every task:
   and verify `alembic upgrade head && alembic check`; resolve `main.py`, `settings.py`, `.env.example`
   conflicts. Verify: `uv run alembic heads` prints one head.
 - [ ] 8.3 Full local CI: backend unit and integration checks, `npm ci && npm run lint && npm run
-  typecheck && npm run build`, `npx playwright test` against this worktree's compose stack. Verify: all
+  typecheck && npm run build`, `npx playwright test` against the compose stack running this branch. Verify: all
   green, output read before ticking (`verification-before-completion`).
 - [ ] 8.4 Final `/code-review` of the branch and fixes. Verify: no open finding of severity important.
 - [ ] 8.5 Push once, open the PR with `gh pr create` (template, attribution), wait for

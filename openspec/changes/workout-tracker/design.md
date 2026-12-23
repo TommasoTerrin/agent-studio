@@ -108,15 +108,27 @@ Reused without changes: `conversation.tsx`, `message.tsx` (`Message`, `MessageCo
 `MessageResponse`), `ui/*`, `createConversation`, `describeRunError`. Workout types live in
 `lib/workouts.ts`. Not touched: `chat-view.tsx`, `message-parts.tsx`, `RunInput` in `studio.ts`.
 Two small hooks only: `c/layout.tsx` passes `exclude_agent_id=workout`; `c/[id]/page.tsx` redirects when
-`conversation.agent_id === "workout"`. For the hub, `/workouts/c/[id]` will later become a redirect to a
-unified `/c/[id]`.
+`conversation.agent_id === "workout"`.
+
+**Interim until `agent-hub`.** These two hooks and the separate `/workouts/c/[id]` chat are a bridge:
+today the screening chat is the only workspace, so every other agent must be kept out of it. The
+`agent-hub` change will introduce a workspace per agent and a general layer that decides which agent's
+conversations a workspace lists and which component renders them. When it lands, the sidebar filter and
+the `/c/[id]` redirect are replaced by that layer, and `/workouts/c/[id]` becomes a redirect to the
+unified conversation URL so saved links keep working. The `exclude_agent_id` API parameter is generic
+and may stay, or be replaced by whatever filter the hub adopts.
 
 ### 8. Charts
-Task 1 is a spike: the same two charts (max load line, sessions-per-week bars) in a light React chart
-library (Recharts as first candidate) and in hand-written SVG, themed with the project tokens. Criteria:
-added bundle size, React 19 / Next 16 compatibility, theming, accessibility (text alternative). The
-result is recorded here and the losing variant deleted. No ADR: chart libraries are not on the excluded
-list.
+Decided with the owner before implementation: the **shadcn/ui Chart component**, which wraps
+**Recharts**. The frontend already uses shadcn/ui (`frontend/components.json`), and the Chart component
+takes its colors from the same CSS variables, so the charts follow the visual identity without custom
+styling. It adds one dependency (`recharts`), loaded only by `/workouts`.
+- *Alternative:* hand-written SVG. No dependency, but tooltips, axes and responsive sizing would be
+  written and maintained by hand, and the owner asked for a more polished look.
+- *Alternative:* other chart libraries. They would sit outside the shadcn conventions already in use.
+- If `recharts` turns out to be incompatible with React 19.3 / Next 16.5, the implementation stops and
+  the owner decides; there is no silent fallback.
+- No ADR: chart libraries are not on the excluded list. Every chart keeps a text alternative.
 
 ### 9. Settings
 `credits_workout_draft_cost: int = Field(default=1, ge=1)` → `CREDITS_WORKOUT_DRAFT_COST` in
@@ -134,11 +146,12 @@ rest of the app.
 - [Exercise names split the charts ("Bench press" vs "Panca piana")] → instructions keep the user's
   spelling; names are editable before saving; a canonical catalogue is out of v1.
 - [Save is not a chat message] → the card queries the saved state on load (`GET ?source_run_id=`).
-- [Parallel work with `cv-editing`] → separate worktree, distinct `COMPOSE_PROJECT_NAME` and ports;
-  never run integration tests of both branches against the same database at the same time.
+- [Parallel work with `cv-editing`] → both branches live in the same folder and share the compose
+  stack and the test database: switch branches only with a clean tree, run `alembic upgrade head` after
+  each switch, and never run both branches' integration tests at the same time.
   Expected conflicts: `main.py` (one more `register`), `settings.py` and `.env.example` (append only),
   `conversations/service.py` (`HIDDEN_AGENTS` exclusion vs `exclude_agent_id`: same query; rebase on
-  `main` after `cv-editing` merges, or before task 3.x), docs. If both changes add Alembic revisions from
+  `main` after `cv-editing` merges, before task 6.1), docs. If both changes add Alembic revisions from
   the same head, the second to merge adds `alembic merge heads` and verifies with `alembic check`.
 
 ## Migration Plan
@@ -146,7 +159,3 @@ rest of the app.
 One additive Alembic revision (four new tables, no change to existing ones). Rollback: `alembic
 downgrade -1` drops the workout tables; agent runs and conversations of the `workout` agent remain and
 are readable as conversations of a retired agent if the agent is unregistered.
-
-## Open Questions
-
-- Spike outcome (decision 8).
