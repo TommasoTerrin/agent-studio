@@ -127,7 +127,7 @@ Rules for every task:
 - [x] 8.2 Merge readiness: rebase on `main`; if `alembic heads` shows two heads, add a merge revision
   and verify `alembic upgrade head && alembic check`; resolve `main.py`, `settings.py`, `.env.example`
   conflicts. Verify: `uv run alembic heads` prints one head.
-- [ ] 8.3 Full local CI: backend unit and integration checks, `npm ci && npm run lint && npm run
+- [x] 8.3 Full local CI: backend unit and integration checks, `npm ci && npm run lint && npm run
   typecheck && npm run build`, `npx playwright test` against the compose stack running this branch. Verify: all
   green, output read before ticking (`verification-before-completion`).
 - [ ] 8.4 Final `/code-review` of the branch and fixes. Verify: no open finding of severity important.
