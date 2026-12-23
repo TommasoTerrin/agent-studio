@@ -26,7 +26,7 @@ Rules for every task:
 - [x] 1.1 Rebuild the stack on this branch: `docker compose down`, then `docker compose up --build`
   (images and volumes are shared with `feat/cv-editing`). Verify: `docker compose ps` shows every
   service healthy and `GET /api/v1/health/ready` answers 200.
-- [ ] 1.2 Add the shadcn/ui Chart component and its `recharts` dependency (design decision 8) with the
+- [x] 1.2 Add the shadcn/ui Chart component and its `recharts` dependency (design decision 8) with the
   shadcn CLI from `frontend/`; map its chart colors to the project tokens (ink, deep-teal accent).
   Do not draw any chart yet. If the CLI or `recharts` refuses React 19.3 / Next 16.5 (peer-dependency
   error, build or type error), **stop and ask the owner**; do not fall back to another library or to
