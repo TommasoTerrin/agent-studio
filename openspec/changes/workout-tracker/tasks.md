@@ -49,7 +49,7 @@ Rules for every task:
   1–4000 chars) and `WorkoutDraft` with the limits of spec `workout-drafting` "Draft content" (all
   values nullable, `reps_max ≥ reps_min`). Verify: `tests/agents/test_workout_schemas.py` covers each
   limit and the rep-range rule.
-- [ ] 3.2 TDD `compute_missing` and `name_key` normalization (pure functions). Verify: tests for reps
+- [x] 3.2 TDD `compute_missing` and `name_key` normalization (pure functions). Verify: tests for reps
   vs time requirements, load never missing, casefold and whitespace collapse.
 - [ ] 3.3 Instructions and prompt: description delimited as data, no invented values, user's own
   spelling, remarks for ignored parts, `is_workout`. Verify: a prompt test asserts the delimiters and
