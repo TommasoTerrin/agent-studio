@@ -1,0 +1,140 @@
+# Tasks
+
+Branch `feat/workout-tracker` from `main`, in a **separate git worktree** (it runs in parallel with
+`feat/cv-editing`). Read proposal.md, design.md (decision numbers below refer to it) and the delta specs
+(`workout-drafting`, `workout-plans`, `workout-tracking`, `workout-insights`, `conversations`,
+`agent-catalog`, `chat-workspace`) before starting. Work from `backend/` unless a path says otherwise.
+**After each task: run the check it names, tick its box, and commit locally** with a conventional
+commit, e.g. `feat(workouts): plan tables (2.1)`. Never push before section 8.
+
+Rules for every task:
+- Use the `test-driven-development` skill for every task marked TDD (write the failing test first).
+- Load `building-pydantic-ai-agents` before Pydantic AI code (group 3), `ai-sdk` before `useChat` code
+  (group 6), `frontend-design` before UI work (groups 6–7). Never write library APIs from memory.
+- Unit checks: `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`.
+- Integration checks: use this worktree's own compose project (`COMPOSE_PROJECT_NAME=agent-studio-workout`
+  and a test-database port different from cv-editing's 5433, passed on the command line, never through
+  `.env`) and never run them while cv-editing's integration tests run. Then
+  `uv run alembic upgrade head && uv run pytest -m integration`.
+- **No real model call anywhere**: `TestModel`/`FunctionModel`, `ALLOW_MODEL_REQUESTS = False`,
+  `AGENT_MODEL=test`. **Secrets**: never read, print or edit `.env`; never set OS environment variables.
+- Never log the description, the draft, exercise names or logged values.
+- Import boundaries (`tests/test_import_boundaries.py`): `agents/` never imports `modules/`.
+
+## 1. Setup and chart spike
+
+- [ ] 1.1 Create the worktree and branch `feat/workout-tracker` from `main`; start its compose stack
+  with its own project name and ports. Verify: `git worktree list` shows both worktrees and
+  `docker compose ps` in the new one lists only its own containers.
+- [ ] 1.2 Chart spike (design decision 8) on a throwaway page: the max-load line and the
+  sessions-per-week bars with fixture data, once with a light React chart library (Recharts first) and
+  once in hand-written SVG, both themed with the project tokens and with a text alternative. Compare the
+  added `next build` First Load JS, React 19 / Next 16 compatibility and look at 360px. Record the
+  choice and numbers in design.md decision 8, delete the losing variant and the throwaway page. Verify:
+  `npm run lint && npm run typecheck && npm run build` pass and design.md states the decision.
+
+## 2. Domain tables and settings
+
+- [ ] 2.1 SQLAlchemy models for `workout_plans`, `workout_exercises`, `workout_sessions`, `workout_sets`
+  (decision 3: unique `source_run_id`, unique `token`, partial unique in-progress session per plan,
+  unique `(session_id, exercise_id, set_no)`, `NUMERIC(5,2)` load) and one Alembic revision. Verify:
+  `uv run alembic upgrade head && uv run alembic check` report no drift; `alembic downgrade -1` and
+  upgrade again succeed.
+- [ ] 2.2 Setting `credits_workout_draft_cost` (default 1, ≥ 1) and `CREDITS_WORKOUT_DRAFT_COST` in
+  `.env.example` in the same commit. Verify: the existing settings/env-example test passes.
+
+## 3. The `workout` agent (load `building-pydantic-ai-agents` first)
+
+- [ ] 3.1 TDD input and output models in `app/agents/workout/schemas.py`: `draft` input (description
+  1–4000 chars) and `WorkoutDraft` with the limits of spec `workout-drafting` "Draft content" (all
+  values nullable, `reps_max ≥ reps_min`). Verify: `tests/agents/test_workout_schemas.py` covers each
+  limit and the rep-range rule.
+- [ ] 3.2 TDD `compute_missing` and `name_key` normalization (pure functions). Verify: tests for reps
+  vs time requirements, load never missing, casefold and whitespace collapse.
+- [ ] 3.3 Instructions and prompt: description delimited as data, no invented values, user's own
+  spelling, remarks for ignored parts, `is_workout`. Verify: a prompt test asserts the delimiters and
+  that the description never appears outside them.
+- [ ] 3.4 TDD `WorkoutAgent` (`AgentDefinition`): id `workout`, cost from settings, no actions,
+  `conversation_title` per the `conversations` delta, `execute` returning the draft and the
+  `workout-draft` data part, `not_a_workout` on `is_workout = false`, `agent_output_invalid` on a draft
+  outside limits. Register it in `main.py`. Verify: `FunctionModel` tests for success, gaps, not a
+  workout and invalid output; `tests/integration` run test shows debit, refund on `not_a_workout`, and
+  `GET /api/v1/agents` lists `workout` as in the `agent-catalog` delta.
+
+## 4. Plans API (signed-in)
+
+- [ ] 4.1 TDD `WorkoutService.save` (decision 1): source run checks (404 foreign or unknown, 422
+  `invalid_source_run`), structural match with the draft, no missing value, idempotent on
+  `source_run_id`, token generation. Verify: integration tests for every scenario of the
+  "Save a draft as a plan", "Source draft run checks", "Server-side validation" and "Idempotent save"
+  requirements, and that the balance is unchanged.
+- [ ] 4.2 Routes `POST /api/v1/workouts`, `GET /api/v1/workouts` (plans plus unsaved drafts),
+  `GET /api/v1/workouts?source_run_id=`, `POST /api/v1/workouts/{id}/token`. Verify: integration tests
+  for owner filtering (404 for user B), regeneration (old token 404, sessions kept), 405 on PUT/PATCH,
+  drafts list excludes saved drafts.
+
+## 5. Tracker API (anonymous)
+
+- [ ] 5.1 TDD session lifecycle in the service: start or resume (concurrent starts give one session),
+  finish, empty session deleted, lazy close after 24 h (inject the clock). Verify: integration tests
+  per scenario of "One session in progress per plan" and "Finishing a session".
+- [ ] 5.2 TDD set logging: in order only, prefilled values validated against draft limits, extra sets,
+  undo of the last set only. Verify: integration tests per scenario of "Logging sets in order",
+  "Undo the last set" and "Extra sets".
+- [ ] 5.3 Routes under `/api/v1/public/workouts/{token}` with explicit response models ("last time"
+  from the latest completed session). Verify: integration tests that unknown and regenerated tokens give
+  identical 404 bodies, the response has no owner identity or other plan, and a POST with a foreign
+  `Origin` gets 403 `csrf_failed`.
+
+## 6. Conversations and the workout chat
+
+- [ ] 6.1 TDD `exclude_agent_id` (repeatable) on `GET /api/v1/conversations`. If `feat/cv-editing` has
+  merged, rebase on `main` first and build on its `HIDDEN_AGENTS` query. Verify: integration tests for
+  the three scenarios of the `conversations` delta.
+- [ ] 6.2 Frontend hooks (from `frontend/`): `c/layout.tsx` requests `exclude_agent_id=workout`;
+  `c/[id]/page.tsx` redirects workout conversations to `/workouts/c/<id>`. No other screening file
+  changes. Verify: `npm run lint && npm run typecheck` and a Playwright test for the redirect.
+- [ ] 6.3 `lib/workouts.ts` types and fetchers; `/workouts/new` (description textarea with counter,
+  cost and balance, creates the conversation and sends the first message); `/workouts/c/[id]` with
+  `WorkoutChat` (`useChat` + `DefaultChatTransport`, generic `Message` primitives, run status, failure
+  and refund messages via `describeRunError`). Verify: Playwright with `AGENT_MODEL=test` starts a draft
+  and sees the card.
+- [ ] 6.4 `WorkoutDraftCard`: missing values highlighted, remarks, editable names, notes and numbers
+  only, Save disabled while anything is missing, 422 field errors shown, "Saved" state with copy link
+  after reload. Verify: Playwright fills a gap, saves, reloads and sees the saved state; a test with
+  `<script>` in a name shows it as text.
+
+## 7. Tracker and insights pages
+
+- [ ] 7.1 `/w/[token]` outside the `(app)` group, mobile-first (decision 7): blocks per exercise with
+  target, rest and last time, sets ticked in order, prefilled editable inputs, add set, undo, finish.
+  Verify: Playwright at 360px in a context without cookies logs two sets, reloads (session resumed),
+  finishes; no horizontal scroll.
+- [ ] 7.2 TDD insights queries and `GET /api/v1/workouts/insights` (decision 6): max load per
+  `name_key` per session, records with Epley only for ≤ 12 reps, sessions per ISO week for 12 weeks with
+  zero weeks, adherence per session. Verify: integration tests per scenario of `workout-insights`,
+  including the two-users case.
+- [ ] 7.3 `/workouts` page: plans with link (copy, regenerate with confirmation), drafts, sessions with
+  adherence, charts from the spike choice with text alternatives, empty state. Verify: Playwright signed
+  in sees plans, drafts and the empty-state note; anonymous visitor is redirected to sign in.
+
+## 8. Docs and verification
+
+- [ ] 8.1 Docs: `docs/architecture.md` (workout agent, `modules/workouts`, anonymous tracker route and
+  its threat model), README section on the workout tool. Update the CLAUDE.md product line and
+  "Where things live" only after `feat/cv-editing` has merged, to avoid a conflict. Verify: links
+  resolve and `git diff --stat` shows only docs.
+- [ ] 8.2 Merge readiness: rebase on `main`; if `alembic heads` shows two heads, add a merge revision
+  and verify `alembic upgrade head && alembic check`; resolve `main.py`, `settings.py`, `.env.example`
+  conflicts. Verify: `uv run alembic heads` prints one head.
+- [ ] 8.3 Full local CI: backend unit and integration checks, `npm ci && npm run lint && npm run
+  typecheck && npm run build`, `npx playwright test` against this worktree's compose stack. Verify: all
+  green, output read before ticking (`verification-before-completion`).
+- [ ] 8.4 Final `/code-review` of the branch and fixes. Verify: no open finding of severity important.
+- [ ] 8.5 Push once, open the PR with `gh pr create` (template, attribution), wait for
+  `gh pr checks` green, squash-merge. Verify: PR merged, `main` CI green.
+
+## Workflow follow-up
+
+- Archive the change locally with `/openspec-archive-change workout-tracker` after 8.4 and before the
+  push in 8.5, as `docs/development-workflow.md` prescribes.
