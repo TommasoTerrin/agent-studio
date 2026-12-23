@@ -194,6 +194,70 @@ async def test_retired_ids_are_merged_on_restore(
     assert [item.id for item in restored.projects] == ["proj-1"]
 
 
+async def test_restore_retires_ids_created_after_the_snapshot(
+    profile_path: Path, stack: tuple[ProfileStore, History, ProfileWriter]
+) -> None:
+    store, history, writer = stack
+    v0 = store.current.version
+    draft: dict[str, Any] = EditableProfile.from_profile(store.current.profile).model_dump()
+    draft["projects"].append(
+        {
+            "id": None,
+            "group": "software_oss",
+            "name": "Side Tool",
+            "description": "A small tool.",
+            "url": None,
+            "details": [{"id": None, "text": "Built in a weekend."}],
+        }
+    )
+    await _edit(profile_path, store, writer, projects=draft["projects"])
+    added = next(item for item in store.current.profile.projects if item.name == "Side Tool")
+    snapshot_of_v0 = next(item for item in history.list() if item.version == v0)
+
+    await restore(store, history, writer, snapshot_of_v0.id, store.current.version)
+
+    restored = load_profile(profile_path)
+    assert [item.id for item in restored.projects] == ["proj-1"]
+    assert added.id in restored.metadata.retired_ids
+    assert all(detail.id in restored.metadata.retired_ids for detail in added.details)
+
+
+async def test_restore_refuses_a_snapshot_with_a_missing_image(
+    profile_path: Path,
+    profile_data: dict[str, Any],
+    stack: tuple[ProfileStore, History, ProfileWriter],
+) -> None:
+    store, history, writer = stack
+    original = _bytes(profile_path)
+    data = _data(profile_data)
+    data["education"][0]["badge"] = "badge-renamed.png"
+    snapshot = history.snapshot(dump_yaml(data).encode("utf-8"), "222222222222")
+
+    with pytest.raises(SnapshotInvalid) as raised:
+        await restore(store, history, writer, snapshot.id, store.current.version)
+
+    assert any("badge" in ".".join(map(str, p.loc)) + p.msg for p in raised.value.problems)
+    assert _bytes(profile_path) == original
+    assert store.current.version == file_version(original)
+
+
+async def test_restore_keeps_the_current_visibility_flags(
+    profile_path: Path,
+    profile_data: dict[str, Any],
+    stack: tuple[ProfileStore, History, ProfileWriter],
+) -> None:
+    store, history, writer = stack
+    data = _data(profile_data)
+    data["metadata"]["public"] = True
+    snapshot = history.snapshot(dump_yaml(data).encode("utf-8"), "333333333333")
+
+    await restore(store, history, writer, snapshot.id, store.current.version)
+
+    restored = load_profile(profile_path)
+    assert restored.metadata.public is False
+    assert restored.metadata.synthetic is False
+
+
 async def test_restore_refuses_a_snapshot_declaring_a_retired_id(
     profile_path: Path, stack: tuple[ProfileStore, History, ProfileWriter]
 ) -> None:

@@ -18,7 +18,7 @@ from app.profile.editing.models import (
     Problem,
     problems_from,
 )
-from app.profile.editing.writer import ProfileWriter
+from app.profile.editing.writer import ProfileAssetsInvalid, ProfileWriter
 from app.profile.schema import Profile
 from app.profile.store import ProfileStore
 from app.profile.yaml_io import dump_yaml, load_yaml_text, to_plain
@@ -67,8 +67,46 @@ def _as_map(value: object) -> dict[str, object] | None:
     return cast("dict[str, object]", value) if isinstance(value, dict) else None
 
 
-def _retired(current: Profile, metadata: dict[str, object]) -> list[str]:
-    """The current retired ids plus the ones the snapshot itself records, in that order."""
+_ID_LISTS = ("experience", "projects", "skill_groups")
+
+
+def _current_ids(current: Profile) -> list[str]:
+    """Every live item and detail id of the current profile, in document order."""
+    ids: list[str] = []
+    for item in (*current.experience, *current.projects, *current.skill_groups):
+        ids.append(item.id)
+        ids.extend(detail.id for detail in item.details)
+    return ids
+
+
+def _snapshot_ids(data: dict[str, object]) -> set[str]:
+    """Every item and detail id the snapshot mapping declares (before validation)."""
+    ids: set[str] = set()
+    for name in _ID_LISTS:
+        items = data.get(name)
+        if not isinstance(items, list):
+            continue
+        for raw in cast("list[object]", items):
+            item = _as_map(raw)
+            if item is None:
+                continue
+            if isinstance(item.get("id"), str):
+                ids.add(cast("str", item["id"]))
+            details = item.get("details")
+            if isinstance(details, list):
+                for raw_detail in cast("list[object]", details):
+                    detail = _as_map(raw_detail)
+                    if detail is not None and isinstance(detail.get("id"), str):
+                        ids.add(cast("str", detail["id"]))
+    return ids
+
+
+def _retired(current: Profile, data: dict[str, object], metadata: dict[str, object]) -> list[str]:
+    """Current retired ids, then the snapshot's own, then the live ids the restore removes.
+
+    An id created after the snapshot disappears with the restore: it is retired like a deletion,
+    so it is never generated again for a different item.
+    """
     retired = list(current.metadata.retired_ids)
     recorded = metadata.get("retired_ids")
     if isinstance(recorded, list):
@@ -76,23 +114,44 @@ def _retired(current: Profile, metadata: dict[str, object]) -> list[str]:
         retired.extend(
             str(value) for value in values if isinstance(value, str) and value not in retired
         )
+    kept = _snapshot_ids(data)
+    retired.extend(i for i in _current_ids(current) if i not in kept and i not in retired)
     return retired
 
 
 def _candidate(current: Profile, plain: object) -> tuple[Profile, list[str]]:
-    """Validate the snapshot mapping with the current retired ids merged in."""
+    """Validate the snapshot mapping with the current retired ids merged in.
+
+    The visibility flags (`synthetic`, `public`) and the schema version are the current file's:
+    a restore changes the content, never who may see the CV.
+    """
     data = _as_map(plain)
     if data is None:
         raise SnapshotInvalid([Problem(loc=(), msg="the snapshot is not a YAML mapping")])
     metadata = _as_map(data.get("metadata"))
     if metadata is None:
         raise SnapshotInvalid([Problem(loc=("metadata",), msg="the snapshot has no metadata")])
-    retired = _retired(current, metadata)
-    data["metadata"] = {**metadata, "retired_ids": retired}
+    retired = _retired(current, data, metadata)
+    data["metadata"] = {
+        **metadata,
+        "synthetic": current.metadata.synthetic,
+        "public": current.metadata.public,
+        "version": current.metadata.version,
+        "retired_ids": retired,
+    }
     try:
         return Profile.model_validate(data), retired
     except ValidationError as exc:
         raise SnapshotInvalid(problems_from(exc)) from None
+
+
+def _keep_visibility(tree: object, current: Profile) -> None:
+    """Write the current `synthetic`/`public` flags into the restored tree (absent stays absent)."""
+    metadata = cast("dict[str, object]", cast("dict[str, object]", tree)["metadata"])
+    for key in ("synthetic", "public"):
+        value: bool = getattr(current.metadata, key)
+        if value or key in metadata:
+            metadata[key] = value
 
 
 def _verify(tree: object, candidate: Profile) -> None:
@@ -137,6 +196,7 @@ def prepare_restore(history: History, current: Profile, snapshot_id: str) -> Res
         raise SnapshotInvalid([_YAML_PROBLEM]) from None
     candidate, retired = _candidate(current, to_plain(tree))
     set_retired_ids(tree, retired)
+    _keep_visibility(tree, current)
     _verify(tree, candidate)
     prepared = Prepared(
         profile=candidate,
@@ -157,4 +217,7 @@ async def restore(
 ) -> str:
     """Save the snapshot as the new profile content; returns the new version token."""
     prepared = prepare_restore(history, store.current.profile, snapshot_id).prepared
-    return await writer.save(prepared, base_version)
+    try:
+        return await writer.save(prepared, base_version)
+    except ProfileAssetsInvalid as exc:
+        raise SnapshotInvalid(exc.problems) from None

@@ -10,8 +10,11 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
+from app.profile.cv.assets import prepare_cv_assets
 from app.profile.editing.history import History
-from app.profile.editing.models import Prepared
+from app.profile.editing.models import Prepared, Problem
+from app.profile.loader import ProfileError
+from app.profile.schema import Profile
 from app.profile.store import LoadedProfile, ProfileStore, build_snapshot, file_version
 from app.profile.yaml_io import dump_yaml, line_ending
 
@@ -29,6 +32,23 @@ class ProfileConflict(Exception):
 
 class ProfileWriteError(Exception):
     """The new file could not be written; the original file is untouched."""
+
+
+class ProfileAssetsInvalid(Exception):
+    """An image the new content names is missing or unusable; nothing was written (422)."""
+
+    def __init__(self, problems: list[Problem]) -> None:
+        super().__init__("an image of the profile cannot be used")
+        self.problems = problems
+
+
+def asset_problems(profile: Profile, profile_dir: Path) -> list[Problem]:
+    """The CV images of `profile` as a problem list: empty when photo and badges all load."""
+    try:
+        prepare_cv_assets(profile, profile_dir)
+    except ProfileError as exc:
+        return [Problem(loc=(), msg=str(exc))]
+    return []
 
 
 def _with_final_newline(text: str, original: str, newline: str) -> str:
@@ -58,6 +78,9 @@ class ProfileWriter:
             current_version = file_version(original)
             if current_version != base_version:
                 raise ProfileConflict(current_version)
+            problems = asset_problems(prepared.profile, path.parent)
+            if problems:
+                raise ProfileAssetsInvalid(problems)
             data = self._render(prepared, original)
             snapshot = self._history.snapshot(original, current_version)
             try:

@@ -120,7 +120,9 @@ class CvEditorAgent:
             run.output,
             snapshot.evidence_index,
             target=rewrite.target,
-            base_version=snapshot.version,
+            # The version the admin started from: a save that landed meanwhile makes the
+            # proposal outdated in the editor instead of silently relabelling it.
+            base_version=rewrite.base_version,
             before=view.before,
             allowed_ids=view.allowed_ids,
         )

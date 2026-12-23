@@ -41,7 +41,13 @@ from app.profile.editing.restore import (
     read_snapshot,
 )
 from app.profile.editing.restore import restore as restore_snapshot
-from app.profile.editing.writer import ProfileConflict, ProfileWriteError, ProfileWriter
+from app.profile.editing.writer import (
+    ProfileAssetsInvalid,
+    ProfileConflict,
+    ProfileWriteError,
+    ProfileWriter,
+    asset_problems,
+)
 from app.profile.loader import ProfileError
 from app.profile.schema import (
     MAX_DETAILS,
@@ -222,6 +228,9 @@ class CvEditingService:
         snapshot = self.refresh()
         self.ensure_writable(snapshot)
         prepared = self._prepare(snapshot, raw)
+        problems = asset_problems(prepared.profile, snapshot.path.parent)
+        if problems:
+            raise invalid(problems)
         assets = prepare_cv_assets(prepared.profile, snapshot.path.parent)
         html = render_cv(prepared.profile, assets, version=snapshot.version)
         return PreviewResponse(
@@ -242,13 +251,15 @@ class CvEditingService:
     async def save(self, user: User, base_version: str, raw: dict[str, Any]) -> str:
         """`PUT /api/v1/profile`: validate the draft against `base_version`, then write it."""
         require_editor(user, self._store.current)
-        self.ensure_writable(self._store.current)
         snapshot = self.refresh()
+        self.ensure_writable(snapshot)
         if snapshot.version != base_version:
             raise conflict(snapshot.version)
         prepared = self._prepare(snapshot, raw)
         try:
             return await self._writer.save(prepared, base_version)
+        except ProfileAssetsInvalid as exc:
+            raise invalid(exc.problems) from None
         except ProfileConflict as exc:
             raise conflict(exc.current_version) from None
         except ProfileWriteError as exc:
@@ -293,8 +304,8 @@ class CvEditingService:
     async def restore(self, user: User, base_version: str, snapshot_id: str) -> str:
         """`POST /api/v1/profile/restore`: save a snapshot as the new profile content."""
         require_editor(user, self._store.current)
-        self.ensure_writable(self._store.current)
         current = self.refresh()
+        self.ensure_writable(current)
         if current.version != base_version:
             raise conflict(current.version)
         try:
