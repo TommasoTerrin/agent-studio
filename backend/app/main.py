@@ -19,6 +19,7 @@ from app.api.v1 import (
     profile,
     runs,
     system,
+    workouts,
 )
 from app.core.csrf import CsrfOriginMiddleware
 from app.core.errors import register_error_handlers
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(artifacts.router)
     api_v1.include_router(cv.router)
     api_v1.include_router(runs.router)
+    api_v1.include_router(workouts.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
     app.include_router(api_v1)

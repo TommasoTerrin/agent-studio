@@ -63,7 +63,7 @@ Rules for every task:
 
 ## 4. Plans API (signed-in)
 
-- [ ] 4.1 TDD `WorkoutService.save` (decision 1): source run checks (404 foreign or unknown, 422
+- [x] 4.1 TDD `WorkoutService.save` (decision 1): source run checks (404 foreign or unknown, 422
   `invalid_source_run`), structural match with the draft, no missing value, idempotent on
   `source_run_id`, token generation. Verify: integration tests for every scenario of the
   "Save a draft as a plan", "Source draft run checks", "Server-side validation" and "Idempotent save"
