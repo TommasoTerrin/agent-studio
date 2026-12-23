@@ -83,8 +83,12 @@ async def list_conversations(
     session: SessionDep,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    exclude_agent_id: Annotated[list[str] | None, Query()] = None,
 ) -> ConversationListOut:
-    items, total = await ConversationService(session).list_for_user(user.id, page, page_size)
+    """The caller's conversations; `exclude_agent_id` (repeatable) leaves the named agents out."""
+    items, total = await ConversationService(session).list_for_user(
+        user.id, page, page_size, exclude_agent_id or []
+    )
     return ConversationListOut(
         items=[ConversationOut.of(c) for c in items], page=page, page_size=page_size, total=total
     )

@@ -165,3 +165,67 @@ async def test_adding_a_message_updates_the_conversation_time(
         await session.commit()
     data = (await client.get("/api/v1/conversations")).json()
     assert [c["id"] for c in data["items"]] == [first["id"], second["id"]]
+
+
+async def create_for(client: httpx.AsyncClient, agent_id: str) -> str:
+    r = await client.post("/api/v1/conversations", json={"agent_id": agent_id})
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+async def test_exclude_agent_id_leaves_out_the_named_agents(
+    client: httpx.AsyncClient,
+) -> None:
+    await register(client)
+    screening = await create_for(client, "job-screening")
+    workout = await create_for(client, "workout")
+
+    everything = (await client.get("/api/v1/conversations")).json()
+    filtered = (
+        await client.get("/api/v1/conversations", params={"exclude_agent_id": "workout"})
+    ).json()
+
+    assert {c["id"] for c in everything["items"]} == {screening, workout}
+    assert [c["id"] for c in filtered["items"]] == [screening]
+    assert filtered["total"] == 1
+    assert filtered["page"] == 1 and filtered["page_size"] == 20
+
+
+async def test_exclude_agent_id_is_repeatable_and_keeps_the_order(
+    client: httpx.AsyncClient,
+) -> None:
+    await register(client)
+    first = await create_for(client, "job-screening")
+    await create_for(client, "workout")
+    second = await create_for(client, "job-screening")
+
+    one = (
+        await client.get("/api/v1/conversations", params=[("exclude_agent_id", "workout")])
+    ).json()
+    both = (
+        await client.get(
+            "/api/v1/conversations",
+            params=[
+                ("exclude_agent_id", "workout"),
+                ("exclude_agent_id", "job-screening"),
+            ],
+        )
+    ).json()
+
+    assert [c["id"] for c in one["items"]] == [second, first]
+    assert both["items"] == []
+    assert both["total"] == 0
+
+
+async def test_exclude_unknown_agent_changes_nothing(client: httpx.AsyncClient) -> None:
+    await register(client)
+    screening = await create_for(client, "job-screening")
+    workout = await create_for(client, "workout")
+
+    plain = (await client.get("/api/v1/conversations")).json()
+    unknown = (
+        await client.get("/api/v1/conversations", params={"exclude_agent_id": "does-not-exist"})
+    ).json()
+
+    assert unknown == plain
+    assert {c["id"] for c in unknown["items"]} == {screening, workout}
