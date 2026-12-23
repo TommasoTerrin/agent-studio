@@ -312,7 +312,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   profile. Report results to Claude Code without pasting profile text.
 - [ ] 7.2 Integration tests run by Claude Code: `uv run alembic upgrade head && uv run alembic check && uv run pytest -m integration`
   on the test database, plus `npx playwright test`; results reported.
-- [ ] 7.3 Final `/code-review` by Claude Code on the branch diff; fix the findings and re-run 6.6.
+- [x] 7.3 Final `/code-review` by Claude Code on the branch diff; fix the findings and re-run 6.6.
 - [ ] 7.4 PR body (template in `docs/development-workflow.md`): Verification line with the real-model run
   (model id, native/prompted, one proposal accepted, one refund observed; no keys, no profile text),
   the pyright 0-error confirmation, and the note that the Docker mount for `profiles/private/` is now
