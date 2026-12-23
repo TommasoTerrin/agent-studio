@@ -88,10 +88,10 @@ Rules for every task:
 
 ## 6. Conversations and the workout chat
 
-- [ ] 6.1 TDD `exclude_agent_id` (repeatable) on `GET /api/v1/conversations`. If `feat/cv-editing` has
+- [x] 6.1 TDD `exclude_agent_id` (repeatable) on `GET /api/v1/conversations`. If `feat/cv-editing` has
   merged, rebase on `main` first and build on its `HIDDEN_AGENTS` query. Verify: integration tests for
   the three scenarios of the `conversations` delta.
-- [ ] 6.2 Frontend hooks (from `frontend/`): `c/layout.tsx` requests `exclude_agent_id=workout`;
+- [x] 6.2 Frontend hooks (from `frontend/`): `c/layout.tsx` requests `exclude_agent_id=workout`;
   `c/[id]/page.tsx` redirects workout conversations to `/workouts/c/<id>`. No other screening file
   changes. Verify: `npm run lint && npm run typecheck` and a Playwright test for the redirect.
 - [ ] 6.3 `lib/workouts.ts` types and fetchers; `/workouts/new` (description textarea with counter,
