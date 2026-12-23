@@ -290,7 +290,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   (no new migration is expected: `alembic check` must report no drift); frontend `npm ci && npm run lint && npm run typecheck && npm run build`;
   `docker compose up --build -d` smoke check (`http://localhost:3000/api/v1/health/ready` returns 200) and
   `npx playwright test`. Record the outputs in the commit message.
-- [ ] 6.7 Privacy check of the branch: `git diff main --name-only` contains no `.env`, nothing under
+- [x] 6.7 Privacy check of the branch: `git diff main --name-only` contains no `.env`, nothing under
   `backend/profiles/private/`, no `*.private.*`, nothing under `backend/var/`; `git diff main -- backend/profiles`
   shows only the commented `retired_ids` example in `TEMPLATE.yaml`; the SHA-256 of the three committed
   profiles is unchanged; `git diff main | grep -E "sk-[A-Za-z0-9]{16,}"` finds nothing. Then **stop**: do not run
