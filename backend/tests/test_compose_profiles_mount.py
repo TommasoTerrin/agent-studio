@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any, cast
 
-from ruamel.yaml import YAML
+from app.profile.yaml_io import load_yaml_text, to_plain
 
 REPO = Path(__file__).resolve().parents[2]
 COMPOSE = REPO / "docker-compose.yml"
@@ -13,8 +13,8 @@ READ_WRITE = "./backend/profiles/private:/app/profiles/private"
 
 
 def _backend_volumes() -> list[Any]:
-    text = COMPOSE.read_text(encoding="utf-8")
-    document = cast("dict[str, Any]", YAML(typ="safe").load(text))
+    plain = to_plain(load_yaml_text(COMPOSE.read_text(encoding="utf-8")))
+    document = cast("dict[str, Any]", plain)
     services = cast("dict[str, Any]", document["services"])
     backend = cast("dict[str, Any]", services["backend"])
     return cast("list[Any]", backend["volumes"])
