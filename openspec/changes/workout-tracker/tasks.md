@@ -106,7 +106,7 @@ Rules for every task:
 
 ## 7. Tracker and insights pages
 
-- [ ] 7.1 `/w/[token]` outside the `(app)` group, mobile-first (decision 7): blocks per exercise with
+- [x] 7.1 `/w/[token]` outside the `(app)` group, mobile-first (decision 7): blocks per exercise with
   target, rest and last time, sets ticked in order, prefilled editable inputs, add set, undo, finish.
   Verify: Playwright at 360px in a context without cookies logs two sets, reloads (session resumed),
   finishes; no horizontal scroll.

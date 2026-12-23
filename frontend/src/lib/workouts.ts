@@ -221,3 +221,99 @@ export async function regenerateToken(planId: string): Promise<PlanOut | null> {
     return null;
   }
 }
+
+// ---- Anonymous tracker (public API) ----
+
+/** A logged set as the tracker sees it: nothing but the numbers. */
+export type TrackerSet = {
+  set_no: number;
+  reps: number | null;
+  seconds: number | null;
+  load_kg: number | null;
+};
+
+/** What the tracker knows of one exercise: the plan, what is logged and the last session's set. */
+export type TrackerExercise = {
+  id: string;
+  name: string;
+  notes: string | null;
+  kind: ExerciseKind;
+  sets: number | null;
+  reps_min: number | null;
+  reps_max: number | null;
+  seconds: number | null;
+  load_kg: number | null;
+  rest_s: number | null;
+  logged: TrackerSet[];
+  /** The prefill of the next set: the last set logged now, else the plan's values. */
+  next: TrackerSet;
+  last_time: TrackerSet | null;
+};
+
+export type TrackerState = {
+  title: string;
+  exercises: TrackerExercise[];
+  /** The session in progress, if any. */
+  session: { started_at: string } | null;
+};
+
+export type TrackerResult =
+  | { ok: true; state: TrackerState }
+  | { ok: false; code: string; message: string };
+
+const TRACKER_MESSAGES: Record<string, string> = {
+  not_found: "This link is no longer valid. Open a fresh link from your plans.",
+  no_session: "This workout has ended. Start a new session to log sets.",
+  csrf_failed: "This request was blocked. Reload the page and try again.",
+  validation_error: "That set was not accepted. Check the values and try again.",
+  bad_gateway: "The connection was interrupted. Try again.",
+};
+
+async function trackerRequest(path: string, init?: RequestInit): Promise<TrackerResult> {
+  let response: Response;
+  try {
+    response = await fetch(path, { cache: "no-store", ...init });
+  } catch {
+    return { ok: false, code: "bad_gateway", message: TRACKER_MESSAGES.bad_gateway ?? "" };
+  }
+  if (response.ok) return { ok: true, state: (await response.json()) as TrackerState };
+  const problem = (await response.json().catch(() => ({}))) as { code?: string };
+  const code = problem.code ?? "unknown";
+  return {
+    ok: false,
+    code,
+    message: TRACKER_MESSAGES[code] ?? "The request could not be completed. Try again.",
+  };
+}
+
+const trackerPath = (token: string) => `/api/v1/public/workouts/${encodeURIComponent(token)}`;
+
+/** Start a session, or resume the one already in progress. */
+export function startSession(token: string): Promise<TrackerResult> {
+  return trackerRequest(`${trackerPath(token)}/session`, { method: "POST" });
+}
+
+/** Log one set of an exercise, in order. */
+export function logSet(
+  token: string,
+  set: { exercise_id: string; set_no: number; reps?: number; seconds?: number; load_kg?: number },
+): Promise<TrackerResult> {
+  return trackerRequest(`${trackerPath(token)}/session/sets`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(set),
+  });
+}
+
+/** Remove the most recently logged set of one exercise. */
+export function undoLastSet(token: string, exerciseId: string): Promise<TrackerResult> {
+  return trackerRequest(
+    `${trackerPath(token)}/session/sets/last?exercise_id=${encodeURIComponent(exerciseId)}`,
+    { method: "DELETE" },
+  );
+}
+
+/** Complete the session in progress (or discard it when nothing was logged). */
+export function finishSession(token: string): Promise<TrackerResult> {
+  return trackerRequest(`${trackerPath(token)}/session/finish`, { method: "POST" });
+}
