@@ -4,10 +4,14 @@ import { CheckIcon, CopyIcon, TriangleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
+  DRAFT_LIMITS,
   fetchSavedState,
   savePlan,
   type DraftExercise,
+  type ExerciseKind,
   type MissingField,
   type PlanOut,
   type SaveFailure,
@@ -25,7 +29,7 @@ function kg(value: number): string {
 }
 
 /** The planned target of one exercise as one line: `4 × 8–10 @ 60 kg`, `3 × 45 s`, `3 × 10`. */
-export function targetLine(exercise: DraftExercise): string {
+function targetLine(exercise: DraftExercise): string {
   const sets = exercise.sets !== null ? String(exercise.sets) : "?";
   if (exercise.kind === "time") {
     const seconds = exercise.seconds !== null ? `${exercise.seconds} s` : "?";
@@ -40,8 +44,118 @@ export function targetLine(exercise: DraftExercise): string {
   return `${sets} × ${reps}${load}`;
 }
 
-function restLine(exercise: DraftExercise): string | null {
-  return exercise.rest_s !== null && exercise.rest_s > 0 ? `rest ${exercise.rest_s} s` : null;
+/** The editable text of one exercise: every value is a string, empty until the user fills it. */
+type EditExercise = {
+  name: string;
+  notes: string;
+  sets: string;
+  reps_min: string;
+  reps_max: string;
+  seconds: string;
+  load_kg: string;
+  rest_s: string;
+};
+
+const text = (value: number | string | null): string => (value === null ? "" : String(value));
+
+function toEdit(exercise: DraftExercise): EditExercise {
+  return {
+    name: exercise.name,
+    notes: exercise.notes ?? "",
+    sets: text(exercise.sets),
+    reps_min: text(exercise.reps_min),
+    reps_max: text(exercise.reps_max),
+    seconds: text(exercise.seconds),
+    load_kg: text(exercise.load_kg),
+    rest_s: text(exercise.rest_s),
+  };
+}
+
+/** A typed number or `null` when empty; `NaN` when the text is not a number. */
+function parse(raw: string): number | null {
+  const cleaned = raw.trim().replace(",", ".");
+  if (!cleaned) return null;
+  return Number(cleaned);
+}
+
+/** The required values still empty, checked here as well so Save stays disabled until filled. */
+function missingFields(edit: EditExercise, kind: ExerciseKind): MissingField[] {
+  const gaps: MissingField[] = [];
+  if (!edit.sets.trim()) gaps.push("sets");
+  if (kind === "time") {
+    if (!edit.seconds.trim()) gaps.push("seconds");
+  } else if (!edit.reps_min.trim()) {
+    gaps.push("reps_min");
+  }
+  return gaps;
+}
+
+function toExercise(edit: EditExercise, kind: ExerciseKind): DraftExercise {
+  const notes = edit.notes.trim();
+  const number = (raw: string) => {
+    const value = parse(raw);
+    return value === null || Number.isNaN(value) ? null : value;
+  };
+  return {
+    name: edit.name.trim(),
+    notes: notes || null,
+    kind,
+    sets: number(edit.sets),
+    reps_min: kind === "reps" ? number(edit.reps_min) : null,
+    reps_max: kind === "reps" ? number(edit.reps_max) : null,
+    seconds: kind === "time" ? number(edit.seconds) : null,
+    load_kg: number(edit.load_kg),
+    rest_s: number(edit.rest_s),
+  };
+}
+
+function rangeProblem(raw: string, limits: { min: number; max: number }, whole: boolean): string {
+  const value = parse(raw);
+  if (value === null) return "";
+  if (Number.isNaN(value)) return "Enter a number.";
+  if (whole && !Number.isInteger(value)) return "Use a whole number.";
+  if (value < limits.min || value > limits.max) {
+    return `Between ${limits.min} and ${limits.max}.`;
+  }
+  return "";
+}
+
+/** Client-side problems keyed like the API's 422 field errors (`exercises.3.reps_min`). */
+function validateEdits(edits: EditExercise[], kinds: ExerciseKind[]): Record<string, string> {
+  const found: Record<string, string> = {};
+  edits.forEach((edit, index) => {
+    const kind = kinds[index];
+    const key = (field: string) => `exercises.${index}.${field}`;
+    if (!edit.name.trim()) found[key("name")] = "Name the exercise.";
+    else if (edit.name.trim().length > DRAFT_LIMITS.name.max) {
+      found[key("name")] = `${DRAFT_LIMITS.name.max} characters at most.`;
+    }
+    if (edit.notes.trim().length > DRAFT_LIMITS.notes.max) {
+      found[key("notes")] = `${DRAFT_LIMITS.notes.max} characters at most.`;
+    }
+    const checks: [string, string, { min: number; max: number }, boolean][] = [
+      ["sets", edit.sets, DRAFT_LIMITS.sets, true],
+    ];
+    if (kind === "time") checks.push(["seconds", edit.seconds, DRAFT_LIMITS.seconds, true]);
+    if (kind === "reps") {
+      checks.push(["reps_min", edit.reps_min, DRAFT_LIMITS.reps, true]);
+      checks.push(["reps_max", edit.reps_max, DRAFT_LIMITS.reps, true]);
+    }
+    checks.push(["load_kg", edit.load_kg, DRAFT_LIMITS.load, false]);
+    checks.push(["rest_s", edit.rest_s, DRAFT_LIMITS.rest, true]);
+    for (const [field, raw, limits, whole] of checks) {
+      const problem = rangeProblem(raw, limits, whole);
+      if (problem) found[key(field)] = problem;
+    }
+    if (kind === "reps" && edit.reps_max.trim() && edit.reps_min.trim()) {
+      const low = parse(edit.reps_min);
+      const high = parse(edit.reps_max);
+      if (low !== null && high !== null && high < low) {
+        found[key("reps_max")] = "Must not be below the minimum reps.";
+      }
+    }
+  });
+  return found;
 }
 
 type Props = {
@@ -53,6 +167,8 @@ type Props = {
 export function WorkoutDraftCard({ data, idle = true }: Props) {
   const router = useRouter();
   const { draft } = data;
+  const kinds = draft.exercises.map((exercise) => exercise.kind);
+  const [edits, setEdits] = useState<EditExercise[]>(() => draft.exercises.map(toEdit));
   const [saved, setSaved] = useState<PlanOut | null>(null);
   const [checking, setChecking] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -71,16 +187,30 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
     };
   }, [data.run_id]);
 
-  const missing = data.missing;
-  const missingCount = missing.length;
-  const missingFor = (index: number) =>
-    missing.filter((item) => item.exercise === index).map((item) => item.field);
+  const exercises = edits.map((edit, index) => toExercise(edit, kinds[index]));
+  const gapsPerExercise = edits.map((edit, index) => missingFields(edit, kinds[index]));
+  const missingCount = gapsPerExercise.reduce((total, gaps) => total + gaps.length, 0);
+  const problems = validateEdits(edits, kinds);
+  const hasProblems = Object.keys(problems).length > 0;
+  const blocked = missingCount > 0 || hasProblems;
+
+  function update(index: number, field: keyof EditExercise, value: string) {
+    setEdits((current) =>
+      current.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
+    );
+    if (failure) setFailure(null);
+  }
+
+  function problemFor(index: number, field: string): string | undefined {
+    const key = `exercises.${index}.${field}`;
+    return problems[key] ?? failure?.fields[key];
+  }
 
   async function handleSave() {
-    if (saving || missingCount > 0) return;
+    if (saving || blocked || !idle) return;
     setSaving(true);
     setFailure(null);
-    const result = await savePlan(data.run_id, { title: draft.title, exercises: draft.exercises });
+    const result = await savePlan(data.run_id, { title: draft.title, exercises });
     setSaving(false);
     if (result.ok) {
       setSaved(result.plan);
@@ -112,30 +242,119 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
       </header>
 
       <ol className="divide-y divide-border">
-        {draft.exercises.map((exercise, index) => {
-          const gaps = missingFor(index);
-          const rest = restLine(exercise);
+        {edits.map((edit, index) => {
+          const kind = kinds[index];
+          const gaps = gapsPerExercise[index];
+          const exercise = exercises[index];
           return (
-            <li key={index} data-testid="draft-exercise" className="px-4 py-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h4 className="font-medium break-words">{exercise.name}</h4>
-                <p className="tabular-nums text-sm text-muted-foreground">{targetLine(exercise)}</p>
-              </div>
-              {exercise.notes ? (
-                <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground break-words">
-                  {exercise.notes}
-                </p>
-              ) : null}
-              {rest ? <p className="mt-1 text-sm text-muted-foreground">{rest}</p> : null}
-              {gaps.length > 0 ? (
-                <p
-                  data-testid="draft-missing"
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-sm text-destructive"
-                >
-                  <TriangleAlertIcon aria-hidden className="size-3.5" />
-                  Missing: {gaps.map((field) => FIELD_LABELS[field]).join(", ")}
-                </p>
-              ) : null}
+            <li key={index} data-testid="draft-exercise" className="flex flex-col gap-2 px-4 py-3">
+              {saved ? (
+                <SavedExercise exercise={exercise} complete={gaps.length === 0} />
+              ) : (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor={`ex-${index}-name`} className="text-muted-foreground">
+                      Exercise {index + 1}
+                    </Label>
+                    <Input
+                      id={`ex-${index}-name`}
+                      value={edit.name}
+                      onChange={(event) => update(index, "name", event.target.value)}
+                      aria-invalid={problemFor(index, "name") ? true : undefined}
+                      aria-describedby={problemFor(index, "name") ? `ex-${index}-name-error` : undefined}
+                      className="font-medium"
+                    />
+                    {problemFor(index, "name") ? (
+                      <p id={`ex-${index}-name-error`} className="text-sm text-destructive">
+                        {problemFor(index, "name")}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
+                    <NumberField
+                      id={`ex-${index}-sets`}
+                      label="Sets"
+                      value={edit.sets}
+                      onChange={(value) => update(index, "sets", value)}
+                      problem={problemFor(index, "sets")}
+                    />
+                    {kind === "time" ? (
+                      <NumberField
+                        id={`ex-${index}-seconds`}
+                        label="Seconds"
+                        value={edit.seconds}
+                        onChange={(value) => update(index, "seconds", value)}
+                        problem={problemFor(index, "seconds")}
+                      />
+                    ) : (
+                      <>
+                        <NumberField
+                          id={`ex-${index}-reps-min`}
+                          label="Min reps"
+                          value={edit.reps_min}
+                          onChange={(value) => update(index, "reps_min", value)}
+                          problem={problemFor(index, "reps_min")}
+                        />
+                        <NumberField
+                          id={`ex-${index}-reps-max`}
+                          label="Max reps"
+                          value={edit.reps_max}
+                          onChange={(value) => update(index, "reps_max", value)}
+                          problem={problemFor(index, "reps_max")}
+                        />
+                      </>
+                    )}
+                    <NumberField
+                      id={`ex-${index}-load`}
+                      label="Load (kg)"
+                      value={edit.load_kg}
+                      onChange={(value) => update(index, "load_kg", value)}
+                      problem={problemFor(index, "load_kg")}
+                      placeholder="none"
+                    />
+                    <NumberField
+                      id={`ex-${index}-rest`}
+                      label="Rest (s)"
+                      value={edit.rest_s}
+                      onChange={(value) => update(index, "rest_s", value)}
+                      problem={problemFor(index, "rest_s")}
+                      placeholder="none"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor={`ex-${index}-notes`} className="font-normal text-muted-foreground">
+                      Notes
+                    </Label>
+                    <Input
+                      id={`ex-${index}-notes`}
+                      value={edit.notes}
+                      onChange={(event) => update(index, "notes", event.target.value)}
+                      aria-invalid={problemFor(index, "notes") ? true : undefined}
+                      aria-describedby={
+                        problemFor(index, "notes") ? `ex-${index}-notes-error` : undefined
+                      }
+                      placeholder="Optional"
+                    />
+                    {problemFor(index, "notes") ? (
+                      <p id={`ex-${index}-notes-error`} className="text-sm text-destructive">
+                        {problemFor(index, "notes")}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {gaps.length > 0 ? (
+                    <p
+                      data-testid="draft-missing"
+                      className="inline-flex items-center gap-1.5 self-start rounded-md bg-destructive/10 px-2 py-1 text-sm text-destructive"
+                    >
+                      <TriangleAlertIcon aria-hidden className="size-3.5" />
+                      Missing: {gaps.map((field) => FIELD_LABELS[field]).join(", ")}
+                    </p>
+                  ) : null}
+                </>
+              )}
             </li>
           );
         })}
@@ -156,7 +375,11 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
 
       <footer className="border-t border-border px-4 py-3">
         {failure ? (
-          <p role="alert" className="mb-3 border-l-2 border-destructive pl-3 text-sm text-destructive">
+          <p
+            role="alert"
+            data-testid="draft-error"
+            className="mb-3 border-l-2 border-destructive pl-3 text-sm text-destructive"
+          >
             {failure.message}
           </p>
         ) : null}
@@ -171,7 +394,7 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
               size="lg"
               className="px-4"
               data-testid="draft-save"
-              disabled={saving || !idle || missingCount > 0}
+              disabled={saving || !idle || blocked}
               onClick={() => void handleSave()}
             >
               {saving ? "Saving…" : "Save plan"}
@@ -179,12 +402,75 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
             <p className="text-sm text-muted-foreground">
               {missingCount > 0
                 ? `Fill the ${missingCount === 1 ? "missing value" : `${missingCount} missing values`} to save the plan.`
-                : "Saving is free and creates the tracker link."}
+                : hasProblems
+                  ? "Fix the highlighted values to save the plan."
+                  : "Saving is free and creates the tracker link."}
             </p>
           </div>
         )}
       </footer>
     </article>
+  );
+}
+
+function NumberField({
+  id,
+  label,
+  value,
+  onChange,
+  problem,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  problem: string | undefined;
+  placeholder?: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Label htmlFor={id} className="font-normal text-muted-foreground">
+        {label}
+      </Label>
+      <Input
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder={placeholder}
+        className="tabular-nums"
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${id}-error` : undefined}
+      />
+      {problem ? (
+        <p id={`${id}-error`} className="text-sm text-destructive">
+          {problem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The plan is immutable once saved: the card shows what was saved instead of inputs. */
+function SavedExercise({ exercise, complete }: { exercise: DraftExercise; complete: boolean }) {
+  const rest = exercise.rest_s !== null && exercise.rest_s > 0 ? `rest ${exercise.rest_s} s` : null;
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h4 className="font-medium break-words">{exercise.name}</h4>
+        {/* Values filled in the card live only in the saved plan: after a reload the draft still
+            carries them empty, so no half-empty target line is shown. */}
+        {complete ? (
+          <p className="tabular-nums text-sm text-muted-foreground">{targetLine(exercise)}</p>
+        ) : null}
+      </div>
+      {exercise.notes ? (
+        <p className="max-w-[60ch] text-sm text-muted-foreground break-words">{exercise.notes}</p>
+      ) : null}
+      {rest ? <p className="text-sm text-muted-foreground">{rest}</p> : null}
+    </>
   );
 }
 

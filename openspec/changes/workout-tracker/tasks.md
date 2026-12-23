@@ -99,7 +99,7 @@ Rules for every task:
   `WorkoutChat` (`useChat` + `DefaultChatTransport`, generic `Message` primitives, run status, failure
   and refund messages via `describeRunError`). Verify: Playwright with `AGENT_MODEL=test` starts a draft
   and sees the card.
-- [ ] 6.4 `WorkoutDraftCard`: missing values highlighted, remarks, editable names, notes and numbers
+- [x] 6.4 `WorkoutDraftCard`: missing values highlighted, remarks, editable names, notes and numbers
   only, Save disabled while anything is missing, 422 field errors shown, "Saved" state with copy link
   after reload. Verify: Playwright fills a gap, saves, reloads and sees the saved state; a test with
   `<script>` in a name shows it as text.
