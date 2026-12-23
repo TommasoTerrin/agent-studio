@@ -8,6 +8,8 @@ import {
   type Problems,
   type RewriteTarget,
   type ServerProblem,
+  type Snapshot,
+  type SnapshotDetail,
 } from "./types";
 
 type ProblemBody = {
@@ -185,3 +187,20 @@ export async function fetchConversation(conversationId: string): Promise<Convers
     return null;
   }
 }
+
+/** `GET /api/v1/profile/history`: every stored snapshot, newest first. */
+export const historyList = () =>
+  request<{ history: Snapshot[] }>("/api/v1/profile/history", { method: "GET" });
+
+/** `GET /api/v1/profile/history/{id}`: one snapshot with its diff against the current profile. */
+export const snapshotDetail = (snapshotId: string) =>
+  request<SnapshotDetail>(`/api/v1/profile/history/${encodeURIComponent(snapshotId)}`, {
+    method: "GET",
+  });
+
+/** `POST /api/v1/profile/restore`: save a snapshot as the new profile content. */
+export const restoreSnapshot = (baseVersion: string, snapshotId: string) =>
+  request<{ version: string }>("/api/v1/profile/restore", {
+    method: "POST",
+    body: JSON.stringify({ base_version: baseVersion, snapshot_id: snapshotId }),
+  });

@@ -108,6 +108,14 @@ export function draftHasTarget(draft: Draft, target: RewriteTarget): boolean {
   return draft.projects.some((item) => item.id === target.id);
 }
 
+/** One history snapshot as the drawer shows it: the snapshot, its draft and its diff to now. */
+export type SnapshotDetail = {
+  snapshot: Snapshot;
+  profile: Draft | null;
+  changes: Change[];
+  problems: ServerProblem[];
+};
+
 export type Change = { path: string; label: string; before: string | null; after: string | null };
 export type NewId = { path: string; id: string };
 export type Preview = { html: string; changes: Change[]; new_ids: NewId[]; version: string };

@@ -19,13 +19,21 @@ export default async function CvPage() {
   if (edit.data?.editable) return <CvEditor initial={edit.data} />;
 
   const status = edit.data ? 200 : await backendStatus("/api/v1/cv");
+  // Read-only reasons: the state endpoint's reason for administrators, or the refusal itself.
+  const reason = edit.data
+    ? edit.data.reason
+    : edit.status === 403
+      ? "admin_only"
+      : edit.status === 404
+        ? "unavailable"
+        : null;
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8">
       <h1 className="font-heading text-3xl tracking-tight">CV</h1>
       <p className="mt-2 max-w-prose text-muted-foreground">
         Your CV, rendered from the candidate profile on two A4 pages.
       </p>
-      {edit.data ? <ReadOnlyNotice reason={edit.data.reason} readmeUrl={readmeUrl()} /> : null}
+      {status === 200 && reason ? <ReadOnlyNotice reason={reason} readmeUrl={readmeUrl()} /> : null}
       {status === 200 ? (
         <CvPreview />
       ) : (

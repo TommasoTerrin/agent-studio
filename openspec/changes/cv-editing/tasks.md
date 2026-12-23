@@ -257,7 +257,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   **Edit then accept**, **Reject**; outdated state disables Accept; failures show the server message and
   "credit refunded". Accept/edit only change the draft. Verify: lint, typecheck, build; manual check with
   `AGENT_MODEL=test`.
-- [ ] 6.3 History and the two-page warning: history drawer (list, view snapshot with its changes against the
+- [x] 6.3 History and the two-page warning: history drawer (list, view snapshot with its changes against the
   current profile, **Restore** with confirmation, conflict handling); `measureSheets(document)` pure
   function (design decision 9; 296 mm probe, 1 px tolerance, more than two sheets counts) used for the
   current and the draft preview, warning text "The CV is longer than two pages (page N overflows)" that

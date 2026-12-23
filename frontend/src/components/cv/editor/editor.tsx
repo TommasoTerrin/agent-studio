@@ -1,9 +1,11 @@
 "use client";
 
+import { HistoryIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { previewDraft, saveDraft } from "./api";
+import { HistoryDrawer } from "./history";
 import { PreviewPanel, type PreviewState } from "./preview";
 import { RewriteProvider, type RewriteContextValue } from "./proposals";
 import {
@@ -53,6 +55,7 @@ export function CvEditor({ initial }: { initial: EditorState }) {
   const [banner, setBanner] = useState<Banner | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
 
   const notice = useCallback(
@@ -280,6 +283,14 @@ export function CvEditor({ initial }: { initial: EditorState }) {
             Save stays disabled until the draft has been previewed as it is now.
             A preview writes nothing and costs no credits.
           </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 w-full justify-center"
+            onClick={() => setHistoryOpen(true)}
+          >
+            <HistoryIcon aria-hidden /> History
+          </Button>
           <dl className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">Draft</dt>
@@ -298,6 +309,15 @@ export function CvEditor({ initial }: { initial: EditorState }) {
           </dl>
         </aside>
       </div>
+
+      {historyOpen ? (
+        <HistoryDrawer
+          history={initial.history}
+          version={version}
+          onClose={() => setHistoryOpen(false)}
+          onConflict={conflictNotice}
+        />
+      ) : null}
     </div>
   );
 }

@@ -8,6 +8,8 @@ const REASONS: Record<string, string> = {
   unsupported_yaml:
     "The profile file uses YAML the editor cannot rewrite without losing it (anchors, aliases or flow collections).",
   not_writable: "The profile file or its folder is not writable by the application.",
+  admin_only: "Editing the profile is limited to administrators on this deployment.",
+  unavailable: "The active profile is not editable from this account.",
 };
 
 /** Why the CV is read-only, with the README section that explains how to use your own profile. */

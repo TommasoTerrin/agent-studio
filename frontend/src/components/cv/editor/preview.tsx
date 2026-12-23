@@ -1,5 +1,7 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
+import { measureSheets, overflowWarning, type SheetMeasurement } from "@/lib/sheets";
 import type { Preview } from "./types";
 
 /** Script-less, like the CV preview: the document is inert either way. */
@@ -25,14 +27,50 @@ function Sheet({
   src?: string;
   srcDoc?: string;
 }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const source = srcDoc ?? src ?? "";
+  // A measurement belongs to the document it measured: a new preview never shows the old warning.
+  const [measured, setMeasured] = useState<{ source: string; value: SheetMeasurement } | null>(
+    null,
+  );
+
+  const measure = useCallback(() => {
+    const doc = frame.current?.contentDocument;
+    if (!doc || !doc.body) return;
+    try {
+      setMeasured({ source, value: measureSheets(doc) });
+    } catch {
+      setMeasured(null);
+    }
+  }, [source]);
+
+  // The page is server-rendered, so the frame can finish loading before hydration attaches
+  // onLoad; in that case the load event is never seen.
+  useEffect(() => {
+    const doc = frame.current?.contentDocument;
+    if (doc && doc.readyState === "complete" && doc.URL !== "about:blank") measure();
+  }, [measure]);
+
+  const measurement = measured && measured.source === source ? measured.value : null;
+  const warning = overflowWarning(measurement);
   return (
     <figure className="flex flex-col gap-2">
       <figcaption className="text-sm font-medium">{caption}</figcaption>
+      {warning ? (
+        <p
+          role="status"
+          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+        >
+          {warning}
+        </p>
+      ) : null}
       <iframe
+        ref={frame}
         title={title}
         src={src}
         srcDoc={srcDoc}
         sandbox={PREVIEW_SANDBOX}
+        onLoad={measure}
         className="h-[70vh] min-h-[28rem] w-full rounded-md border border-border bg-white"
       />
     </figure>
