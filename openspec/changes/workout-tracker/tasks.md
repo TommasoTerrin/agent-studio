@@ -94,7 +94,7 @@ Rules for every task:
 - [x] 6.2 Frontend hooks (from `frontend/`): `c/layout.tsx` requests `exclude_agent_id=workout`;
   `c/[id]/page.tsx` redirects workout conversations to `/workouts/c/<id>`. No other screening file
   changes. Verify: `npm run lint && npm run typecheck` and a Playwright test for the redirect.
-- [ ] 6.3 `lib/workouts.ts` types and fetchers; `/workouts/new` (description textarea with counter,
+- [x] 6.3 `lib/workouts.ts` types and fetchers; `/workouts/new` (description textarea with counter,
   cost and balance, creates the conversation and sends the first message); `/workouts/c/[id]` with
   `WorkoutChat` (`useChat` + `DefaultChatTransport`, generic `Message` primitives, run status, failure
   and refund messages via `describeRunError`). Verify: Playwright with `AGENT_MODEL=test` starts a draft
