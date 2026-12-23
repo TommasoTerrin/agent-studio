@@ -122,3 +122,40 @@ class SavedStateOut(BaseModel):
 
     saved: bool
     plan: PlanOut | None
+
+
+class PublicSetOut(BaseModel):
+    """A logged set as the tracker shows it: nothing but the numbers."""
+
+    set_no: int
+    reps: int | None = None
+    seconds: int | None = None
+    load_kg: float | None = None
+
+
+class PublicExerciseOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    notes: str | None
+    kind: str
+    sets: int | None
+    reps_min: int | None
+    reps_max: int | None
+    seconds: int | None
+    load_kg: float | None
+    rest_s: int | None
+    logged: list[PublicSetOut]
+    next: PublicSetOut
+    last_time: PublicSetOut | None
+
+
+class PublicSessionOut(BaseModel):
+    started_at: datetime
+
+
+class PublicStateOut(BaseModel):
+    """Everything the tracker may see of one plan: no owner, no other plan, no past sessions."""
+
+    title: str
+    exercises: list[PublicExerciseOut]
+    session: PublicSessionOut | None

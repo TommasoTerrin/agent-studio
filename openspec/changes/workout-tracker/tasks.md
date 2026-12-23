@@ -81,7 +81,7 @@ Rules for every task:
 - [x] 5.2 TDD set logging: in order only, prefilled values validated against draft limits, extra sets,
   undo of the last set only. Verify: integration tests per scenario of "Logging sets in order",
   "Undo the last set" and "Extra sets".
-- [ ] 5.3 Routes under `/api/v1/public/workouts/{token}` with explicit response models ("last time"
+- [x] 5.3 Routes under `/api/v1/public/workouts/{token}` with explicit response models ("last time"
   from the latest completed session). Verify: integration tests that unknown and regenerated tokens give
   identical 404 bodies, the response has no owner identity or other plan, and a POST with a foreign
   `Origin` gets 403 `csrf_failed`.

@@ -13,7 +13,15 @@ from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError, NotFoundError
 from app.models.workout import WorkoutExercise, WorkoutPlan, WorkoutSession, WorkoutSet
-from app.modules.workouts.schemas import SetIn, field_error, load_decimal
+from app.modules.workouts.schemas import (
+    PublicExerciseOut,
+    PublicSessionOut,
+    PublicSetOut,
+    PublicStateOut,
+    SetIn,
+    field_error,
+    load_decimal,
+)
 
 STALE_AFTER = timedelta(hours=24)
 
@@ -156,6 +164,67 @@ class TrackerService:
                 return exercise
         raise NotFoundError(title="Exercise not found")
 
+    async def state(self, plan: WorkoutPlan) -> PublicStateOut:
+        """The plan, the session in progress and each exercise's last set: all the tracker sees."""
+        await self.close_stale(plan)
+        current = await self.in_progress(plan.id)
+        logged = await self._sets_by_exercise(current.id) if current is not None else {}
+        last_time = await self._last_time(plan.id)
+        exercises = [
+            _exercise_out(
+                exercise,
+                logged.get(exercise.id, []),
+                last_time.get(exercise.id),
+            )
+            for exercise in plan.exercises
+        ]
+        return PublicStateOut(
+            title=plan.title,
+            exercises=exercises,
+            session=(
+                PublicSessionOut(started_at=current.started_at) if current is not None else None
+            ),
+        )
+
+    async def _sets_by_exercise(self, session_id: uuid.UUID) -> dict[uuid.UUID, list[WorkoutSet]]:
+        statement = (
+            select(WorkoutSet)
+            .where(WorkoutSet.session_id == session_id)
+            .order_by(WorkoutSet.exercise_id, WorkoutSet.set_no)
+        )
+        grouped: dict[uuid.UUID, list[WorkoutSet]] = {}
+        for row in (await self.session.execute(statement)).scalars():
+            grouped.setdefault(row.exercise_id, []).append(row)
+        return grouped
+
+    async def _last_time(self, plan_id: uuid.UUID) -> dict[uuid.UUID, WorkoutSet]:
+        """Per exercise, the last logged set of the plan's most recent completed session."""
+        latest = (
+            await self.session.execute(
+                select(WorkoutSession.id)
+                .where(
+                    WorkoutSession.plan_id == plan_id,
+                    WorkoutSession.status == "completed",
+                )
+                .order_by(
+                    WorkoutSession.ended_at.desc().nulls_last(),
+                    WorkoutSession.started_at.desc(),
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if latest is None:
+            return {}
+        statement = (
+            select(WorkoutSet)
+            .where(WorkoutSet.session_id == latest)
+            .order_by(WorkoutSet.exercise_id, WorkoutSet.set_no.desc())
+        )
+        last: dict[uuid.UUID, WorkoutSet] = {}
+        for row in (await self.session.execute(statement)).scalars():
+            last.setdefault(row.exercise_id, row)
+        return last
+
     async def _require_session(self, plan_id: uuid.UUID) -> WorkoutSession:
         session = await self.in_progress(plan_id)
         if session is None:
@@ -174,6 +243,50 @@ class TrackerService:
     async def _has_sets(self, session_id: uuid.UUID) -> bool:
         statement = select(exists().where(WorkoutSet.session_id == session_id))
         return bool((await self.session.execute(statement)).scalar_one())
+
+
+def _set_out(row: WorkoutSet) -> PublicSetOut:
+    return PublicSetOut(
+        set_no=row.set_no,
+        reps=row.reps,
+        seconds=row.seconds,
+        load_kg=None if row.load_kg is None else float(row.load_kg),
+    )
+
+
+def _exercise_out(
+    exercise: WorkoutExercise,
+    logged: list[WorkoutSet],
+    last_time: WorkoutSet | None,
+) -> PublicExerciseOut:
+    last = logged[-1] if logged else None
+    if exercise.kind == "reps":
+        next_reps = last.reps if last is not None else exercise.reps_min
+        next_seconds = None
+    else:
+        next_reps = None
+        next_seconds = last.seconds if last is not None else exercise.seconds
+    next_load = last.load_kg if last is not None else exercise.load_kg
+    return PublicExerciseOut(
+        id=exercise.id,
+        name=exercise.name,
+        notes=exercise.notes,
+        kind=exercise.kind,
+        sets=exercise.sets,
+        reps_min=exercise.reps_min,
+        reps_max=exercise.reps_max,
+        seconds=exercise.seconds,
+        load_kg=None if exercise.load_kg is None else float(exercise.load_kg),
+        rest_s=exercise.rest_s,
+        logged=[_set_out(row) for row in logged],
+        next=PublicSetOut(
+            set_no=(last.set_no + 1) if last is not None else 1,
+            reps=next_reps,
+            seconds=next_seconds,
+            load_kg=None if next_load is None else float(next_load),
+        ),
+        last_time=None if last_time is None else _set_out(last_time),
+    )
 
 
 def _value_errors(exercise: WorkoutExercise, entry: SetIn) -> list[dict[str, object]]:

@@ -17,6 +17,7 @@ from app.api.v1 import (
     cv,
     health,
     profile,
+    public_workouts,
     runs,
     system,
     workouts,
@@ -98,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(cv.router)
     api_v1.include_router(runs.router)
     api_v1.include_router(workouts.router)
+    api_v1.include_router(public_workouts.router)
     if settings.environment != "production":
         api_v1.include_router(system.router)
     app.include_router(api_v1)
