@@ -54,7 +54,7 @@ Rules for every task:
 - [x] 3.3 Instructions and prompt: description delimited as data, no invented values, user's own
   spelling, remarks for ignored parts, `is_workout`. Verify: a prompt test asserts the delimiters and
   that the description never appears outside them.
-- [ ] 3.4 TDD `WorkoutAgent` (`AgentDefinition`): id `workout`, cost from settings, no actions,
+- [x] 3.4 TDD `WorkoutAgent` (`AgentDefinition`): id `workout`, cost from settings, no actions,
   `conversation_title` per the `conversations` delta, `execute` returning the draft and the
   `workout-draft` data part, `not_a_workout` on `is_workout = false`, `agent_output_invalid` on a draft
   outside limits. Register it in `main.py`. Verify: `FunctionModel` tests for success, gaps, not a

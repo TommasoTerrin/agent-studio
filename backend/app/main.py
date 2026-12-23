@@ -6,6 +6,7 @@ from fastapi import APIRouter, FastAPI
 
 from app.agents.registry import AgentRegistry
 from app.agents.screening.definition import JobScreeningAgent
+from app.agents.workout.definition import WorkoutAgent
 from app.api.v1 import (
     admin,
     agents,
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings, app.state.profile, app.state.evidence_index, app.state.cv_assets
         )
     )
+    app.state.agent_registry.register(WorkoutAgent(settings))
     app.state.engine = create_engine(settings)  # lazy: no connection until first use
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
     app.state.artifact_storage = LocalArtifactStorage(settings.artifact_storage_dir)
