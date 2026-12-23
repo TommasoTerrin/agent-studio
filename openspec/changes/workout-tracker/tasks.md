@@ -78,7 +78,7 @@ Rules for every task:
 - [x] 5.1 TDD session lifecycle in the service: start or resume (concurrent starts give one session),
   finish, empty session deleted, lazy close after 24 h (inject the clock). Verify: integration tests
   per scenario of "One session in progress per plan" and "Finishing a session".
-- [ ] 5.2 TDD set logging: in order only, prefilled values validated against draft limits, extra sets,
+- [x] 5.2 TDD set logging: in order only, prefilled values validated against draft limits, extra sets,
   undo of the last set only. Verify: integration tests per scenario of "Logging sets in order",
   "Undo the last set" and "Extra sets".
 - [ ] 5.3 Routes under `/api/v1/public/workouts/{token}` with explicit response models ("last time"

@@ -7,7 +7,6 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
 from fastapi.exceptions import RequestValidationError
@@ -23,7 +22,7 @@ from app.agents.workout.schemas import ExerciseDraft, WorkoutDraft
 from app.core.errors import NotFoundError
 from app.models.chat import AgentRun
 from app.models.workout import WorkoutExercise, WorkoutPlan, WorkoutSession
-from app.modules.workouts.schemas import SavedPlanIn
+from app.modules.workouts.schemas import SavedPlanIn, field_error, load_decimal
 
 AGENT_ID = "workout"
 DRAFT_KIND = "draft"
@@ -51,16 +50,12 @@ def new_token() -> str:
     return secrets.token_urlsafe(TOKEN_BYTES)
 
 
-def _problem(loc: tuple[str | int, ...], msg: str, kind: str) -> dict[str, Any]:
-    return {"loc": loc, "msg": msg, "type": kind}
-
-
 def _plan_errors(plan: SavedPlanIn, draft: WorkoutDraft) -> list[dict[str, Any]]:
     """Structural mismatches with the draft and values still missing, each naming its field."""
     errors: list[dict[str, Any]] = []
     if len(plan.exercises) != len(draft.exercises):
         errors.append(
-            _problem(
+            field_error(
                 ("body", "plan", "exercises"),
                 "the plan must have the same number of exercises as the draft",
                 "structure_mismatch",
@@ -72,7 +67,7 @@ def _plan_errors(plan: SavedPlanIn, draft: WorkoutDraft) -> list[dict[str, Any]]
         ):
             if submitted.kind != drafted.kind:
                 errors.append(
-                    _problem(
+                    field_error(
                         ("body", "plan", "exercises", index, "kind"),
                         f"the draft has a {drafted.kind} exercise at this position",
                         "structure_mismatch",
@@ -81,17 +76,13 @@ def _plan_errors(plan: SavedPlanIn, draft: WorkoutDraft) -> list[dict[str, Any]]
     submitted_draft = WorkoutDraft(title=plan.title, exercises=plan.exercises, remarks=[])
     for missing in compute_missing(submitted_draft):
         errors.append(
-            _problem(
+            field_error(
                 ("body", "plan", "exercises", missing.exercise, missing.field),
                 "Value required",
                 "missing",
             )
         )
     return errors
-
-
-def _load(exercise: float | None) -> Decimal | None:
-    return None if exercise is None else Decimal(str(exercise))
 
 
 def _exercise_row(position: int, exercise: ExerciseDraft) -> WorkoutExercise:
@@ -105,7 +96,7 @@ def _exercise_row(position: int, exercise: ExerciseDraft) -> WorkoutExercise:
         reps_min=exercise.reps_min,
         reps_max=exercise.reps_max,
         seconds=exercise.seconds,
-        load_kg=_load(exercise.load_kg),
+        load_kg=load_decimal(exercise.load_kg),
         rest_s=exercise.rest_s,
     )
 

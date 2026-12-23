@@ -2,18 +2,41 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.agents.workout.schemas import EXERCISES_MAX, TITLE_MAX, ExerciseDraft
+from app.agents.workout.schemas import (
+    EXERCISES_MAX,
+    LOAD_MAX,
+    LOAD_MIN,
+    REPS_MAX,
+    REPS_MIN,
+    SECONDS_MAX,
+    SECONDS_MIN,
+    TITLE_MAX,
+    ExerciseDraft,
+)
 from app.models.workout import WorkoutPlan
 
 TRACKER_PREFIX = "/w/"
+SETS_LOGGED_MAX = 50
+
+
+def field_error(loc: tuple[str | int, ...], msg: str, kind: str) -> dict[str, Any]:
+    """A validation error in the shape FastAPI uses, for checks done in the service."""
+    return {"loc": loc, "msg": msg, "type": kind}
 
 
 def tracker_link(token: str) -> str:
     """The plan's anonymous tracker path; the token is the only credential."""
     return f"{TRACKER_PREFIX}{token}"
+
+
+def load_decimal(value: float | None) -> Decimal | None:
+    """A load as stored: `None` means no added load, never 0 by default."""
+    return None if value is None else Decimal(str(value))
 
 
 class StrictModel(BaseModel):
@@ -38,6 +61,16 @@ class SavedPlanIn(StrictModel):
 class SavePlanIn(StrictModel):
     draft_run_id: uuid.UUID
     plan: SavedPlanIn
+
+
+class SetIn(StrictModel):
+    """One logged set: the draft limits apply, the kind decides whether reps or seconds are used."""
+
+    exercise_id: uuid.UUID
+    set_no: int = Field(ge=1, le=SETS_LOGGED_MAX)
+    reps: int | None = Field(default=None, ge=REPS_MIN, le=REPS_MAX)
+    seconds: int | None = Field(default=None, ge=SECONDS_MIN, le=SECONDS_MAX)
+    load_kg: float | None = Field(default=None, ge=LOAD_MIN, le=LOAD_MAX)
 
 
 class PlanOut(BaseModel):
@@ -70,11 +103,6 @@ class PlanOut(BaseModel):
         )
 
 
-class WorkoutListOut(BaseModel):
-    plans: list[PlanOut]
-    drafts: list["DraftOut"]
-
-
 class DraftOut(BaseModel):
     """A succeeded workout draft run not saved yet; it opens its conversation."""
 
@@ -82,6 +110,11 @@ class DraftOut(BaseModel):
     conversation_id: uuid.UUID
     title: str
     created_at: datetime
+
+
+class WorkoutListOut(BaseModel):
+    plans: list[PlanOut]
+    drafts: list[DraftOut]
 
 
 class SavedStateOut(BaseModel):
