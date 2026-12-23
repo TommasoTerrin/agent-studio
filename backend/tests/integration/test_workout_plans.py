@@ -390,3 +390,206 @@ async def test_double_save_returns_the_existing_plan(
     plans = await plans_of(app, uid)
     assert len(plans) == 1
     assert plans[0].title == "Push day"
+
+
+async def seed_unsaved_draft(app: FastAPI, uid: uuid.UUID, title: str = "Leg day") -> uuid.UUID:
+    """A second workout conversation with one succeeded draft run."""
+    async with app.state.sessionmaker() as session:
+        conversation_id = await build_conversation(session, uid, "workout")
+        run = AgentRun(
+            user_id=uid,
+            conversation_id=conversation_id,
+            agent_id="workout",
+            status="succeeded",
+            input={"kind": "draft", "description": "squat 3x5"},
+            output={**DRAFT, "title": title},
+        )
+        session.add(run)
+        await session.commit()
+        return run.id
+
+
+async def add_session(app: FastAPI, plan_id: uuid.UUID, status: str = "completed") -> uuid.UUID:
+    from datetime import UTC, datetime
+
+    from app.models.workout import WorkoutSession
+
+    async with app.state.sessionmaker() as session:
+        work_session = WorkoutSession(
+            plan_id=plan_id,
+            status=status,
+            ended_at=datetime.now(UTC) if status == "completed" else None,
+        )
+        session.add(work_session)
+        await session.commit()
+        return work_session.id
+
+
+async def session_count(app: FastAPI, plan_id: uuid.UUID) -> int:
+    from app.models.workout import WorkoutSession
+
+    async with app.state.sessionmaker() as session:
+        return int(
+            (
+                await session.execute(
+                    select(func.count())
+                    .select_from(WorkoutSession)
+                    .where(WorkoutSession.plan_id == plan_id)
+                )
+            ).scalar_one()
+        )
+
+
+async def test_list_returns_plans_and_unsaved_drafts(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    uid = await user_id(client)
+    saved_run = await seed_draft(app, uid)
+    unsaved_run = await seed_unsaved_draft(app, uid)
+    plan_id = uuid.UUID(
+        (await client.post("/api/v1/workouts", json=save_body(saved_run))).json()["id"]
+    )
+    await add_session(app, plan_id)
+
+    r = await client.get("/api/v1/workouts")
+
+    assert r.status_code == 200
+    body = r.json()
+    (plan,) = body["plans"]
+    assert plan["id"] == str(plan_id)
+    assert plan["title"] == "Push day"
+    assert plan["exercise_count"] == 3
+    assert plan["session_count"] == 1
+    assert plan["last_session_at"] is not None
+    assert plan["link"].startswith("/w/")
+    assert plan["source_run_id"] == str(saved_run)
+    (draft,) = body["drafts"]
+    assert draft["run_id"] == str(unsaved_run)
+    assert draft["title"] == "Leg day"
+    assert draft["conversation_id"]
+    assert draft["created_at"]
+
+
+async def test_list_of_a_new_user_is_empty(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    r = await client.get("/api/v1/workouts")
+    assert r.status_code == 200
+    assert r.json() == {"plans": [], "drafts": []}
+
+
+async def test_list_shows_only_the_callers_workouts(app: FastAPI) -> None:
+    async with new_client(app) as owner, new_client(app) as other:
+        await register(owner, "a@example.com")
+        await register(other, "b@example.com")
+        uid = await user_id(owner)
+        saved_run = await seed_draft(app, uid)
+        await seed_unsaved_draft(app, uid)
+        assert (await owner.post("/api/v1/workouts", json=save_body(saved_run))).status_code == 201
+
+        r = await other.get("/api/v1/workouts")
+
+        assert r.status_code == 200
+        assert r.json() == {"plans": [], "drafts": []}
+
+
+async def test_anonymous_list_is_401(app: FastAPI, client: httpx.AsyncClient) -> None:
+    r = await client.get("/api/v1/workouts")
+    assert r.status_code == 401
+    assert r.json()["code"] == "not_authenticated"
+
+
+async def test_saved_draft_leaves_the_drafts_list(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    uid = await user_id(client)
+    run_id = await seed_draft(app, uid)
+    assert len((await client.get("/api/v1/workouts")).json()["drafts"]) == 1
+
+    await client.post("/api/v1/workouts", json=save_body(run_id))
+
+    assert (await client.get("/api/v1/workouts")).json()["drafts"] == []
+
+
+async def test_saved_state_of_a_draft(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await register(client)
+    uid = await user_id(client)
+    saved_run = await seed_draft(app, uid)
+    unsaved_run = await seed_unsaved_draft(app, uid)
+    created = (await client.post("/api/v1/workouts", json=save_body(saved_run))).json()
+
+    saved = (await client.get(f"/api/v1/workouts?source_run_id={saved_run}")).json()
+    unsaved = (await client.get(f"/api/v1/workouts?source_run_id={unsaved_run}")).json()
+
+    assert saved == {"saved": True, "plan": created}
+    assert unsaved == {"saved": False, "plan": None}
+
+
+async def test_saved_state_of_a_foreign_or_unknown_run_is_404(app: FastAPI) -> None:
+    async with new_client(app) as owner, new_client(app) as other:
+        await register(owner, "a@example.com")
+        await register(other, "b@example.com")
+        run_id = await seed_draft(app, await user_id(owner))
+
+        foreign = await other.get(f"/api/v1/workouts?source_run_id={run_id}")
+        unknown = await other.get(f"/api/v1/workouts?source_run_id={uuid.uuid4()}")
+
+        assert foreign.status_code == 404
+        assert unknown.status_code == 404
+        assert foreign.json()["code"] == unknown.json()["code"] == "not_found"
+
+
+async def test_regenerate_token_keeps_the_sessions_and_retires_the_old_link(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    await register(client)
+    uid = await user_id(client)
+    run_id = await seed_draft(app, uid)
+    created = (await client.post("/api/v1/workouts", json=save_body(run_id))).json()
+    plan_id = uuid.UUID(created["id"])
+    await add_session(app, plan_id)
+
+    r = await client.post(f"/api/v1/workouts/{plan_id}/token")
+
+    assert r.status_code == 200
+    regenerated = r.json()
+    assert regenerated["id"] == created["id"]
+    assert regenerated["link"] != created["link"]
+    assert regenerated["link"].startswith("/w/")
+    assert await session_count(app, plan_id) == 1
+    async with app.state.sessionmaker() as session:
+        plan = await session.get(WorkoutPlan, plan_id)
+        assert plan is not None
+        assert plan.token == regenerated["link"].removeprefix("/w/")
+        assert plan.token != created["link"].removeprefix("/w/")
+    listed = (await client.get("/api/v1/workouts")).json()["plans"]
+    assert listed[0]["link"] == regenerated["link"]
+    assert listed[0]["session_count"] == 1
+
+
+async def test_regenerate_token_of_a_foreign_plan_is_404(app: FastAPI) -> None:
+    async with new_client(app) as owner, new_client(app) as other:
+        await register(owner, "a@example.com")
+        await register(other, "b@example.com")
+        run_id = await seed_draft(app, await user_id(owner))
+        created = (await owner.post("/api/v1/workouts", json=save_body(run_id))).json()
+
+        r = await other.post(f"/api/v1/workouts/{created['id']}/token")
+
+        assert r.status_code == 404
+        assert (await owner.get("/api/v1/workouts")).json()["plans"][0]["link"] == created["link"]
+
+
+@pytest.mark.parametrize("method", ["put", "patch"])
+async def test_plans_cannot_be_edited(app: FastAPI, client: httpx.AsyncClient, method: str) -> None:
+    await register(client)
+    uid = await user_id(client)
+    run_id = await seed_draft(app, uid)
+    created = (await client.post("/api/v1/workouts", json=save_body(run_id))).json()
+
+    r = await client.request(
+        method.upper(), f"/api/v1/workouts/{created['id']}", json={**PLAN, "title": "Edited"}
+    )
+
+    assert r.status_code == 405
+    assert r.json()["code"] == "method_not_allowed"
+    assert (await plans_of(app, uid))[0].title == "Push day"

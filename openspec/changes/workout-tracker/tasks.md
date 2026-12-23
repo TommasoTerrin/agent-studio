@@ -68,7 +68,7 @@ Rules for every task:
   `source_run_id`, token generation. Verify: integration tests for every scenario of the
   "Save a draft as a plan", "Source draft run checks", "Server-side validation" and "Idempotent save"
   requirements, and that the balance is unchanged.
-- [ ] 4.2 Routes `POST /api/v1/workouts`, `GET /api/v1/workouts` (plans plus unsaved drafts),
+- [x] 4.2 Routes `POST /api/v1/workouts`, `GET /api/v1/workouts` (plans plus unsaved drafts),
   `GET /api/v1/workouts?source_run_id=`, `POST /api/v1/workouts/{id}/token`. Verify: integration tests
   for owner filtering (404 for user B), regeneration (old token 404, sessions kept), 405 on PUT/PATCH,
   drafts list excludes saved drafts.

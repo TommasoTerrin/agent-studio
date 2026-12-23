@@ -47,9 +47,17 @@ class PlanOut(BaseModel):
     source_run_id: uuid.UUID
     exercise_count: int
     created_at: datetime
+    last_session_at: datetime | None = None
+    session_count: int = 0
 
     @classmethod
-    def of(cls, plan: WorkoutPlan) -> "PlanOut":
+    def of(
+        cls,
+        plan: WorkoutPlan,
+        *,
+        last_session_at: datetime | None = None,
+        session_count: int = 0,
+    ) -> "PlanOut":
         return cls(
             id=plan.id,
             title=plan.title,
@@ -57,4 +65,27 @@ class PlanOut(BaseModel):
             source_run_id=plan.source_run_id,
             exercise_count=len(plan.exercises),
             created_at=plan.created_at,
+            last_session_at=last_session_at,
+            session_count=session_count,
         )
+
+
+class WorkoutListOut(BaseModel):
+    plans: list[PlanOut]
+    drafts: list["DraftOut"]
+
+
+class DraftOut(BaseModel):
+    """A succeeded workout draft run not saved yet; it opens its conversation."""
+
+    run_id: uuid.UUID
+    conversation_id: uuid.UUID
+    title: str
+    created_at: datetime
+
+
+class SavedStateOut(BaseModel):
+    """Whether the draft run already has a plan, so the card can show "Saved"."""
+
+    saved: bool
+    plan: PlanOut | None
