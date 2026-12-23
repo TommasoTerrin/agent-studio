@@ -120,7 +120,7 @@ Rules for every task:
 
 ## 8. Docs and verification
 
-- [ ] 8.1 Docs: `docs/architecture.md` (workout agent, `modules/workouts`, anonymous tracker route and
+- [x] 8.1 Docs: `docs/architecture.md` (workout agent, `modules/workouts`, anonymous tracker route and
   its threat model), README section on the workout tool. Update the CLAUDE.md product line and
   "Where things live" only after `feat/cv-editing` has merged, to avoid a conflict. Verify: links
   resolve and `git diff --stat` shows only docs.

@@ -3,7 +3,8 @@
 > A personal job-application kit (the candidate is the only user, see ADR 0006): it renders a
 > structured candidate profile as a two-page CV, and its agent, **Job Screening**, ranks the job
 > postings you paste against that profile and writes a grounded, printable report explaining where
-> the fit is and what is missing.
+> the fit is and what is missing. A second personal tool, the **Workout** agent, drafts workout
+> plans, gives each saved plan a private tracker link for the phone, and charts the training.
 
 **Status: design complete, implementation in progress.** The architecture, ADRs and OpenSpec changes
 are in place; features land as one pull request per change (see [Roadmap](#roadmap)). This README is
@@ -29,6 +30,9 @@ each fork brings its own model, key and candidate profile (ADR 0007).
    for one posting, shown as a card in the chat with a why table of requirements and cited evidence —
    no document. Review or edit it locally, then **Create CV** renders the two-page CV with the chosen
    summary and headline as a printable HTML artifact (zero cost, no model call).
+8. A second tool drafts workout plans: describe a workout, edit the draft card, save it as an
+   immutable plan with its own tracker link (`/w/<token>`, no account needed), log sets from the
+   phone, and read the load progression, records, weekly frequency and adherence on `/workouts`.
 
 The candidate profile is deployment configuration. This repository ships the owner's **public**
 profile by default; see [Use your own profile](#use-your-own-profile).
@@ -242,6 +246,41 @@ postings, a tailor run costs `CREDITS_TAILOR_COST` (1) per posting, and Create C
 run writes no ledger entry. With a configured profile that is neither synthetic nor public (a private
 copy), only administrators can create the CV; other users get a 404.
 
+## Workout plans and tracker
+
+The studio's second personal tool drafts workout plans and follows them from a phone.
+
+1. From `/workouts` choose **New plan** (`/workouts/new`) and describe the workout in words (for
+   example `Push day: bench press 4x8 at 60 kg, rest 2 minutes, plank 3x45s`). The run is an ordinary
+   conversation of the `workout` agent, charged `CREDITS_WORKOUT_DRAFT_COST` (default 1 credit,
+   refunded if it fails) and kept out of the screening sidebar.
+2. The draft arrives as a card: one editable row per exercise (name, sets, reps or seconds, load,
+   rest, notes). Values the description left out are flagged `Missing:` and **Save plan** stays
+   disabled until they are filled in and within the limits; hints from the agent sit above the
+   buttons. Editing happens in the browser and every value is re-validated by the backend on save.
+3. **Save plan** is free, calls no model and creates no run: it stores an immutable plan
+   (`POST /api/v1/workouts`, idempotent per draft run) and returns its tracker link `/w/<token>`.
+   A saved plan cannot be edited: changing it means drafting and saving a new one.
+4. Open the link on any device — no account or cookie is needed. The tracker shows each exercise
+   with its target, rest and the last time you did it; start a session, log sets in order with the
+   previous set (or the target) prefilled, undo the last set, finish. Reloading resumes the session
+   in progress; a session left open for 24 hours is closed when next read.
+5. `/workouts` lists your plans with their link (**Copy link**, or **Replace link** after a
+   confirmation: the old link then answers 404 and past sessions are kept), your unsaved drafts
+   (each opens its conversation, ready to save) and insights computed from your completed sessions
+   only: max load per session per exercise (one series per exercise, grouped by normalized name),
+   records (heaviest load; estimated one-rep max with Epley's formula for sets of at most 12 reps;
+   longest time), completed sessions per ISO week for the last 12 weeks including zero weeks, and
+   planned versus done for each session. Every chart has a text alternative, and insights are
+   visible only to the signed-in owner.
+
+The tracker link is the only credential on `/w/<token>`: a random token of at least 256 bits, chosen
+so a phone without a session can use it. Anyone holding a link can read the plan and log sets for
+it, so treat it like a password; **Replace link** revokes it at once. The public responses carry the
+plan title, exercises and the session state only — never the owner, the plan id or any other plan —
+and every write checks the `Origin` header. Rate limiting on the public route is deferred to
+`production-hardening`.
+
 ## Use your own profile
 
 This repository commits the owner's **public** profile, `backend/profiles/tommaso-terrin.public.yaml`
@@ -333,6 +372,7 @@ Planned in `evaluations-and-observability` (not built yet):
 | 9 | `company-context` | Company context for screening |
 | 10 | `evaluations-and-observability` | Logfire run tracing, Pydantic Evals suite |
 | 11 | `production-hardening` | Rate limits, security headers, security review, Playwright E2E, v0.1.0 |
+| 12 | `workout-tracker` | Workout agent drafting plans, immutable saved plans with revocable tracker links, anonymous mobile tracker, insights page |
 
 ## Known limitations (by design, v1)
 
