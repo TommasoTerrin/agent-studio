@@ -4,8 +4,10 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.api.deps import CurrentUser, SessionDep
+from app.modules.workouts.insights import InsightsService
 from app.modules.workouts.schemas import (
     DraftOut,
+    InsightsOut,
     PlanOut,
     SavedStateOut,
     SavePlanIn,
@@ -60,6 +62,12 @@ async def get_workouts(
             for draft in drafts
         ],
     )
+
+
+@router.get("/insights")
+async def get_insights(user: CurrentUser, session: SessionDep) -> InsightsOut:
+    """The owner's load progression, records, weekly frequency and adherence, computed now."""
+    return await InsightsService(session).for_user(user.id)
 
 
 @router.post("/{plan_id}/token")

@@ -110,7 +110,7 @@ Rules for every task:
   target, rest and last time, sets ticked in order, prefilled editable inputs, add set, undo, finish.
   Verify: Playwright at 360px in a context without cookies logs two sets, reloads (session resumed),
   finishes; no horizontal scroll.
-- [ ] 7.2 TDD insights queries and `GET /api/v1/workouts/insights` (decision 6): max load per
+- [x] 7.2 TDD insights queries and `GET /api/v1/workouts/insights` (decision 6): max load per
   `name_key` per session, records with Epley only for ≤ 12 reps, sessions per ISO week for 12 weeks with
   zero weeks, adherence per session. Verify: integration tests per scenario of `workout-insights`,
   including the two-users case.

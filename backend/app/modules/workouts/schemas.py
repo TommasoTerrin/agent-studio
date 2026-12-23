@@ -1,7 +1,7 @@
 """Request and response models of the workout plans API."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -159,3 +159,71 @@ class PublicStateOut(BaseModel):
     title: str
     exercises: list[PublicExerciseOut]
     session: PublicSessionOut | None
+
+
+class SeriesPointOut(BaseModel):
+    """One session of an exercise's load progression: the heaviest added load of that session."""
+
+    at: datetime
+    load_kg: float
+
+
+class ExerciseSeriesOut(BaseModel):
+    name_key: str
+    name: str
+    points: list[SeriesPointOut]
+
+
+class BestLoadOut(BaseModel):
+    load_kg: float
+    reps: int | None = None
+    seconds: int | None = None
+    at: datetime
+
+
+class OneRepMaxOut(BaseModel):
+    load_kg: float
+    reps: int
+    value_kg: float
+    at: datetime
+
+
+class LongestTimeOut(BaseModel):
+    seconds: int
+    at: datetime
+
+
+class RecordOut(BaseModel):
+    """An exercise's bests; each is null when the exercise has no set that earns it."""
+
+    name_key: str
+    name: str
+    kind: str
+    best_load: BestLoadOut | None = None
+    estimated_1rm: OneRepMaxOut | None = None
+    longest_time: LongestTimeOut | None = None
+
+
+class WeekOut(BaseModel):
+    week_start: date
+    sessions: int
+
+
+class SessionAdherenceOut(BaseModel):
+    """Planned versus done for one completed session."""
+
+    session_id: uuid.UUID
+    plan_title: str
+    at: datetime
+    planned_sets: int
+    logged_sets: int
+    below_target: int
+
+
+class InsightsOut(BaseModel):
+    """Everything the insights page shows: computed per request, never stored."""
+
+    series: list[ExerciseSeriesOut]
+    records: list[RecordOut]
+    weeks: list[WeekOut]
+    sessions: list[SessionAdherenceOut]

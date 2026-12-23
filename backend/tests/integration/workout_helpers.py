@@ -48,10 +48,22 @@ class Seeded:
     exercise_ids: list[uuid.UUID]
 
 
-async def seed_plan(app: FastAPI, exercises: list[dict[str, Any]] | None = None) -> Seeded:
-    """A saved plan with its exercises, created through the real save path."""
+async def seed_plan(
+    app: FastAPI,
+    exercises: list[dict[str, Any]] | None = None,
+    *,
+    user_id: uuid.UUID | None = None,
+) -> Seeded:
+    """A saved plan with its exercises, created through the real save path.
+
+    Each call creates a fresh user unless `user_id` gives an existing one.
+    """
     chosen = EXERCISES if exercises is None else exercises
-    uid = await make_user(app, email=f"{uuid.uuid4()}@example.com")
+    uid = (
+        user_id
+        if user_id is not None
+        else await make_user(app, email=f"{uuid.uuid4()}@example.com")
+    )
     async with app.state.sessionmaker() as session:
         conversation = Conversation(user_id=uid, agent_id="workout", title="t")
         session.add(conversation)
