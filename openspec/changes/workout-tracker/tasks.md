@@ -23,7 +23,7 @@ Rules for every task:
 
 ## 1. Setup and chart component
 
-- [ ] 1.1 Rebuild the stack on this branch: `docker compose down`, then `docker compose up --build`
+- [x] 1.1 Rebuild the stack on this branch: `docker compose down`, then `docker compose up --build`
   (images and volumes are shared with `feat/cv-editing`). Verify: `docker compose ps` shows every
   service healthy and `GET /api/v1/health/ready` answers 200.
 - [ ] 1.2 Add the shadcn/ui Chart component and its `recharts` dependency (design decision 8) with the
