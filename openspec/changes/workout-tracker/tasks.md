@@ -45,7 +45,7 @@ Rules for every task:
 
 ## 3. The `workout` agent (load `building-pydantic-ai-agents` first)
 
-- [ ] 3.1 TDD input and output models in `app/agents/workout/schemas.py`: `draft` input (description
+- [x] 3.1 TDD input and output models in `app/agents/workout/schemas.py`: `draft` input (description
   1–4000 chars) and `WorkoutDraft` with the limits of spec `workout-drafting` "Draft content" (all
   values nullable, `reps_max ≥ reps_min`). Verify: `tests/agents/test_workout_schemas.py` covers each
   limit and the rep-range rule.
