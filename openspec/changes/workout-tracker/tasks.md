@@ -75,7 +75,7 @@ Rules for every task:
 
 ## 5. Tracker API (anonymous)
 
-- [ ] 5.1 TDD session lifecycle in the service: start or resume (concurrent starts give one session),
+- [x] 5.1 TDD session lifecycle in the service: start or resume (concurrent starts give one session),
   finish, empty session deleted, lazy close after 24 h (inject the clock). Verify: integration tests
   per scenario of "One session in progress per plan" and "Finishing a session".
 - [ ] 5.2 TDD set logging: in order only, prefilled values validated against draft limits, extra sets,
