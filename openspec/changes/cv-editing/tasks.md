@@ -265,7 +265,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   crafted overflowing HTML and to a normal one and asserts the warning appears and disappears; a second
   test asserts the read-only page for the committed public profile (no Save, README link). Verify:
   `npm run lint && npm run typecheck && npm run build`; `npx playwright test` against the compose stack.
-- [ ] 6.4 Docker (design decision 11): `docker-compose.yml` keeps `./backend/profiles:/app/profiles:ro` and adds
+- [x] 6.4 Docker (design decision 11): `docker-compose.yml` keeps `./backend/profiles:/app/profiles:ro` and adds
   `./backend/profiles/private:/app/profiles/private` read-write; comment explaining why. Verify:
   `docker compose config` (never prints `.env`: run it with `--no-interpolate` or inspect the services
   block only) shows both mounts; with a private profile under `backend/profiles/private/`
