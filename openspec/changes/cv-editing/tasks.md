@@ -284,7 +284,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   read-only message). Verify: `git grep -n "profile is not editable\|not owned or editable" -- README.md docs openspec/specs` shows no stale
   statement; every link resolves; `openspec validate cv-editing --strict` is run by the owner (report that
   it is needed; do not run openspec CLI yourself).
-- [ ] 6.6 Full local verification as in CI: backend `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`
+- [x] 6.6 Full local verification as in CI: backend `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -m "not integration"`
   (read the pyright summary: **0 errors**; state it explicitly in the commit message, with the pytest
   counts); on the test DB `uv run alembic upgrade head && uv run alembic check && uv run pytest -m integration`
   (no new migration is expected: `alembic check` must report no drift); frontend `npm ci && npm run lint && npm run typecheck && npm run build`;
