@@ -1,6 +1,7 @@
 """The draft prompt: the description is untrusted data, delimited and neutralised."""
 
 import pytest
+
 from app.agents.workout.prompt import INSTRUCTIONS, build_draft_prompt, extract_description
 
 pytestmark = pytest.mark.unit

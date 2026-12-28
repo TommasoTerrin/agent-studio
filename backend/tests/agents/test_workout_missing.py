@@ -1,8 +1,8 @@
 """Missing values and name normalization of workout drafts (pure functions)."""
 
 import pytest
-from app.agents.workout.missing import compute_missing, name_key
 
+from app.agents.workout.missing import compute_missing, name_key
 from app.agents.workout.schemas import WorkoutDraft
 
 pytestmark = pytest.mark.unit
