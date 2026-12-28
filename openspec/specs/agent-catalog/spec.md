@@ -17,6 +17,10 @@ expects.
 - **WHEN** a signed-in user calls `GET /api/v1/agents`
 - **THEN** the response includes `job-screening` with credit cost equal to `CREDITS_SCREENING_GROUP_COST`, unit size 3, action costs `tailor` equal to `CREDITS_TAILOR_COST` and `render_cv` equal to 0, and an input schema whose screening variant's `postings` list has at most `SCREENING_MAX_POSTINGS` items
 
+#### Scenario: Workout listed
+- **WHEN** a signed-in user calls `GET /api/v1/agents`
+- **THEN** the response includes `workout` with credit cost equal to `CREDITS_WORKOUT_DRAFT_COST`, unit size 1, no additional actions, and an input schema whose description is limited to 4000 characters
+
 #### Scenario: Prospect Generator listed
 - **WHEN** a signed-in user calls `GET /api/v1/agents` after the Prospect Generator was retired
 - **THEN** the response does not include `prospect-generator`

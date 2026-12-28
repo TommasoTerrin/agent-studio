@@ -34,3 +34,22 @@ export async function backendStatus(path: string): Promise<number> {
     return 502;
   }
 }
+
+// Fetch a public backend resource without the visitor's cookie: the tracker link is the only
+// credential there, so a signed-in owner and a phone without a session see the same answer.
+export async function backendPublicGet<T>(
+  path: string,
+): Promise<{ status: number; data: T | null }> {
+  const base = process.env.BACKEND_INTERNAL_URL;
+  if (!base) return { status: 502, data: null };
+  try {
+    const response = await fetch(`${base.replace(/\/$/, "")}${path}`, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) return { status: response.status, data: null };
+    return { status: response.status, data: (await response.json()) as T };
+  } catch {
+    return { status: 502, data: null };
+  }
+}

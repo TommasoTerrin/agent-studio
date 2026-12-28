@@ -1,6 +1,7 @@
 """Conversations and their ordered, immutable messages. The caller owns the transaction."""
 
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import func, select
@@ -29,19 +30,25 @@ class ConversationService:
         return conversation
 
     async def list_for_user(
-        self, user_id: uuid.UUID, page: int = 1, page_size: int = 20
+        self,
+        user_id: uuid.UUID,
+        page: int = 1,
+        page_size: int = 20,
+        exclude_agent_ids: Sequence[str] = (),
     ) -> tuple[list[Conversation], int]:
+        """The caller's conversations, newest first; `exclude_agent_ids` leaves agents out."""
+        conditions = [Conversation.user_id == user_id]
+        if exclude_agent_ids:
+            conditions.append(Conversation.agent_id.not_in(list(exclude_agent_ids)))
         total = (
             await self.session.execute(
-                select(func.count())
-                .select_from(Conversation)
-                .where(Conversation.user_id == user_id)
+                select(func.count()).select_from(Conversation).where(*conditions)
             )
         ).scalar_one()
         rows = (
             await self.session.execute(
                 select(Conversation)
-                .where(Conversation.user_id == user_id)
+                .where(*conditions)
                 .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
                 .limit(page_size)
                 .offset((page - 1) * page_size)

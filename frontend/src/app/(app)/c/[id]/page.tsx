@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChatView } from "@/components/chat/chat-view";
 import { backendGet } from "@/lib/backend";
 import { getSession } from "@/lib/session";
@@ -16,6 +16,8 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
   ]);
   // Another user's conversation and a malformed id both read as "not found".
   if (!conversation.data) notFound();
+  // A workout conversation opened here lands in its own workspace.
+  if (conversation.data.agent_id === "workout") redirect(`/workouts/c/${conversation.data.id}`);
   // A failed catalog fetch is an error, not a retired agent: otherwise a live conversation would
   // lose its composer and its pending first input.
   if (!agents.data) throw new Error(`Agent catalog unavailable (status ${agents.status})`);
