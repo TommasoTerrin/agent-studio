@@ -12,7 +12,8 @@ from app.core.settings import Settings
 
 
 def create_engine(settings: Settings) -> AsyncEngine:
-    return create_async_engine(settings.database_url, pool_pre_ping=True)
+    # hide_parameters: statement errors never echo bound values (plans, logged sets, profile text).
+    return create_async_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
 
 
 def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

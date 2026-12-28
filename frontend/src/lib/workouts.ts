@@ -108,6 +108,8 @@ export type PlanOut = {
   link: string;
   source_run_id: string;
   exercise_count: number;
+  /** The values as saved; the saved card shows these, not the draft's. */
+  exercises: DraftExercise[];
   created_at: string;
   last_session_at: string | null;
   session_count: number;

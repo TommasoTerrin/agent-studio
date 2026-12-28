@@ -79,7 +79,8 @@ class WorkoutExercise(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     # Normalized name (`casefold`, trimmed, inner whitespace collapsed) used by the insights.
-    name_key: Mapped[str] = mapped_column(String(60), nullable=False)
+    # casefold() can expand a character up to 3 ("ß" -> "ss", ligatures): 3 x the 60-char name.
+    name_key: Mapped[str] = mapped_column(String(180), nullable=False)
     notes: Mapped[str | None] = mapped_column(String(300), nullable=True)
     kind: Mapped[str] = mapped_column(String(8), nullable=False)
     sets: Mapped[int | None] = mapped_column(Integer, nullable=True)

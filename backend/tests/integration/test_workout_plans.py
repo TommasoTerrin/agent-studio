@@ -189,6 +189,52 @@ async def test_saved_exercises_keep_order_positions_and_name_keys(
     assert exercises[2].notes is None
 
 
+async def test_saved_state_returns_the_saved_values_not_the_drafts(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    """After a reload the card must show what was saved: edited name and load, filled gaps."""
+    await register(client)
+    uid = await user_id(client)
+    draft = {**DRAFT, "exercises": [{**DRAFT["exercises"][0]}, *DRAFT["exercises"][1:]]}
+    draft["exercises"][1] = {"name": "Pull-ups", "kind": "reps"}  # gaps in the draft
+    run_id = await seed_draft(app, uid, output=draft)
+    edited = {
+        "title": "Push day",
+        "exercises": [
+            {**PLAN["exercises"][0], "name": "Panca piana", "load_kg": 70},
+            {"name": "Pull-ups", "kind": "reps", "sets": 3, "reps_min": 8},
+            PLAN["exercises"][2],
+        ],
+    }
+    await client.post("/api/v1/workouts", json=save_body(run_id, edited))
+
+    state = (await client.get(f"/api/v1/workouts?source_run_id={run_id}")).json()
+
+    bench, pull_ups, _ = state["plan"]["exercises"]
+    assert (bench["name"], bench["load_kg"]) == ("Panca piana", 70.0)
+    assert (pull_ups["sets"], pull_ups["reps_min"]) == (3, 8)
+
+
+async def test_name_that_casefolds_longer_saves(app: FastAPI, client: httpx.AsyncClient) -> None:
+    """A 60-character name with "ß" casefolds to more than 60 characters: no server error."""
+    await register(client)
+    uid = await user_id(client)
+    run_id = await seed_draft(app, uid)
+    name = "ß" * 60
+    plan = {**PLAN, "exercises": [{**PLAN["exercises"][0], "name": name}, *PLAN["exercises"][1:]]}
+
+    r = await client.post("/api/v1/workouts", json=save_body(run_id, plan))
+
+    assert r.status_code == 201
+    async with app.state.sessionmaker() as session:
+        key = (
+            await session.execute(
+                select(WorkoutExercise.name_key).where(WorkoutExercise.name == name)
+            )
+        ).scalar_one()
+    assert key == "ss" * 60
+
+
 async def test_foreign_draft_is_404_and_creates_no_plan(app: FastAPI) -> None:
     async with new_client(app) as owner, new_client(app) as other:
         await register(owner, "a@example.com")

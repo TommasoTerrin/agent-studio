@@ -18,7 +18,7 @@ from app.agents.workout.schemas import (
     TITLE_MAX,
     ExerciseDraft,
 )
-from app.models.workout import WorkoutPlan
+from app.models.workout import WorkoutExercise, WorkoutPlan
 
 TRACKER_PREFIX = "/w/"
 SETS_LOGGED_MAX = 50
@@ -73,12 +73,28 @@ class SetIn(StrictModel):
     load_kg: float | None = Field(default=None, ge=LOAD_MIN, le=LOAD_MAX)
 
 
+def _saved_exercise(row: WorkoutExercise) -> ExerciseDraft:
+    return ExerciseDraft(
+        name=row.name,
+        notes=row.notes,
+        kind="time" if row.kind == "time" else "reps",
+        sets=row.sets,
+        reps_min=row.reps_min,
+        reps_max=row.reps_max,
+        seconds=row.seconds,
+        load_kg=None if row.load_kg is None else float(row.load_kg),
+        rest_s=row.rest_s,
+    )
+
+
 class PlanOut(BaseModel):
     id: uuid.UUID
     title: str
     link: str
     source_run_id: uuid.UUID
     exercise_count: int
+    # The values as saved, so a saved draft card shows them and not the draft's.
+    exercises: list[ExerciseDraft]
     created_at: datetime
     last_session_at: datetime | None = None
     session_count: int = 0
@@ -97,6 +113,7 @@ class PlanOut(BaseModel):
             link=tracker_link(plan.token),
             source_run_id=plan.source_run_id,
             exercise_count=len(plan.exercises),
+            exercises=[_saved_exercise(row) for row in plan.exercises],
             created_at=plan.created_at,
             last_session_at=last_session_at,
             session_count=session_count,

@@ -168,6 +168,8 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
   const router = useRouter();
   const { draft } = data;
   const kinds = draft.exercises.map((exercise) => exercise.kind);
+  // Unique per run, so two draft cards in one conversation never share input ids.
+  const idPrefix = `ex-${data.run_id}`;
   const [edits, setEdits] = useState<EditExercise[]>(() => draft.exercises.map(toEdit));
   const [saved, setSaved] = useState<PlanOut | null>(null);
   const [checking, setChecking] = useState(true);
@@ -238,7 +240,7 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
     >
       <header className="border-b border-border px-4 py-3">
         <p className="text-sm text-muted-foreground">Draft plan</p>
-        <h3 className="mt-0.5 text-xl leading-snug break-words">{draft.title}</h3>
+        <h3 className="mt-0.5 text-xl leading-snug break-words">{saved?.title ?? draft.title}</h3>
       </header>
 
       <ol className="divide-y divide-border">
@@ -246,26 +248,31 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
           const kind = kinds[index];
           const gaps = gapsPerExercise[index];
           const exercise = exercises[index];
+          // Once saved, the card shows the plan as stored, not the draft or local edits.
+          const stored = saved?.exercises[index];
           return (
             <li key={index} data-testid="draft-exercise" className="flex flex-col gap-2 px-4 py-3">
               {saved ? (
-                <SavedExercise exercise={exercise} complete={gaps.length === 0} />
+                <SavedExercise
+                  exercise={stored ?? exercise}
+                  complete={stored !== undefined || gaps.length === 0}
+                />
               ) : (
                 <>
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor={`ex-${index}-name`} className="text-muted-foreground">
+                    <Label htmlFor={`${idPrefix}-${index}-name`} className="text-muted-foreground">
                       Exercise {index + 1}
                     </Label>
                     <Input
-                      id={`ex-${index}-name`}
+                      id={`${idPrefix}-${index}-name`}
                       value={edit.name}
                       onChange={(event) => update(index, "name", event.target.value)}
                       aria-invalid={problemFor(index, "name") ? true : undefined}
-                      aria-describedby={problemFor(index, "name") ? `ex-${index}-name-error` : undefined}
+                      aria-describedby={problemFor(index, "name") ? `${idPrefix}-${index}-name-error` : undefined}
                       className="font-medium"
                     />
                     {problemFor(index, "name") ? (
-                      <p id={`ex-${index}-name-error`} className="text-sm text-destructive">
+                      <p id={`${idPrefix}-${index}-name-error`} className="text-sm text-destructive">
                         {problemFor(index, "name")}
                       </p>
                     ) : null}
@@ -273,7 +280,7 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
 
                   <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
                     <NumberField
-                      id={`ex-${index}-sets`}
+                      id={`${idPrefix}-${index}-sets`}
                       label="Sets"
                       value={edit.sets}
                       onChange={(value) => update(index, "sets", value)}
@@ -281,7 +288,7 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
                     />
                     {kind === "time" ? (
                       <NumberField
-                        id={`ex-${index}-seconds`}
+                        id={`${idPrefix}-${index}-seconds`}
                         label="Seconds"
                         value={edit.seconds}
                         onChange={(value) => update(index, "seconds", value)}
@@ -290,14 +297,14 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
                     ) : (
                       <>
                         <NumberField
-                          id={`ex-${index}-reps-min`}
+                          id={`${idPrefix}-${index}-reps-min`}
                           label="Min reps"
                           value={edit.reps_min}
                           onChange={(value) => update(index, "reps_min", value)}
                           problem={problemFor(index, "reps_min")}
                         />
                         <NumberField
-                          id={`ex-${index}-reps-max`}
+                          id={`${idPrefix}-${index}-reps-max`}
                           label="Max reps"
                           value={edit.reps_max}
                           onChange={(value) => update(index, "reps_max", value)}
@@ -306,7 +313,7 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
                       </>
                     )}
                     <NumberField
-                      id={`ex-${index}-load`}
+                      id={`${idPrefix}-${index}-load`}
                       label="Load (kg)"
                       value={edit.load_kg}
                       onChange={(value) => update(index, "load_kg", value)}
@@ -314,7 +321,7 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
                       placeholder="none"
                     />
                     <NumberField
-                      id={`ex-${index}-rest`}
+                      id={`${idPrefix}-${index}-rest`}
                       label="Rest (s)"
                       value={edit.rest_s}
                       onChange={(value) => update(index, "rest_s", value)}
@@ -324,21 +331,21 @@ export function WorkoutDraftCard({ data, idle = true }: Props) {
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor={`ex-${index}-notes`} className="font-normal text-muted-foreground">
+                    <Label htmlFor={`${idPrefix}-${index}-notes`} className="font-normal text-muted-foreground">
                       Notes
                     </Label>
                     <Input
-                      id={`ex-${index}-notes`}
+                      id={`${idPrefix}-${index}-notes`}
                       value={edit.notes}
                       onChange={(event) => update(index, "notes", event.target.value)}
                       aria-invalid={problemFor(index, "notes") ? true : undefined}
                       aria-describedby={
-                        problemFor(index, "notes") ? `ex-${index}-notes-error` : undefined
+                        problemFor(index, "notes") ? `${idPrefix}-${index}-notes-error` : undefined
                       }
                       placeholder="Optional"
                     />
                     {problemFor(index, "notes") ? (
-                      <p id={`ex-${index}-notes-error`} className="text-sm text-destructive">
+                      <p id={`${idPrefix}-${index}-notes-error`} className="text-sm text-destructive">
                         {problemFor(index, "notes")}
                       </p>
                     ) : null}
@@ -460,8 +467,8 @@ function SavedExercise({ exercise, complete }: { exercise: DraftExercise; comple
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h4 className="font-medium break-words">{exercise.name}</h4>
-        {/* Values filled in the card live only in the saved plan: after a reload the draft still
-            carries them empty, so no half-empty target line is shown. */}
+        {/* Only a fallback without the stored plan can be incomplete: never show a half-empty
+            target line. */}
         {complete ? (
           <p className="tabular-nums text-sm text-muted-foreground">{targetLine(exercise)}</p>
         ) : null}

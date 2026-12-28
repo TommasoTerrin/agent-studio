@@ -9,8 +9,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import func, select
 
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError
 from app.models.workout import WorkoutExercise, WorkoutSession
+from app.modules.workouts.schemas import SetIn
 from app.modules.workouts.tracker import TrackerService
 from tests.integration.workout_helpers import (
     T0,
@@ -20,6 +21,7 @@ from tests.integration.workout_helpers import (
     seed_plan,
     seeded_plan,
     sessions_of,
+    sets_of,
 )
 
 pytestmark = pytest.mark.integration
@@ -139,7 +141,33 @@ async def test_stale_session_with_sets_is_closed_when_opened(app: FastAPI) -> No
 
     (session_row,) = await sessions_of(app, seeded.plan_id)
     assert session_row.status == "completed"
-    assert session_row.ended_at == T0 + timedelta(hours=30)
+    # Dated on the day of the training (its last set), not on the day it was found.
+    assert session_row.ended_at == T0
+
+
+async def test_logging_into_a_stale_session_does_not_extend_it(app: FastAPI) -> None:
+    """A tab left open for a day: the old session is closed, the new set is refused."""
+    seeded = await seed_plan(app)
+    clock = Clock(T0)
+    async with app.state.sessionmaker() as session:
+        service = TrackerService(session, clock)
+        plan = await service.plan_for_token(seeded.token)
+        started = await service.start_session(plan)
+        await session.commit()
+    await log_set_row(app, started.id, seeded.exercise_ids[0])
+    clock.value = T0 + timedelta(hours=30)
+
+    async with app.state.sessionmaker() as session:
+        service = TrackerService(session, clock)
+        plan = await service.plan_for_token(seeded.token)
+        with pytest.raises(AppError) as exc:
+            await service.log_set(
+                plan,
+                SetIn(exercise_id=seeded.exercise_ids[0], set_no=2, reps=8, load_kg=60),
+            )
+    assert exc.value.code == "no_session"
+    (session_row,) = await sessions_of(app, seeded.plan_id)
+    assert len(await sets_of(app, session_row.id)) == 1
 
 
 async def test_stale_empty_session_is_discarded(app: FastAPI) -> None:

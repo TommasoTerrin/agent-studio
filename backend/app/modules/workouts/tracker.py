@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import exists, select, text
+from sqlalchemy import exists, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +24,8 @@ from app.modules.workouts.schemas import (
 )
 
 STALE_AFTER = timedelta(hours=24)
+# Tokens are 43 characters; anything longer cannot exist and gets the same 404 without a query.
+TOKEN_MAX = 64
 
 
 def utcnow() -> datetime:
@@ -46,6 +48,8 @@ class TrackerService:
     async def plan_for_token(self, token: str) -> WorkoutPlan:
         """The plan behind the token, with its exercises; unknown and revoked tokens are the
         same 404."""
+        if len(token) > TOKEN_MAX:
+            raise NotFoundError(title="Tracker link not found")
         statement = (
             select(WorkoutPlan)
             .where(WorkoutPlan.token == token)
@@ -63,11 +67,15 @@ class TrackerService:
         return (await self.session.execute(statement)).scalar_one_or_none()
 
     async def close_stale(self, plan: WorkoutPlan) -> None:
-        """Close a session in progress older than 24 h: completed if it has sets, else discarded."""
+        """Close a session in progress older than 24 h: completed if it has sets, else discarded.
+
+        A forgotten session ends when its last set was logged, not when it is found, so insights
+        date it on the day of the training.
+        """
         session = await self.in_progress(plan.id)
         if session is None or self.now() - session.started_at <= STALE_AFTER:
             return
-        await self._close(session)
+        await self._close(session, ended_at=await self._last_logged_at(session.id))
 
     async def start_session(self, plan: WorkoutPlan) -> WorkoutSession:
         """Start a session or return the one in progress; concurrent starts give one session."""
@@ -115,6 +123,7 @@ class TrackerService:
     async def log_set(self, plan: WorkoutPlan, entry: SetIn) -> WorkoutSet:
         """Log the next set of one exercise, in order; values come validated by `SetIn`."""
         exercise = self._exercise(plan, entry.exercise_id)
+        await self.close_stale(plan)  # a tab left open for a day must not extend the old session
         session = await self._require_session(plan.id)
         errors = _value_errors(exercise, entry)
         logged = await self.logged_sets(session.id, exercise.id)
@@ -151,6 +160,7 @@ class TrackerService:
     async def undo_last_set(self, plan: WorkoutPlan, exercise_id: uuid.UUID) -> None:
         """Remove the most recently logged set of an exercise; earlier sets stay."""
         exercise = self._exercise(plan, exercise_id)
+        await self.close_stale(plan)
         session = await self._require_session(plan.id)
         logged = await self.logged_sets(session.id, exercise.id)
         if not logged:
@@ -231,14 +241,20 @@ class TrackerService:
             raise AppError("no_session", 409, "No workout in progress", "Start a workout first.")
         return session
 
-    async def _close(self, session: WorkoutSession) -> None:
+    async def _close(self, session: WorkoutSession, ended_at: datetime | None = None) -> None:
         if await self._has_sets(session.id):
             session.status = "completed"
-            session.ended_at = self.now()
+            session.ended_at = ended_at or self.now()
             await self.session.flush()
             return
         await self.session.delete(session)
         await self.session.flush()
+
+    async def _last_logged_at(self, session_id: uuid.UUID) -> datetime | None:
+        statement = select(func.max(WorkoutSet.logged_at)).where(
+            WorkoutSet.session_id == session_id
+        )
+        return (await self.session.execute(statement)).scalar_one_or_none()
 
     async def _has_sets(self, session_id: uuid.UUID) -> bool:
         statement = select(exists().where(WorkoutSet.session_id == session_id))
@@ -260,13 +276,16 @@ def _exercise_out(
     last_time: WorkoutSet | None,
 ) -> PublicExerciseOut:
     last = logged[-1] if logged else None
+    next_no = (last.set_no + 1) if last is not None else 1
+    # Planned sets are prefilled from the plan; only extra sets repeat the last logged set.
+    source = last if last is not None and next_no > (exercise.sets or 0) else None
     if exercise.kind == "reps":
-        next_reps = last.reps if last is not None else exercise.reps_min
+        next_reps = source.reps if source is not None else exercise.reps_min
         next_seconds = None
     else:
         next_reps = None
-        next_seconds = last.seconds if last is not None else exercise.seconds
-    next_load = last.load_kg if last is not None else exercise.load_kg
+        next_seconds = source.seconds if source is not None else exercise.seconds
+    next_load = source.load_kg if source is not None else exercise.load_kg
     return PublicExerciseOut(
         id=exercise.id,
         name=exercise.name,
@@ -280,7 +299,7 @@ def _exercise_out(
         rest_s=exercise.rest_s,
         logged=[_set_out(row) for row in logged],
         next=PublicSetOut(
-            set_no=(last.set_no + 1) if last is not None else 1,
+            set_no=next_no,
             reps=next_reps,
             seconds=next_seconds,
             load_kg=None if next_load is None else float(next_load),

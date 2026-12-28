@@ -263,6 +263,33 @@ async def test_logged_set_prefills_the_next_from_the_last_logged(
     assert exercise["next"] == {"set_no": 3, "reps": 10, "seconds": None, "load_kg": 55.0}
 
 
+async def test_planned_sets_are_prefilled_from_the_plan_not_the_last_set(
+    app: FastAPI, seeded: Seeded
+) -> None:
+    """After 6 reps at 50 kg on set 1 of a 2x8 at 60 kg, set 2 still offers 8 at 60 kg."""
+    bench = seeded.exercise_ids[0]
+    async with await anonymous(app) as phone:
+        await phone.post(url(seeded.token, "/session"))
+        r = await phone.post(
+            url(seeded.token, "/session/sets"),
+            json={"exercise_id": str(bench), "set_no": 1, "reps": 6, "load_kg": 50},
+        )
+    assert r.json()["exercises"][0]["next"] == {
+        "set_no": 2,
+        "reps": 8,
+        "seconds": None,
+        "load_kg": 60.0,
+    }
+
+
+async def test_overlong_token_is_the_same_404(app: FastAPI, seeded: Seeded) -> None:
+    async with await anonymous(app) as phone:
+        overlong = await phone.get(url("x" * 200))
+        unknown = await phone.get(url("no-such-token"))
+    assert overlong.status_code == 404
+    assert overlong.json() == unknown.json()
+
+
 async def test_last_time_comes_from_the_most_recent_completed_session(
     app: FastAPI, seeded: Seeded
 ) -> None:

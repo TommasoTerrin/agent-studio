@@ -11,7 +11,8 @@ from app.modules.workouts.tracker import TrackerService
 
 router = APIRouter(prefix="/public/workouts", tags=["workouts"])
 
-Token = Annotated[str, Path(min_length=1, max_length=64)]
+# No max length here: an over-long token must get the same 404 as any unknown one, not a 422.
+Token = Annotated[str, Path(min_length=1)]
 
 
 @router.get("/{token}")
