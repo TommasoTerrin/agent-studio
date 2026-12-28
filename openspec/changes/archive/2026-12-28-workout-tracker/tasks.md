@@ -130,7 +130,10 @@ Rules for every task:
 - [x] 8.3 Full local CI: backend unit and integration checks, `npm ci && npm run lint && npm run
   typecheck && npm run build`, `npx playwright test` against the compose stack running this branch. Verify: all
   green, output read before ticking (`verification-before-completion`).
-- [ ] 8.4 Final `/code-review` of the branch and fixes. Verify: no open finding of severity important.
+- [x] 8.4 Final `/code-review` of the branch and fixes. Verify: no open finding of severity important.
+  Done: 4 important findings fixed (`f07a6a7`); nits left open: the tracker does not refresh after a
+  failed write, stored run text is cut at 2000 characters while descriptions allow 4000, a possible
+  finish/log race. E2E now runs on the `docker-compose.e2e.yml` overlay (9/9 offline).
 - [ ] 8.5 Push once, open the PR with `gh pr create` (template, attribution), wait for
   `gh pr checks` green, squash-merge. Verify: PR merged, `main` CI green.
 
