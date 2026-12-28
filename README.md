@@ -211,7 +211,9 @@ charged. A failed run is refunded and the chat says so. Conversations created wi
 since been removed still open: their documents stay readable and printable, without a composer.
 
 To try the whole flow without an API key, set `AGENT_MODEL=test` in `.env` (a deterministic offline
-model that builds analyses from the configured profile; it is refused when `ENVIRONMENT=production`).
+model that builds analyses from the configured profile; it is refused when `ENVIRONMENT=production`),
+or keep `.env` as it is and start the stack with the overlay `docker-compose.e2e.yml`, which forces it
+(this is how the Playwright E2E suite runs).
 
 ### Tailor CV and create the CV
 

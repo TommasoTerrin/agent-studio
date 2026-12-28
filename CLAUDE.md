@@ -50,7 +50,9 @@ uv run python -m app.cli create-admin --email you@example.com
 
 # Frontend (from frontend/)
 npm ci && npm run lint && npm run typecheck && npm run build
-npx playwright test                         # E2E against the running compose stack (AGENT_MODEL=test)
+npx playwright test                         # E2E against the compose stack started with the E2E overlay:
+# docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.e2e.yml up -d --build --wait
+# (forces AGENT_MODEL=test whatever .env says; never run Playwright against the plain stack, it may use a real model)
 
 # Evaluations (manual, real model, costs money) — from backend/
 uv run python -m evals.screening.run         # planned in evaluations-and-observability

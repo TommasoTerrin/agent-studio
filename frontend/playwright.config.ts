@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // E2E runs against the compose stack already up on http://localhost:3000 (see docs/development-workflow.md).
-// Chromium only; the backend must run with AGENT_MODEL=test so no real model is called.
+// Chromium only; the backend must run with AGENT_MODEL=test so no real model is called: start the stack
+// with the overlay docker-compose.e2e.yml (see its header), which forces it whatever .env says.
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
