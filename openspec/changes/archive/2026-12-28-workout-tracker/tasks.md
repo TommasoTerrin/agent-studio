@@ -134,7 +134,7 @@ Rules for every task:
   Done: 4 important findings fixed (`f07a6a7`); nits left open: the tracker does not refresh after a
   failed write, stored run text is cut at 2000 characters while descriptions allow 4000, a possible
   finish/log race. E2E now runs on the `docker-compose.e2e.yml` overlay (9/9 offline).
-- [ ] 8.5 Push once, open the PR with `gh pr create` (template, attribution), wait for
+- [x] 8.5 Push once, open the PR with `gh pr create` (template, attribution), wait for
   `gh pr checks` green, squash-merge. Verify: PR merged, `main` CI green.
 
 ## Workflow follow-up
