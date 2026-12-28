@@ -9,7 +9,11 @@ agent also tailors the CV to one screened posting: it proposes a grounded 60–9
 approved headline (shown in the chat as a proposal card with a why table, never as a document) and
 renders the two-page CV with the accepted or edited summary and headline at zero cost, without a model
 call. It is a
-candidate-side tool, not a hiring/ranking system. The app is never deployed for real: it runs locally
+candidate-side tool, not a hiring/ranking system. A second, personal tool for the same owner is the
+**Workout** agent: it turns a free-text workout into a structured draft plan (proposal card, editable,
+saved for free by a service endpoint, not a run), and each saved plan gets an anonymous, revocable
+mobile tracker link `/w/<token>` for logging sets; `/workouts` shows plans, drafts and progress charts.
+The app is never deployed for real: it runs locally
 with Docker, and each fork brings its own model, key and profile, with the owner's public profile as the
 default (ADR 0007).
 
@@ -23,6 +27,7 @@ default (ADR 0007).
 | Backend (FastAPI, Python 3.13, uv) | `backend/app/{core,db,models,api,modules,agents}`, tests in `backend/tests`, evals in `backend/evals` |
 | Frontend (Next.js 16, React 19, AI SDK 7) | `frontend/src` |
 | Candidate profile (schema v2) | `backend/profiles/example.synthetic.yaml` (committed, fictional) and the owner's public twin `backend/profiles/*.public.*` (committed, default profile); a fork's real profile and photos stay under `backend/profiles/private/` or `*.private.*` (gitignored) |
+| Workout tool | agent `backend/app/agents/workout/`; domain (plans, sessions, sets, insights, anonymous tracker API) `backend/app/modules/workouts/`; pages `frontend/src/app/(app)/workouts/` and the anonymous tracker `frontend/src/app/w/[token]/` |
 
 Module rules: routers in `api/` are thin; business logic and transactions live in `modules/*` services;
 `agents/` contains only AI-specific code and never imports `modules/`; only `agents/model_factory.py`
@@ -76,7 +81,7 @@ task and commit as you go, so another session can resume), `/openspec-update-cha
 Do not create a competing planning system (no ad-hoc plan files).
 
 Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →
-`cv-profile-and-template` → `job-screening` → `tailored-summary` → `model-providers` →
+`cv-profile-and-template` → `job-screening` → `tailored-summary` → `model-providers` → `workout-tracker` →
 `company-context` → `evaluations-and-observability` → `production-hardening`.
 
 **Superpowers skills** (vendored in `.claude/skills/`, only these three):
@@ -114,7 +119,7 @@ iframe); credit movements only through `CreditService` in a DB transaction with 
 
 Trunk-based: `main` is always releasable and protected. One short-lived branch and one PR per OpenSpec
 change (`feat/foundation`, `feat/auth-credits`, `feat/prospect-agent`, `feat/chat-artifacts`,
-`feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/model-providers`,
+`feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/model-providers`, `feat/workout-tracker`,
 `feat/company-context`, `feat/evals-observability`, `chore/production-hardening`). Conventional commits. Commit locally during the
 change and push once at the end after running all CI checks locally; open PRs with `gh pr create`; merge
 with squash only after `gh pr checks` is green.
