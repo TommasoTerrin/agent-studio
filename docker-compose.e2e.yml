@@ -1,0 +1,11 @@
+# E2E overlay: the backend runs the deterministic offline model whatever .env says, so Playwright
+# never calls a real model and .env never needs editing between a real run and a test run.
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.e2e.yml up -d --build --wait
+#   (from frontend/) npx playwright test
+# Back to the real model afterwards: docker compose up -d --build --wait
+services:
+  backend:
+    environment:
+      AGENT_MODEL: test
+      # The specs expect the committed, read-only profile; never run them on a private one.
+      CANDIDATE_PROFILE_PATH: profiles/tommaso-terrin.public.yaml

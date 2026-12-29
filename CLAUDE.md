@@ -11,7 +11,11 @@ renders the two-page CV with the accepted or edited summary and headline at zero
 call. An administrator can also edit the candidate profile itself on the CV page — by hand, or with
 grounded AI rewrite proposals that cost credits — with list limits, validation, a version token and a
 history folder of the files each save replaced, so edits can be reviewed and restored. It is a
-candidate-side tool, not a hiring/ranking system. The app is never deployed for real: it runs locally
+candidate-side tool, not a hiring/ranking system. A second, personal tool for the same owner is the
+**Workout** agent: it turns a free-text workout into a structured draft plan (proposal card, editable,
+saved for free by a service endpoint, not a run), and each saved plan gets an anonymous, revocable
+mobile tracker link `/w/<token>` for logging sets; `/workouts` shows plans, drafts and progress charts.
+The app is never deployed for real: it runs locally
 with Docker, and each fork brings its own model, key and profile, with the owner's public profile as the
 default (ADR 0007).
 
@@ -26,6 +30,7 @@ default (ADR 0007).
 | Frontend (Next.js 16, React 19, AI SDK 7) | `frontend/src` |
 | Candidate profile (schema v2) | `backend/profiles/example.synthetic.yaml` (committed, fictional) and the owner's public twin `backend/profiles/*.public.*` (committed, default profile); a fork's real profile and photos stay under `backend/profiles/private/` or `*.private.*` (gitignored) |
 | Profile store and editing (ADR 0009) | `backend/app/profile/store.py` (one loaded profile, version token) and `backend/app/profile/editing/` (ids, merge, prepare_edit, writer, history, restore); HTTP surface in `backend/app/modules/cv_editing/` |
+| Workout tool | agent `backend/app/agents/workout/`; domain (plans, sessions, sets, insights, anonymous tracker API) `backend/app/modules/workouts/`; pages `frontend/src/app/(app)/workouts/` and the anonymous tracker `frontend/src/app/w/[token]/` |
 
 Module rules: routers in `api/` are thin; business logic and transactions live in `modules/*` services;
 `agents/` contains only AI-specific code and never imports `modules/`; only `agents/model_factory.py`
@@ -48,7 +53,9 @@ uv run python -m app.cli create-admin --email you@example.com
 
 # Frontend (from frontend/)
 npm ci && npm run lint && npm run typecheck && npm run build
-npx playwright test                         # E2E against the running compose stack (AGENT_MODEL=test)
+npx playwright test                         # E2E against the compose stack started with the E2E overlay:
+# docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.e2e.yml up -d --build --wait
+# (forces AGENT_MODEL=test whatever .env says; never run Playwright against the plain stack, it may use a real model)
 
 # Evaluations (manual, real model, costs money) — from backend/
 uv run python -m evals.screening.run         # planned in evaluations-and-observability
@@ -79,7 +86,7 @@ task and commit as you go, so another session can resume), `/openspec-update-cha
 Do not create a competing planning system (no ad-hoc plan files).
 
 Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →
-`cv-profile-and-template` → `job-screening` → `tailored-summary` → `model-providers` →
+`cv-profile-and-template` → `job-screening` → `tailored-summary` → `model-providers` → `workout-tracker` →
 `cv-editing` → `company-context` → `evaluations-and-observability` → `production-hardening`.
 
 **Superpowers skills** (vendored in `.claude/skills/`, only these three):
@@ -117,7 +124,8 @@ iframe); credit movements only through `CreditService` in a DB transaction with 
 
 Trunk-based: `main` is always releasable and protected. One short-lived branch and one PR per OpenSpec
 change (`feat/foundation`, `feat/auth-credits`, `feat/prospect-agent`, `feat/chat-artifacts`,
-`feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/model-providers`, `feat/cv-editing`,
+`feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/model-providers`, `feat/workout-tracker`,
+`feat/cv-editing`,
 `feat/company-context`, `feat/evals-observability`, `chore/production-hardening`). Conventional commits. Commit locally during the
 change and push once at the end after running all CI checks locally; open PRs with `gh pr create`; merge
 with squash only after `gh pr checks` is green.

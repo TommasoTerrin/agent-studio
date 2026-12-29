@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     credits_screening_group_cost: int = Field(default=1, ge=1)
     credits_tailor_cost: int = Field(default=1, ge=1)
     credits_cv_edit_cost: int = Field(default=1, ge=1)
+    credits_workout_draft_cost: int = Field(default=1, ge=1)
     credits_topup_max: int = Field(default=10, ge=1, le=1000)
 
     # Agent / model provider (credentials only needed when a real model run starts)
