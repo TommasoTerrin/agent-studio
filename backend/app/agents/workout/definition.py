@@ -53,6 +53,10 @@ class WorkoutAgent:
         """A draft references no earlier run: there is nothing to check."""
         return None
 
+    def check_input(self, input: BaseModel) -> None:
+        """No input-level rule beyond validation for draft inputs."""
+        return None
+
     def requires_admin(self, input: BaseModel) -> bool:
         return False
 
