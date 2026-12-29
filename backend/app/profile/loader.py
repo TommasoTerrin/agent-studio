@@ -2,10 +2,11 @@
 
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-import yaml
 from pydantic import ValidationError
+from ruamel.yaml.error import MarkedYAMLError
 
 from app.profile.schema import Profile
+from app.profile.yaml_io import load_yaml_text, to_plain, yaml_error_position
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
@@ -13,15 +14,6 @@ IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 
 class ProfileError(Exception):
     """The profile file is missing or invalid. The message names the problem."""
-
-
-def _yaml_where(exc: yaml.YAMLError) -> str:
-    """Position and problem only: PyYAML's own message quotes the offending profile line."""
-    mark = getattr(exc, "problem_mark", None)
-    problem = getattr(exc, "problem", None) or "syntax error"
-    if mark is None:
-        return problem
-    return f"line {mark.line + 1}, column {mark.column + 1}: {problem}"
 
 
 def resolve_profile_image(base_dir: Path, value: str, field: str) -> Path:
@@ -74,10 +66,10 @@ def load_profile(path: str | Path) -> Profile:
     except OSError as exc:
         raise ProfileError(f"candidate profile unreadable: {file} ({exc.strerror})") from None
     try:
-        data = yaml.safe_load(raw)
-    except yaml.YAMLError as exc:
+        data = to_plain(load_yaml_text(raw))
+    except MarkedYAMLError as exc:
         raise ProfileError(
-            f"candidate profile is not valid YAML: {file} ({_yaml_where(exc)})"
+            f"candidate profile is not valid YAML: {file} ({yaml_error_position(exc)})"
         ) from None
     if not isinstance(data, dict):
         raise ProfileError(f"candidate profile must be a YAML mapping: {file}")

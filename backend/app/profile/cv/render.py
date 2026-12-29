@@ -98,11 +98,13 @@ def render_cv(
     *,
     summary: str | None = None,
     headline: str | None = None,
+    version: str | None = None,
 ) -> str:
     """Same inputs always produce byte-identical HTML.
 
     ``headline`` must be one of the profile's headline options and ``summary`` must meet the summary
-    limits; otherwise ``ValueError`` names the offending field.
+    limits; otherwise ``ValueError`` names the offending field. ``version`` (the profile file's
+    version token) is only added to the document ``<title>``, never to the CV body.
     """
     if headline is not None and headline not in profile.headline_options:
         raise ValueError("headline must be one of the profile's headline options")
@@ -135,6 +137,7 @@ def render_cv(
         contacts=contacts,
         tel_href=_tel_href(contacts.phone) if contacts.phone else None,
         initials=_initials(profile.identity.name),
+        version=version,
         photo=assets.photo,
         headline=headline if headline is not None else profile.identity.headline,
         summary=summary if summary is not None else profile.summary,

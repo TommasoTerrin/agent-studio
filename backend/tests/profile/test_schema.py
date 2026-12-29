@@ -171,3 +171,28 @@ def test_public_profile_rejects_location(profile_data: dict[str, Any]) -> None:
 def test_public_and_synthetic_rejected(profile_data: dict[str, Any]) -> None:
     profile_data["metadata"] = {"public": True, "synthetic": True, "version": 2}
     assert "metadata" in _error_text(profile_data)
+
+
+def test_retired_ids_default_empty(profile_data: dict[str, Any]) -> None:
+    assert Profile.model_validate(profile_data).metadata.retired_ids == []
+
+
+def test_live_id_in_retired_is_rejected(profile_data: dict[str, Any]) -> None:
+    profile_data["metadata"]["retired_ids"] = ["proj-1"]
+    assert "proj-1" in _error_text(profile_data)
+
+
+def test_live_detail_id_in_retired_is_rejected(profile_data: dict[str, Any]) -> None:
+    profile_data["metadata"]["retired_ids"] = ["exp-1.d1"]
+    assert "exp-1.d1" in _error_text(profile_data)
+
+
+def test_retired_ids_of_deleted_items_are_accepted(profile_data: dict[str, Any]) -> None:
+    profile_data["metadata"]["retired_ids"] = ["proj-old", "proj-old.d1"]
+    profile = Profile.model_validate(profile_data)
+    assert profile.metadata.retired_ids == ["proj-old", "proj-old.d1"]
+
+
+def test_older_profile_without_field_loads(profile_data: dict[str, Any]) -> None:
+    assert "retired_ids" not in profile_data["metadata"]
+    assert Profile.model_validate(profile_data).metadata.version == 2

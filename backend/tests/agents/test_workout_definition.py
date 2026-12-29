@@ -77,6 +77,11 @@ def test_agent_contract(settings: Settings) -> None:
     assert subject.requires_admin(validated(subject)) is False
 
 
+def test_check_input_accepts_every_validated_description(settings: Settings) -> None:
+    subject = WorkoutAgent(settings)
+    subject.check_input(validated(subject))  # no rule beyond validation: must not raise
+
+
 def test_credit_cost_defaults_to_the_setting(settings: Settings) -> None:
     assert WorkoutAgent(settings).credit_cost == 1
 

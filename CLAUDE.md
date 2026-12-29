@@ -4,11 +4,13 @@ Agent Studio is a personal job-application kit and public portfolio project (ADR
 the only user. Users sign in, spend credits (a spend cap) to run agents through a chat UI, and receive
 generated documents; the candidate profile also renders as a printable two-page CV. Its agent is
 **Job Screening**: it compares one or more job postings with a structured candidate profile and produces
-a grounded, printable HTML report that ranks the postings by fit and flags what is missing. The same
+a grounded, printable HTML report that ranks the postings by fit and flags what is missing. The
 agent also tailors the CV to one screened posting: it proposes a grounded 60–90-word summary and an
 approved headline (shown in the chat as a proposal card with a why table, never as a document) and
 renders the two-page CV with the accepted or edited summary and headline at zero cost, without a model
-call. It is a
+call. An administrator can also edit the candidate profile itself on the CV page — by hand, or with
+grounded AI rewrite proposals that cost credits — with list limits, validation, a version token and a
+history folder of the files each save replaced, so edits can be reviewed and restored. It is a
 candidate-side tool, not a hiring/ranking system. A second, personal tool for the same owner is the
 **Workout** agent: it turns a free-text workout into a structured draft plan (proposal card, editable,
 saved for free by a service endpoint, not a run), and each saved plan gets an anonymous, revocable
@@ -27,6 +29,7 @@ default (ADR 0007).
 | Backend (FastAPI, Python 3.13, uv) | `backend/app/{core,db,models,api,modules,agents}`, tests in `backend/tests`, evals in `backend/evals` |
 | Frontend (Next.js 16, React 19, AI SDK 7) | `frontend/src` |
 | Candidate profile (schema v2) | `backend/profiles/example.synthetic.yaml` (committed, fictional) and the owner's public twin `backend/profiles/*.public.*` (committed, default profile); a fork's real profile and photos stay under `backend/profiles/private/` or `*.private.*` (gitignored) |
+| Profile store and editing (ADR 0009) | `backend/app/profile/store.py` (one loaded profile, version token) and `backend/app/profile/editing/` (ids, merge, prepare_edit, writer, history, restore); HTTP surface in `backend/app/modules/cv_editing/` |
 | Workout tool | agent `backend/app/agents/workout/`; domain (plans, sessions, sets, insights, anonymous tracker API) `backend/app/modules/workouts/`; pages `frontend/src/app/(app)/workouts/` and the anonymous tracker `frontend/src/app/w/[token]/` |
 
 Module rules: routers in `api/` are thin; business logic and transactions live in `modules/*` services;
@@ -84,7 +87,7 @@ Do not create a competing planning system (no ad-hoc plan files).
 
 Change order: `foundation` → `identity-and-credits` → `prospect-agent` → `chat-and-artifacts` →
 `cv-profile-and-template` → `job-screening` → `tailored-summary` → `model-providers` → `workout-tracker` →
-`company-context` → `evaluations-and-observability` → `production-hardening`.
+`cv-editing` → `company-context` → `evaluations-and-observability` → `production-hardening`.
 
 **Superpowers skills** (vendored in `.claude/skills/`, only these three):
 - `test-driven-development` — for business logic and behavior (red → green → refactor). Not for trivial
@@ -122,6 +125,7 @@ iframe); credit movements only through `CreditService` in a DB transaction with 
 Trunk-based: `main` is always releasable and protected. One short-lived branch and one PR per OpenSpec
 change (`feat/foundation`, `feat/auth-credits`, `feat/prospect-agent`, `feat/chat-artifacts`,
 `feat/cv-profile-template`, `feat/job-screening`, `feat/tailored-summary`, `feat/model-providers`, `feat/workout-tracker`,
+`feat/cv-editing`,
 `feat/company-context`, `feat/evals-observability`, `chore/production-hardening`). Conventional commits. Commit locally during the
 change and push once at the end after running all CI checks locally; open PRs with `gh pr create`; merge
 with squash only after `gh pr checks` is green.

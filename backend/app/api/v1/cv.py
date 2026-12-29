@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Request, Response
 
 from app.api.deps import CurrentUser
-from app.api.document_headers import DOCUMENT_SECURITY_HEADERS
+from app.api.document_headers import DOCUMENT_SECURITY_HEADERS, JSON_SECURITY_HEADERS
 from app.core.errors import NotFoundError
-from app.profile import Profile
-from app.profile.cv import CvAssets, render_cv
+from app.modules.cv_editing import CvEditingService, PreviewRequest, PreviewResponse
+from app.profile.cv import render_cv
+from app.profile.store import ProfileStore
 
 router = APIRouter(prefix="/cv", tags=["cv"])
 
@@ -17,13 +18,25 @@ async def get_cv(request: Request, user: CurrentUser) -> Response:
     served to administrators only; anyone else gets a plain 404. The CV of a synthetic or public
     profile (no phone, email or location) is served to every signed-in user.
     """
-    profile: Profile = request.app.state.profile
-    visible_to_all = profile.metadata.synthetic or profile.metadata.public
+    store: ProfileStore = request.app.state.profile_store
+    snapshot = store.current
+    metadata = snapshot.profile.metadata
+    visible_to_all = metadata.synthetic or metadata.public
     if not visible_to_all and user.role != "admin":
         raise NotFoundError()
-    assets: CvAssets = request.app.state.cv_assets
     return Response(
-        render_cv(profile, assets),
+        render_cv(snapshot.profile, snapshot.cv_assets, version=snapshot.version),
         media_type="text/html; charset=utf-8",
         headers=DOCUMENT_SECURITY_HEADERS,
     )
+
+
+@router.post("/preview", response_model=PreviewResponse)
+async def preview_cv(
+    request: Request, response: Response, body: PreviewRequest, user: CurrentUser
+) -> PreviewResponse:
+    """Render the CV of a draft and list its changes. Writes nothing, costs no credits."""
+    for key, value in JSON_SECURITY_HEADERS.items():
+        response.headers[key] = value
+    service: CvEditingService = request.app.state.cv_editing
+    return service.preview(user, body.draft)

@@ -14,6 +14,8 @@ How every OpenSpec change goes from plan to `main`. Agents and humans follow the
 | `job-screening` | `feat/job-screening` | Sonnet, medium |
 | `tailored-summary` | `feat/tailored-summary` | Sonnet, medium |
 | `model-providers` | `feat/model-providers` | Sonnet, medium |
+| `workout-tracker` | `feat/workout-tracker` | Sonnet, medium |
+| `cv-editing` | `feat/cv-editing` | Sonnet, medium |
 | `company-context` | `feat/company-context` | Sonnet, medium |
 | `evaluations-and-observability` | `feat/evals-observability` | Sonnet, medium |
 | `production-hardening` | `chore/production-hardening` | Sonnet, medium |

@@ -2,6 +2,7 @@
 
 The schema must already be migrated (`alembic upgrade head`)."""
 
+import hashlib
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -17,6 +18,24 @@ from app.models.user import User
 
 ORIGIN = "http://localhost:3000"
 PASSWORD = "correct-horse-battery"
+PROFILES = Path(__file__).resolve().parents[2] / "profiles"
+COMMITTED_PROFILES = ("TEMPLATE.yaml", "example.synthetic.yaml", "tommaso-terrin.public.yaml")
+
+
+def committed_profile_digests() -> dict[str, str]:
+    """SHA-256 of the three committed profile files: no test may ever change them."""
+    return {
+        name: hashlib.sha256((PROFILES / name).read_bytes()).hexdigest()
+        for name in COMMITTED_PROFILES
+    }
+
+
+@pytest.fixture(scope="session", autouse=True)
+def committed_profiles_before() -> Iterator[dict[str, str]]:  # pyright: ignore[reportUnusedFunction]
+    before = committed_profile_digests()
+    yield before
+    after = committed_profile_digests()
+    assert after == before, "a committed profile file changed during the integration suite"
 
 
 @pytest.fixture

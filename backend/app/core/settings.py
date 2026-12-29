@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     credits_initial_grant: int = 10
     credits_screening_group_cost: int = Field(default=1, ge=1)
     credits_tailor_cost: int = Field(default=1, ge=1)
+    credits_cv_edit_cost: int = Field(default=1, ge=1)
     credits_workout_draft_cost: int = Field(default=1, ge=1)
     credits_topup_max: int = Field(default=10, ge=1, le=1000)
 
@@ -47,6 +48,9 @@ class Settings(BaseSettings):
     agent_timeout_seconds: int = 240
     screening_max_postings: int = Field(default=6, ge=1, le=30)
     candidate_profile_path: str = "profiles/example.synthetic.yaml"
+
+    # Profile editing
+    profile_history_keep: int = Field(default=30, ge=5)
 
     # Evaluations
     eval_judge_model: str = "openai-compatible:openai/gpt-4o-mini"

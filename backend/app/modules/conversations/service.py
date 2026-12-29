@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.registry import HIDDEN_AGENTS
 from app.core.errors import NotFoundError
 from app.models.chat import Conversation, Message
 
@@ -37,7 +38,7 @@ class ConversationService:
         exclude_agent_ids: Sequence[str] = (),
     ) -> tuple[list[Conversation], int]:
         """The caller's conversations, newest first; `exclude_agent_ids` leaves agents out."""
-        conditions = [Conversation.user_id == user_id]
+        conditions = [Conversation.user_id == user_id, Conversation.agent_id.not_in(HIDDEN_AGENTS)]
         if exclude_agent_ids:
             conditions.append(Conversation.agent_id.not_in(list(exclude_agent_ids)))
         total = (
@@ -55,6 +56,20 @@ class ConversationService:
             )
         ).scalars()
         return list(rows), int(total)
+
+    async def get_or_create_for_agent(self, user_id: uuid.UUID, agent_id: str) -> Conversation:
+        """The user's one conversation for an agent (the hidden cv-editor conversation)."""
+        conversation = (
+            await self.session.execute(
+                select(Conversation)
+                .where(Conversation.user_id == user_id, Conversation.agent_id == agent_id)
+                .order_by(Conversation.created_at.asc(), Conversation.id.asc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if conversation is None:
+            conversation = await self.create(user_id, agent_id)
+        return conversation
 
     async def get_owned(
         self, user_id: uuid.UUID, conversation_id: uuid.UUID, *, lock: bool = False

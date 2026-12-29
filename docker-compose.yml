@@ -27,8 +27,12 @@ services:
       ARTIFACT_STORAGE_DIR: /data/artifacts
     volumes:
       - artifacts:/data/artifacts
-      # Candidate profiles (private ones are gitignored and not baked into the image).
+      # Candidate profiles (private ones are gitignored and not baked into the image). The tree
+      # stays read-only for the container, with one exception: `profiles/private/` is mounted
+      # read-write so the CV editor can save the administrator's own profile (design decision 11).
+      # On Linux hosts run `chmod -R a+rwX backend/profiles/private` (or chown to 10001).
       - ./backend/profiles:/app/profiles:ro
+      - ./backend/profiles/private:/app/profiles/private
     depends_on:
       postgres:
         condition: service_healthy

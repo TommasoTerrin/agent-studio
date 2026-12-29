@@ -108,8 +108,10 @@ class RunService:
             ) from None
         brief_data: dict[str, Any] = brief.model_dump(mode="json")
 
+        # Admin gate first: a non-administrator must not learn whether the input is acceptable.
         if agent.requires_admin(brief) and user.role != "admin":
             raise NotFoundError()
+        agent.check_input(brief)
         await self._check_source(agent, brief, user.id, conversation.id)
 
         active = (

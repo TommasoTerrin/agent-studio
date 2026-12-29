@@ -2,22 +2,22 @@ import base64
 import io
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
-import yaml
 from PIL import Image
 
 from app.profile import Profile, load_profile
 from app.profile.cv import CvAssets, prepare_cv_assets
 from app.profile.cv.render import render_cv
+from app.profile.yaml_io import load_yaml_text, to_plain
 
 PROFILES = Path(__file__).resolve().parents[2] / "profiles"
 SYNTHETIC = PROFILES / "example.synthetic.yaml"
 
 
 def _synthetic_data() -> dict[str, Any]:
-    return yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
+    return cast("dict[str, Any]", to_plain(load_yaml_text(SYNTHETIC.read_text(encoding="utf-8"))))
 
 
 def _render(data: dict[str, Any], assets: CvAssets | None = None, **kwargs: str) -> str:
@@ -280,3 +280,41 @@ def test_override_summary_limits_enforced(synthetic: Profile) -> None:
         render_cv(synthetic, CvAssets(), summary=" ".join(["w"] * 91))
     with pytest.raises(ValueError, match="summary"):
         render_cv(synthetic, CvAssets(), summary=("abcdefghi " * 70).strip())
+
+
+# --- version marker in the title -----------------------------------------------------------
+
+VERSION = "abc123def456"
+EN_DASH = chr(0x2013)
+MIDDLE_DOT = chr(0xB7)
+
+
+def test_title_carries_version(synthetic: Profile) -> None:
+    html = render_cv(synthetic, CvAssets(), version=VERSION)
+    assert f"<title>{synthetic.identity.name} {EN_DASH} CV {MIDDLE_DOT} {VERSION}</title>" in html
+
+
+def test_no_version_keeps_title(synthetic: Profile) -> None:
+    html = render_cv(synthetic, CvAssets())
+    assert f"<title>{synthetic.identity.name} {EN_DASH} CV</title>" in html
+    assert render_cv(synthetic, CvAssets(), version=None) == html
+
+
+def test_body_is_identical_with_and_without_version(synthetic: Profile) -> None:
+    with_version = render_cv(synthetic, CvAssets(), version=VERSION)
+    without_version = render_cv(synthetic, CvAssets())
+    title = re.compile(r"<title>.*?</title>")
+    assert title.sub("", with_version) == title.sub("", without_version)
+
+
+def test_render_is_byte_identical_for_same_version(synthetic: Profile) -> None:
+    assert render_cv(synthetic, CvAssets(), version=VERSION) == render_cv(
+        synthetic, CvAssets(), version=VERSION
+    )
+
+
+def test_version_is_html_escaped(synthetic: Profile) -> None:
+    # The token is a hex hash in practice; the template must still escape it.
+    html = render_cv(synthetic, CvAssets(), version="<script>")
+    assert "<script>" not in html
+    assert "&lt;script&gt;" in html

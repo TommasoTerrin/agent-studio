@@ -7,3 +7,5 @@ services:
   backend:
     environment:
       AGENT_MODEL: test
+      # The specs expect the committed, read-only profile; never run them on a private one.
+      CANDIDATE_PROFILE_PATH: profiles/tommaso-terrin.public.yaml

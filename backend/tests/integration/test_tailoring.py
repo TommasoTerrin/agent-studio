@@ -5,11 +5,10 @@ import uuid
 from datetime import UTC, datetime
 from html import escape as html_escape
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
-import yaml
 from fastapi import FastAPI
 from sqlalchemy import delete, select
 
@@ -23,6 +22,7 @@ from app.models.chat import AgentRun, Artifact
 from app.models.credits import CreditTransaction
 from app.models.user import User
 from app.profile import EvidenceIndex, load_profile
+from app.profile.yaml_io import load_yaml_text, to_plain
 from tests.integration.conftest import ORIGIN
 from tests.integration.helpers import register, set_balance, set_role
 from tests.integration.model_helpers import failing_model, use_model
@@ -467,7 +467,9 @@ SYNTHETIC = Path(__file__).resolve().parents[2] / "profiles" / "example.syntheti
 
 
 def private_profile_app(db_settings: Settings, tmp_path: Path) -> FastAPI:
-    data: dict[str, Any] = yaml.safe_load(SYNTHETIC.read_text(encoding="utf-8"))
+    data: dict[str, Any] = cast(
+        "dict[str, Any]", to_plain(load_yaml_text(SYNTHETIC.read_text(encoding="utf-8")))
+    )
     data["metadata"]["synthetic"] = False
     data["identity"]["name"] = "Real Person"
     path = tmp_path / "real.private.yaml"

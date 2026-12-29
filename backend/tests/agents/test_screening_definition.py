@@ -1,17 +1,31 @@
+import asyncio
+import json
 import math
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 
+import pytest
+from pydantic import ValidationError
+from pydantic_ai import ModelResponse, TextPart
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from app.agents.model_factory import BuiltModel, last_user_prompt
 from app.agents.registry import AgentEvent, AgentRunContext
+from app.agents.screening import definition
 from app.agents.screening.definition import JobScreeningAgent
+from app.agents.screening.offline import make_test_analysis
 from app.agents.screening.schemas import ScreeningResult
 from app.core.settings import Settings
-from app.profile import EvidenceIndex, load_profile
-from app.profile.cv import CvAssets
+from app.profile import load_profile
+from app.profile.store import ProfileStore
+from app.profile.yaml_io import load_yaml_text, to_plain
 
 PROFILE = load_profile("profiles/example.synthetic.yaml")
-INDEX = EvidenceIndex.from_profile(PROFILE)
+STORE = ProfileStore.from_profile(PROFILE)
 
 POSTING_TEXT = "We need a backend engineer with Python and PostgreSQL experience for our team."
 
@@ -19,9 +33,7 @@ POSTING_TEXT = "We need a backend engineer with Python and PostgreSQL experience
 def agent(settings: Settings, group_cost: int = 1) -> JobScreeningAgent:
     return JobScreeningAgent(
         settings.model_copy(update={"credits_screening_group_cost": group_cost}),
-        PROFILE,
-        INDEX,
-        CvAssets(),
+        STORE,
     )
 
 
@@ -179,3 +191,100 @@ async def test_execute_offline_adds_screening_part(settings: Settings) -> None:
     ]
     assert [item["rank"] for item in payload["postings"]] == [1, 2]
     assert [item["name"] for item in payload["postings"]] == ["Strong", "Weak"]
+
+
+def _synthetic_data() -> dict[str, Any]:
+    text = Path("profiles/example.synthetic.yaml").read_text(encoding="utf-8")
+    return cast("dict[str, Any]", to_plain(load_yaml_text(text)))
+
+
+def _profile_file(tmp_path: Path, data: dict[str, Any]) -> Path:
+    path = tmp_path / "profile.yaml"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_input_model_follows_headline_options_after_reload(
+    settings: Settings, tmp_path: Path
+) -> None:
+    data = _synthetic_data()
+    store = ProfileStore.load(_profile_file(tmp_path, data))
+    subject = JobScreeningAgent(settings, store)
+    before = subject.input_model
+    old_option = data["headline_options"][0]
+
+    def render_input(headline: str) -> dict[str, Any]:
+        return {
+            "kind": "render_cv",
+            "source_run_id": str(uuid.uuid4()),
+            "summary": "A grounded summary for the CV.",
+            "headline": headline,
+        }
+
+    validated = before.model_validate(render_input(old_option))
+    assert validated.root.headline == old_option
+
+    data["headline_options"] = ["Staff Engineer"]
+    data["identity"]["headline"] = "Staff Engineer"
+    _profile_file(tmp_path, data)
+    store.reload()
+
+    after = subject.input_model
+    assert after is not before
+    fresh = after.model_validate(render_input("Staff Engineer"))
+    assert fresh.root.headline == "Staff Engineer"
+    with pytest.raises(ValidationError):
+        after.model_validate(render_input(old_option))
+
+
+async def test_execute_uses_the_snapshot_it_started_with(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = _synthetic_data()
+    data["experience"][0]["description"] = "Built Python services."
+    path = _profile_file(tmp_path, data)
+    store = ProfileStore.load(path)
+    subject = JobScreeningAgent(settings, store)
+    pinned = store.current.profile
+    old_org = data["experience"][0]["org"]
+
+    started = asyncio.Event()
+    gate = asyncio.Event()
+
+    def analysis_prompt(messages: list[ModelMessage]) -> str:
+        return make_test_analysis(pinned, last_user_prompt(messages)).model_dump_json()
+
+    async def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        started.set()
+        await gate.wait()
+        return ModelResponse(parts=[TextPart(analysis_prompt(messages))])
+
+    async def stream(messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
+        started.set()
+        await gate.wait()
+        yield analysis_prompt(messages)
+
+    model = FunctionModel(respond, stream_function=stream)
+
+    def build(_settings: object, _offline: object = None) -> BuiltModel:
+        return BuiltModel(model, None, "native")
+
+    monkeypatch.setattr(definition, "build_model", build)
+
+    validated = subject.input_model.model_validate(screening_input(1, labels=["Python role"]))
+    ctx = AgentRunContext(run_id="run-snapshot", settings=settings)
+    task = asyncio.create_task(subject.execute(validated, ctx))
+    await asyncio.wait_for(started.wait(), timeout=5)
+
+    data["experience"][0]["org"] = "NewCo"
+    data["experience"][0]["role"] = "Staff Engineer"
+    _profile_file(tmp_path, data)
+    store.reload()
+    gate.set()
+    result = await task
+
+    assert result.artifact is not None
+    html = result.artifact.data.decode("utf-8")
+    assert old_org in html
+    assert "NewCo" not in html
+    assert store.current.profile.experience[0].org == "NewCo"

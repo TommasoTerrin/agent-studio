@@ -277,6 +277,9 @@ class SourceAgent:
         if source.output.get("reject"):
             raise InvalidSourceRun("The test agent rejected this source.")
 
+    def check_input(self, input: BaseModel) -> None:
+        return None
+
     def requires_admin(self, input: BaseModel) -> bool:
         assert isinstance(input, SourceInput)
         return input.admin_only

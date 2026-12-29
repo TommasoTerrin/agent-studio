@@ -17,6 +17,7 @@ from app.models.user import User
 from app.modules.credits.service import CreditService
 from app.profile import ProfileError, load_profile
 from app.profile.cv import prepare_cv_assets, render_cv
+from app.profile.store import file_version
 
 MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 128
@@ -91,7 +92,11 @@ def render_cv_file(profile_path: str | None, out: str) -> int:
     try:
         target = Path(_profile_path(profile_path))
         profile = load_profile(target)
-        html = render_cv(profile, prepare_cv_assets(profile, target.parent))
+        html = render_cv(
+            profile,
+            prepare_cv_assets(profile, target.parent),
+            version=file_version(target.read_bytes()),
+        )
     except ProfileError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
