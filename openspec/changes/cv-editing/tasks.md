@@ -310,7 +310,7 @@ component that fetches `/api/v1/profile/edit`; the editor is a client component 
   (f) the CV preview warns when I add enough text to overflow two pages; (g) Print / Save as PDF gives two
   A4 pages and the PDF file name carries the version; (h) screening and tailoring after an edit use the new
   profile. Report results to Claude Code without pasting profile text.
-- [ ] 7.2 Integration tests run by Claude Code: `uv run alembic upgrade head && uv run alembic check && uv run pytest -m integration`
+- [x] 7.2 Integration tests run by Claude Code: `uv run alembic upgrade head && uv run alembic check && uv run pytest -m integration`
   on the test database, plus `npx playwright test`; results reported.
 - [x] 7.3 Final `/code-review` by Claude Code on the branch diff; fix the findings and re-run 6.6.
 - [ ] 7.4 PR body (template in `docs/development-workflow.md`): Verification line with the real-model run
