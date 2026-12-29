@@ -4,6 +4,7 @@
 import {
   locationKey,
   type Draft,
+  type EditorState,
   type Preview,
   type Problems,
   type RewriteTarget,
@@ -128,6 +129,9 @@ export const previewDraft = (draft: Draft) =>
     method: "POST",
     body: JSON.stringify({ draft }),
   });
+
+/** `GET /api/v1/profile/edit`: the saved profile as a draft, with its ids and version. */
+export const editorState = () => request<EditorState>("/api/v1/profile/edit", { method: "GET" });
 
 /** `PUT /api/v1/profile`: save the draft over the file, if it is still `baseVersion`. */
 export const saveDraft = (baseVersion: string, draft: Draft) =>

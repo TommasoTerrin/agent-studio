@@ -221,7 +221,7 @@ export function ExperienceSection({ profile, onChange, limits, errorAt, assigned
           `Experience ${index + 1}`;
         return (
           <ItemFrame
-            key={index}
+            key={item.id ?? `new-${index}`}
             title={heading}
             name={name}
             index={index}
@@ -339,7 +339,7 @@ export function ProjectsSection({ profile, onChange, limits, errorAt, assigned, 
         const name = `project ${item.id ?? index + 1}`;
         return (
           <ItemFrame
-            key={index}
+            key={item.id ?? `new-${index}`}
             title={item.name.trim() || `Project ${index + 1}`}
             name={name}
             index={index}
@@ -505,7 +505,7 @@ export function EducationSection({ profile, onChange, limits, errorAt, disabled 
       title="Education"
       count={`${items.length} / ${limits.education}`}
       error={errorAt("education")}
-      description="A badge image stays with the item at the same position; it is not edited here."
+      description="A badge image stays with its item when you reorder; it is not edited here."
     >
       <ol className="flex flex-col gap-3">
         {items.map((item, index) => (

@@ -5,6 +5,7 @@ dumping an unedited profile reproduces its bytes. The loader follows YAML 1.2 (`
 are strings). Errors are reported as position and problem only, never the offending line.
 """
 
+import re
 from collections.abc import Callable
 from io import StringIO
 from typing import Protocol, cast
@@ -12,12 +13,14 @@ from typing import Protocol, cast
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import MarkedYAMLError
+from ruamel.yaml.reader import ReaderError
 
 _MAPPING_INDENT = 2
 _SEQUENCE_INDENT = 4
 _SEQUENCE_OFFSET = 2
 _LINE_WIDTH = 4096
 _NULL_TAG = "tag:yaml.org,2002:null"
+_QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 
 
 class RoundTripYaml(Protocol):
@@ -58,7 +61,11 @@ def _yaml() -> RoundTripYaml:
 
 def load_yaml_text(text: str) -> object:
     """Parse YAML text into a ruamel round-trip tree. Raises `MarkedYAMLError` on a syntax error."""
-    return _yaml().load(text)
+    try:
+        return _yaml().load(text)
+    except ReaderError:
+        # Not a MarkedYAMLError in ruamel: callers handle one error type.
+        raise MarkedYAMLError(problem="unacceptable character in the file") from None
 
 
 def to_plain(value: object) -> object:
@@ -94,6 +101,11 @@ def yaml_error_position(exc: MarkedYAMLError) -> str:
     mark = cast("object", getattr(exc, "problem_mark", None))
     raw_problem = getattr(exc, "problem", None)
     problem = raw_problem if isinstance(raw_problem, str) and raw_problem else "syntax error"
+    # ruamel quotes keys, values, tags and aliases in some messages: that is profile text.
+    if problem.startswith("found duplicate key"):
+        problem = "found duplicate key"
+    else:
+        problem = _QUOTED.sub("…", problem)
     line = getattr(mark, "line", None)
     column = getattr(mark, "column", None)
     if not isinstance(line, int) or not isinstance(column, int):

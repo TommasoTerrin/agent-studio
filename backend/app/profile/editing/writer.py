@@ -6,6 +6,7 @@ replaces the file with a temp file in the same folder and reloads the store.
 """
 
 import asyncio
+import contextlib
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -82,13 +83,18 @@ class ProfileWriter:
             if problems:
                 raise ProfileAssetsInvalid(problems)
             data = self._render(prepared, original)
-            snapshot = self._history.snapshot(original, current_version)
+            try:
+                snapshot = self._history.snapshot(original, current_version)
+            except OSError as exc:
+                raise ProfileWriteError("the history snapshot could not be written") from exc
             try:
                 await self._replace(path, data)
             except OSError as exc:
                 self._history.discard(snapshot)
                 raise ProfileWriteError(f"the profile file could not be written: {path}") from exc
-            self._history.prune(self._keep)
+            # The profile is already replaced: a locked old snapshot must not fail the save.
+            with contextlib.suppress(OSError):
+                self._history.prune(self._keep)
             return self._reload(path).version
 
     def _render(self, prepared: Prepared, original: bytes) -> bytes:

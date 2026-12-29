@@ -366,7 +366,9 @@ sequenceDiagram
 `POST /api/v1/cv/preview` runs the same `prepare_edit` without writing anything and returns the
 rendered CV, the changes against the saved profile, and the ids the draft would receive; the editor
 enables Save only after a preview of exactly the current draft. Restore re-validates a snapshot with
-`editing/restore.py` and writes it through the same writer, so the restore itself is undoable.
+`editing/restore.py` and writes it through the same writer, which snapshots the replaced file. A
+restore that removes newer items retires their ids, so that replaced file can then only be copied
+back by hand.
 
 ## 6. Security model (summary)
 

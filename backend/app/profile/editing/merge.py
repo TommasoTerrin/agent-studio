@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Protocol, cast
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from ruamel.yaml.scalarstring import ScalarString
 
 from app.profile.schema import Detail, Education, Experience, Language, Profile, Project, SkillGroup
 
@@ -218,11 +219,21 @@ def _same(current: object, value: object) -> bool:
     return bool(current == value)
 
 
+def _restyled(current: object, value: object) -> object:
+    """`value` written in the same scalar style (quoted, folded...) as the one it replaces."""
+    if isinstance(current, ScalarString) and isinstance(value, str):
+        return type(current)(value)
+    return value
+
+
 def _set_scalar(target: MapNode, key: str, value: object, fresh: bool = False) -> None:
     if key in target:
         if _same(target[key], value):
             # Untouched: keep the node, its quoting and its comments exactly as they were.
             return
+        # Assign, never re-insert: an existing key keeps its place, comments and quoting.
+        target[key] = _restyled(target[key], value)
+        return
     elif not fresh and value is None:
         # An absent optional key stays absent: a no-op save must be byte-identical.
         return
@@ -233,7 +244,7 @@ def _set_strings(seq: SeqNode, values: list[str]) -> None:
     for index, value in enumerate(values):
         if index < len(seq):
             if seq[index] != value:
-                seq[index] = value
+                seq[index] = _restyled(seq[index], value)
         else:
             seq.append(value)
     while len(seq) > len(values):
@@ -363,6 +374,19 @@ def _merge_practices(root: MapNode, candidate: Profile) -> None:
 def diff_profiles(current: Profile, candidate: Profile) -> list[Change]:
     """Every field that differs, in reading order: headline, summary, then each section."""
     changes: list[Change] = []
+    _change(changes, "language", "Language of the CV", current.language, candidate.language)
+    _change(changes, "identity.name", "Name", current.identity.name, candidate.identity.name)
+    _change(changes, "identity.photo", "Photo", current.identity.photo, candidate.identity.photo)
+    _diff_fields(
+        changes,
+        "identity.contacts",
+        "Contact",
+        current.identity.contacts.model_dump(),
+        candidate.identity.contacts.model_dump(),
+    )
+    _diff_fields(
+        changes, "labels", "Label", current.labels.model_dump(), candidate.labels.model_dump()
+    )
     _change(
         changes,
         "identity.headline",
@@ -392,6 +416,17 @@ def _change(
 ) -> None:
     if before != after:
         changes.append(Change(path=path, label=label, before=before, after=after))
+
+
+def _diff_fields(
+    changes: list[Change],
+    path: str,
+    label: str,
+    before: dict[str, str | None],
+    after: dict[str, str | None],
+) -> None:
+    for name, old in before.items():
+        _change(changes, f"{path}.{name}", f"{label} — {name}", old, after.get(name))
 
 
 def _diff_strings(
@@ -554,6 +589,7 @@ def _diff_education(changes: list[Change], before: list[Education], after: list[
         )
         _change(changes, f"{prefix}.degree", f"{label} — degree", old.degree, new.degree)
         _change(changes, f"{prefix}.date", f"{label} — date", old.date, new.date)
+        _change(changes, f"{prefix}.badge", f"{label} — badge", old.badge, new.badge)
 
 
 def _diff_languages(changes: list[Change], before: list[Language], after: list[Language]) -> None:

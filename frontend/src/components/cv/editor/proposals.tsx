@@ -32,6 +32,7 @@ export type RewriteContextValue = {
   version: string;
   running: boolean;
   hasTarget: (target: RewriteTarget) => boolean;
+  draftText: (target: RewriteTarget) => string | undefined;
   start: (target: RewriteTarget, instruction: string) => void;
   accept: (key: string, text: string) => void;
   reject: (key: string) => void;
@@ -191,6 +192,7 @@ function ProposalCard({
   const outdated = proposal.base_version !== rewrite.version;
   const targetGone = !rewrite.hasTarget(entry.target);
   const blocked = outdated || targetGone;
+  const unsaved = !targetGone && rewrite.draftText(entry.target) !== proposal.before;
   const words = wordCount(text);
   const chars = text.length;
   const over = words > (limit.words ?? Number.POSITIVE_INFINITY) || chars > limit.chars;
@@ -230,6 +232,15 @@ function ProposalCard({
           className="mt-2 rounded-md border border-border bg-muted px-3 py-2 text-sm"
         >
           The item this proposal targets is no longer in the draft. Accept is disabled.
+        </p>
+      ) : null}
+      {unsaved && !outdated ? (
+        <p
+          role="status"
+          className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+        >
+          You have unsaved edits in this field. The proposal was written from the saved text:
+          accepting it replaces your edits.
         </p>
       ) : null}
       <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -358,7 +369,9 @@ export function RewritePanel({ target, limit }: { target: RewriteTarget; limit: 
             </Button>
           </div>
         ) : null}
-        {entry.phase === "done" ? <ProposalCard entry={entry} limit={limit} /> : null}
+        {entry.phase === "done" ? (
+          <ProposalCard key={entry.proposal.run_id} entry={entry} limit={limit} />
+        ) : null}
       </div>
     );
   }

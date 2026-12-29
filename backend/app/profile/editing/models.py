@@ -103,8 +103,10 @@ class EditableExperience(_Strict):
 
 
 class EditableEducation(_Strict):
-    """`badge` is not editable: it stays with the item at the same position."""
+    """`badge` is not editable: it travels with its item, found through `source_index`."""
 
+    source_index: int | None = Field(default=None, ge=0)
+    """Position of this item in the saved profile; absent for a new item."""
     institution: str = Field(min_length=1, max_length=200)
     degree: str = Field(min_length=1, max_length=200)
     date: YearMonth
@@ -198,8 +200,13 @@ class EditableProfile(_Strict):
                     for item in profile.experience
                 ],
                 "education": [
-                    {"institution": item.institution, "degree": item.degree, "date": item.date}
-                    for item in profile.education
+                    {
+                        "source_index": index,
+                        "institution": item.institution,
+                        "degree": item.degree,
+                        "date": item.date,
+                    }
+                    for index, item in enumerate(profile.education)
                 ],
                 "languages": [
                     {"name": item.name, "level": item.level} for item in profile.languages
@@ -407,6 +414,12 @@ def _newly_retired(current: Profile, entries: list[_Entry]) -> list[str]:
     return removed
 
 
+def _badge(current: Profile, index: int | None) -> str | None:
+    if index is None or index >= len(current.education):
+        return None
+    return current.education[index].badge
+
+
 def _candidate_data(
     current: Profile, draft: EditableProfile, entries: list[_Entry], retired: list[str]
 ) -> dict[str, Any]:
@@ -431,9 +444,9 @@ def _candidate_data(
             "institution": item.institution,
             "degree": item.degree,
             "date": item.date,
-            "badge": current.education[index].badge if index < len(current.education) else None,
+            "badge": _badge(current, item.source_index),
         }
-        for index, item in enumerate(draft.education)
+        for item in draft.education
     ]
     data["languages"] = [{"name": item.name, "level": item.level} for item in draft.languages]
     data["practices"] = None if draft.practices is None else draft.practices.model_dump()

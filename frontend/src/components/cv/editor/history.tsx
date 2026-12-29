@@ -268,7 +268,9 @@ export function HistoryDrawer({
                         <div className="rounded-md border border-border bg-background p-3 text-sm">
                           <p>
                             Restore this snapshot as a new version? The current file is kept in the
-                            history folder, so a restore can itself be undone.
+                            history folder. Items added after this snapshot are removed and their
+                            ids retired: the current state can then no longer be restored from here,
+                            only copied back by hand from that folder.
                           </p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             <Button

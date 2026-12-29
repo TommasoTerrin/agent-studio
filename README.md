@@ -387,11 +387,13 @@ preview instead of the read-only notice; otherwise the notice links to
   the fields. If the file changed on disk since the editor loaded it, Save is refused with a
   conflict and the editor offers to reload instead of overwriting the other change.
 - **History and restore.** Every save first copies the file it replaces into a history folder next
-  to the profile (`<profile>.history/<UTC timestamp>-<version>.yaml`), keeping the newest
+  to the profile (`history/<profile name>/<UTC timestamp>-<version>.yaml`), keeping the newest
   `PROFILE_HISTORY_KEEP` snapshots (default 30, minimum 5). **History** in the editor lists the
   snapshots newest first, shows what restoring one would change against the current profile, and
-  restores it after a confirmation — as a new version, so a restore can itself be undone. A
-  snapshot that no longer validates under the current schema is refused with its problems.
+  restores it after a confirmation, as a new version. A restore that only changes text can be undone
+  the same way; one that removes items added later retires their ids, so the state before it can no
+  longer be restored from the editor (copy it back by hand from the history folder). A snapshot that
+  no longer validates under the current schema is refused with its problems.
 - **Two-page warning.** Both the read-only preview and the editor measure the rendered sheets and
   warn when the CV would print on more than two pages ("The CV is longer than two pages (page 2
   overflows)"); the warning never blocks Save. The version appears in the CV document title, so a

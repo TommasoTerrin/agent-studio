@@ -2,7 +2,9 @@
 
 The snapshot is read through the normal YAML loader, validated with the current schema, its
 ``metadata.retired_ids`` are merged with the ones the current file records, and the result is saved
-through the writer, so a restore can itself be undone. An invalid snapshot never touches the file.
+through the writer, which snapshots the replaced file. A restore that removes newer items retires
+their ids, so the replaced file can then only be copied back by hand. An invalid snapshot never
+touches the file.
 """
 
 from dataclasses import dataclass
@@ -169,7 +171,7 @@ def read_snapshot(history: History, current: Profile, snapshot_id: str) -> Snaps
     """Read one snapshot for the history view. Never raises for an invalid snapshot."""
     snapshot = _find(history, snapshot_id)
     try:
-        text = history.read(snapshot.id).decode("utf-8")
+        text = history.read(snapshot.id).decode("utf-8").replace("\r\n", "\n")
     except UnicodeDecodeError:
         return SnapshotRead(snapshot, None, [], [Problem(loc=(), msg="the snapshot is not UTF-8")])
     try:
@@ -187,7 +189,7 @@ def prepare_restore(history: History, current: Profile, snapshot_id: str) -> Res
     """Validate `snapshot_id` and build what the writer saves; `SnapshotInvalid` otherwise."""
     snapshot = _find(history, snapshot_id)
     try:
-        text = history.read(snapshot.id).decode("utf-8")
+        text = history.read(snapshot.id).decode("utf-8").replace("\r\n", "\n")
     except UnicodeDecodeError:
         raise SnapshotInvalid([Problem(loc=(), msg="the snapshot is not UTF-8")]) from None
     try:

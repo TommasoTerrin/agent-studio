@@ -4,7 +4,7 @@ import { HistoryIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { previewDraft, saveDraft } from "./api";
+import { editorState, previewDraft, saveDraft } from "./api";
 import { HistoryDrawer } from "./history";
 import { PreviewPanel, type PreviewState } from "./preview";
 import { RewriteProvider, type RewriteContextValue } from "./proposals";
@@ -22,6 +22,7 @@ import {
   assignedIds,
   draftHasTarget,
   draftSignature,
+  draftText,
   errorLookup,
   type Draft,
   type EditorState,
@@ -83,6 +84,7 @@ export function CvEditor({ initial }: { initial: EditorState }) {
       version,
       running: proposals.running,
       hasTarget: (target) => draftHasTarget(draft, target),
+      draftText: (target) => draftText(draft, target),
       start: proposals.start,
       accept: proposals.accept,
       reject: proposals.reject,
@@ -149,11 +151,9 @@ export function CvEditor({ initial }: { initial: EditorState }) {
     if (!upToDate || conflict || busy !== null) return;
     setBusy("save");
     setBanner(null);
-    const current = draft;
-    const currentSignature = draftSignature(current);
-    const result = await saveDraft(version, current);
-    setBusy(null);
+    const result = await saveDraft(version, draft);
     if (!result.ok) {
+      setBusy(null);
       setProblems(result.problems);
       if (result.code === "profile_conflict") {
         setConflict(true);
@@ -167,8 +167,17 @@ export function CvEditor({ initial }: { initial: EditorState }) {
       });
       return;
     }
-    setVersion(result.data.version);
-    setSavedSignature(currentSignature);
+    // The saved file is the new draft: it carries the ids the save assigned. Keeping the old
+    // draft would send new items without an id again and retire the first ones.
+    const saved = await editorState();
+    if (!saved.ok) {
+      window.location.reload();
+      return;
+    }
+    setBusy(null);
+    setDraft(saved.data.profile);
+    setVersion(saved.data.version);
+    setSavedSignature(draftSignature(saved.data.profile));
     setPreviewedSignature(null);
     setBanner({
       kind: "status",

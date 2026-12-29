@@ -94,7 +94,8 @@ export function PreviewPanel({ preview, state }: { preview: Preview; state: Prev
         <p className="text-sm text-muted-foreground">{NOTE[state]}</p>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Sheet caption="Current" title="Current CV" src="/api/v1/cv" />
+        {/* The version in the URL makes the frame reload after a save. */}
+        <Sheet caption="Current" title="Current CV" src={`/api/v1/cv?v=${preview.version}`} />
         <Sheet caption="After edits" title="CV with the draft changes" srcDoc={preview.html} />
       </div>
       <div className="mt-6">

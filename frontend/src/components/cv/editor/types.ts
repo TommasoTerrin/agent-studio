@@ -14,7 +14,13 @@ export type ExperienceDraft = {
   details: DetailDraft[];
 };
 
-export type EducationDraft = { institution: string; degree: string; date: string };
+export type EducationDraft = {
+  /** Position in the saved profile (null for a new item): the badge travels with the item. */
+  source_index: number | null;
+  institution: string;
+  degree: string;
+  date: string;
+};
 export type LanguageDraft = { name: string; level: string };
 
 export type SkillGroupDraft = {
@@ -108,6 +114,13 @@ export function draftHasTarget(draft: Draft, target: RewriteTarget): boolean {
   return draft.projects.some((item) => item.id === target.id);
 }
 
+/** The text a proposal would replace, as the draft has it now. */
+export function draftText(draft: Draft, target: RewriteTarget): string | undefined {
+  if (target.type === "summary") return draft.summary;
+  const items = target.type === "experience" ? draft.experience : draft.projects;
+  return items.find((item) => item.id === target.id)?.description;
+}
+
 /** One history snapshot as the drawer shows it: the snapshot, its draft and its diff to now. */
 export type SnapshotDetail = {
   snapshot: Snapshot;
@@ -190,7 +203,12 @@ export const blankSkillGroup = (): SkillGroupDraft => ({
   note: null,
   details: [],
 });
-export const blankEducation = (): EducationDraft => ({ institution: "", degree: "", date: "" });
+export const blankEducation = (): EducationDraft => ({
+  source_index: null,
+  institution: "",
+  degree: "",
+  date: "",
+});
 export const blankLanguage = (): LanguageDraft => ({ name: "", level: "" });
 export const blankPractices = (): PracticesDraft => ({ title: "", items: [""] });
 
